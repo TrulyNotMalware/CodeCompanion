@@ -4,6 +4,7 @@ val springBootVersion = rootProject.extra["springBootVersion"] as String
 val jacksonVersion = rootProject.extra["jacksonVersion"] as String
 val slackSdkVersion = rootProject.extra["slackSdkVersion"] as String
 val lz4JavaVersion = rootProject.extra["lz4JavaVersion"] as String
+val snappyJavaVersion = rootProject.extra["snappyJavaVersion"] as String
 
 tasks.named<BootJar>("bootJar") {
     enabled = false
@@ -28,6 +29,9 @@ dependencies {
     constraints {
         api("at.yawk.lz4:lz4-java:$lz4JavaVersion") {
             because("kafka-clients 4.4.0 brings lz4-java 1.11.2; GHSA-mcr4-qmvw-px4g covers <= 1.11.3")
+        }
+        api("org.xerial.snappy:snappy-java:$snappyJavaVersion") {
+            because("kafka-clients 4.4.0 brings snappy-java 1.1.10.7; GHSA-gwq9-9ffj-mvrv covers <= 1.1.10.8")
         }
     }
     implementation("com.slack.api:slack-api-model:$slackSdkVersion")
