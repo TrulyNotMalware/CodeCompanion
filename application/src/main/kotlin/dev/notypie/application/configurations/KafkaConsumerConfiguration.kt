@@ -20,6 +20,7 @@ import org.springframework.beans.factory.ObjectProvider
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.context.LifecycleProperties
 import org.springframework.boot.kafka.autoconfigure.DefaultKafkaProducerFactoryCustomizer
+import org.springframework.boot.kafka.autoconfigure.KafkaConfigBuilder
 import org.springframework.boot.kafka.autoconfigure.KafkaProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Conditional
@@ -231,7 +232,7 @@ class KafkaConsumerConfiguration(
     @Bean
     @ConditionalOnMissingBean(ConsumerFactory::class)
     fun consumerFactory(): ConsumerFactory<String, Any> {
-        val properties = kafkaProperties.buildConsumerProperties()
+        val properties: MutableMap<String, Any> = KafkaConfigBuilder.of(kafkaProperties).consumer().build()
         properties[ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG]?.let { delegate ->
             properties[ErrorHandlingDeserializer.KEY_DESERIALIZER_CLASS] = delegate
             properties[ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG] = ErrorHandlingDeserializer::class.java
@@ -277,7 +278,7 @@ class KafkaProducerConfiguration(
     @Bean
     @ConditionalOnMissingBean(ProducerFactory::class)
     fun producerFactory(): ProducerFactory<String, Any> =
-        DefaultKafkaProducerFactory<String, Any>(kafkaProperties.buildProducerProperties()).apply {
+        DefaultKafkaProducerFactory<String, Any>(KafkaConfigBuilder.of(kafkaProperties).producer().build()).apply {
             setPhysicalCloseTimeout(PRODUCER_CLOSE_TIMEOUT_SECONDS)
         }
 

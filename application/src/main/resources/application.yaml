@@ -3,7 +3,10 @@
 server:
   # Never derive the client address from X-Forwarded-For: Boot trusts it by default on Kubernetes, and the MCP
   # endpoint's loopback-only check reads the client address.
-  forward-headers-strategy: none
+  request:
+    header:
+      forwarded:
+        strategy: none
 
 spring:
   ai:

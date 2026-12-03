@@ -1,4 +1,4 @@
-<!-- Generated: 2026-08-25 | Updated: 2026-11-05 -->
+<!-- Generated: 2026-08-25 | Updated: 2026-12-03 -->
 
 # CodeCompanion
 
@@ -99,13 +99,13 @@ Tests run on JUnit Platform with `-Xmx` from the `testMaxHeap` Gradle property (
 
 ### External
 - Kotlin 2.4.21 / Java 25 (Adoptium toolchain) — language and runtime
-- Spring Boot 4.1.2 — Web on **Jetty** (Tomcat excluded; Undertow unsupported on Boot 4), Actuator,
+- Spring Boot 4.2.0 — Web on **Jetty** (Tomcat excluded; Undertow unsupported on Boot 4), Actuator,
   AOP/AspectJ, Data JPA
 - Apache Kafka (`spring-boot-starter-kafka`) + Debezium CDC — outbox relay
 - MariaDB (runtime, every profile) / H2 (tests only) — persistence
 - Slack Java SDK 1.52.0 — `slack-api-client`, `slack-api-model`, `slack-app-backend`
 - Jackson 3 (`tools.jackson`, BOM 3.2.4) — serialization, application/infrastructure only
-- Spring AI 2.0.2 (BOM) — MCP server as four modules, not the webmvc starter (streamable HTTP on `/mcp`)
+- Spring AI 2.1.0 (BOM) — MCP server as four modules, not the webmvc starter (streamable HTTP on `/mcp`)
 - Kotest 6.2.6 + MockK 1.14.11 — testing
 - ktlint 14.2.0 — formatting/lint gate
 
