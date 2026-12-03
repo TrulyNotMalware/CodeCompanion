@@ -2,6 +2,7 @@ package dev.notypie.application.security.mcp
 
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import jakarta.servlet.Filter
@@ -13,7 +14,9 @@ import org.springframework.boot.env.YamlPropertySourceLoader
 import org.springframework.boot.jetty.autoconfigure.JettyServerProperties
 import org.springframework.boot.jetty.autoconfigure.JettyWebServerFactoryCustomizer
 import org.springframework.boot.jetty.servlet.JettyServletWebServerFactory
+import org.springframework.boot.web.server.autoconfigure.ForwardedHeaderStrategy
 import org.springframework.boot.web.server.autoconfigure.ServerProperties
+import org.springframework.boot.web.server.autoconfigure.servlet.ServletWebServerFactoryCustomizer
 import org.springframework.boot.web.servlet.ServletContextInitializer
 import org.springframework.core.io.ClassPathResource
 import org.springframework.mock.env.MockEnvironment
@@ -157,17 +160,26 @@ class McpTurnTokenFilterTest :
             }
         }
 
-        fun configuredJetty(vararg yamlFiles: String): JettyServletWebServerFactory {
+        fun kubernetesEnvironment(vararg yamlFiles: String): MockEnvironment {
             val environment = MockEnvironment().withProperty("spring.main.cloud-platform", "kubernetes")
             yamlFiles
                 .flatMap { file -> YamlPropertySourceLoader().load(file, ClassPathResource(file)) }
                 .forEach { source -> environment.propertySources.addLast(source) }
-            val serverProperties =
-                Binder
-                    .get(environment)
-                    .bind("server", ServerProperties::class.java)
-                    .orElseGet { ServerProperties() }
+            return environment
+        }
+
+        fun boundServerProperties(environment: MockEnvironment): ServerProperties =
+            Binder
+                .get(environment)
+                .bind("server", ServerProperties::class.java)
+                .orElseGet { ServerProperties() }
+
+        fun configuredJetty(vararg yamlFiles: String): JettyServletWebServerFactory {
+            val environment = kubernetesEnvironment(*yamlFiles)
+            val serverProperties = boundServerProperties(environment = environment)
             val factory = JettyServletWebServerFactory()
+            ServletWebServerFactoryCustomizer(environment, serverProperties, emptyList(), emptyList(), null)
+                .customize(factory)
             JettyWebServerFactoryCustomizer(environment, serverProperties, JettyServerProperties()).customize(factory)
             return factory
         }
@@ -234,11 +246,11 @@ class McpTurnTokenFilterTest :
 
             `when`("forward headers are on, as Boot sets them on Kubernetes without a strategy") {
                 val factory = configuredJetty()
-                val forwardHeadersOn = factory.isUseForwardHeaders
+                val forwardedRequestHeaders = factory.forwardedRequestHeaders
                 val (status, remoteAddr) = throughJetty(factory = factory, forwardedFor = "10.244.1.7")
 
                 then("the header replaces remoteAddr, which is what the configured strategy prevents") {
-                    forwardHeadersOn shouldBe true
+                    forwardedRequestHeaders.shouldNotBeNull()
                     remoteAddr shouldBe "10.244.1.7"
                     status shouldBe 401
                 }
@@ -253,7 +265,12 @@ class McpTurnTokenFilterTest :
             ).forEach { yamlFiles ->
                 `when`("the configuration is ${yamlFiles.joinToString(separator = " over ")}") {
                     then("forward headers stay off, so the loopback check sees the socket peer") {
-                        configuredJetty(*yamlFiles.toTypedArray()).isUseForwardHeaders shouldBe false
+                        configuredJetty(*yamlFiles.toTypedArray()).forwardedRequestHeaders.shouldBeNull()
+                    }
+
+                    then("the strategy is none; framework would rewrite remoteAddr from the header in a filter") {
+                        boundServerProperties(environment = kubernetesEnvironment(*yamlFiles.toTypedArray()))
+                            .request.header.forwarded.strategy shouldBe ForwardedHeaderStrategy.NONE
                     }
                 }
             }

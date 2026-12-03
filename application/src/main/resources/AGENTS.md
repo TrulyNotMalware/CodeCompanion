@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-25 | Updated: 2026-10-26 -->
+<!-- Generated: 2026-08-25 | Updated: 2026-12-03 -->
 
 # application/resources
 
@@ -11,7 +11,7 @@ stand up change-data-capture locally and in-cluster.
 ## Key Files
 | File | Description |
 |------|-------------|
-| `application.yaml` | Base defaults only — kept deliberately minimal. MCP server off by default; `spring.jpa.open-in-view: false`; scheduler pool sized to 4 (effective through `SchedulingConfig`'s `ThreadPoolTaskScheduler`) |
+| `application.yaml` | Base defaults only — kept deliberately minimal. `server.request.header.forwarded.strategy: none` (the client address is never taken from forwarded headers); MCP server off by default; `spring.jpa.open-in-view: false`; scheduler pool sized to 4 (effective through `SchedulingConfig`'s `ThreadPoolTaskScheduler`) |
 | `application-local.yaml` | Local orbstack infra: MariaDB on 3306 (URL/user defaults, `DATABASE_USER_PWD` required with no committed default — the file is public, and `scripts/local-container.sh` always passes it; `configurations/ProfileYamlTest` pins it), 3-broker Kafka on 19092/29092/39092, virtual threads on, `ddl-auto: update`, `show-sql: true`; HTTP bound to `server.address: 127.0.0.1` (the only profile allowed a blank signing secret, with unauthenticated actuator endpoints; on `/api/slack/**` and `/api/slash/**` only, `SlackRequestVerificationFilter` still refuses browser-originated requests, judged by the `Origin` header — the actuator under `/api/actuator` is outside that check: the loopback binding keeps it off the network, but a DNS-rebound page in the developer's browser can still reach it); `slack.app.calendar.google.*` from `GOOGLE_CALENDAR_ENABLED` (false), `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_REDIRECT_URI`, `GOOGLE_TOKEN_ENCRYPTION_KEY`; `slack.app.socket.ask-command` from `SLACK_ASK_COMMAND` (default `/ask`) |
 | `application-dev.yaml` | Development environment: MariaDB/Kafka from env vars, CDC + Kafka, port 9000, actuator `health,info,metrics,prometheus` with `show-details: when_authorized`, `SLACK_SIGNING_SECRET` required; the same `slack.app.calendar.google.*` `GOOGLE_*` placeholders as local (off by default) |
 | `application-prod.yaml` | Production: env-var driven except the actuator base path (fixed `/actuator`, which the k8s probes and the deploy health check hard-code), actuator `health,info,metrics,prometheus` (scrape `/actuator/prometheus` in-cluster; never routed publicly), `ddl-auto: none`, `show-sql: false`, 10s graceful shutdown, H2 console off; the same `slack.app.calendar.google.*` `GOOGLE_*` placeholders as local (off by default); `slack.app.agent.retention` written out like `outbox.retention` (2026-10-15: `ask-turn-days` 14, `history-days` 180, `batch-size` 1000 — the code defaults, so the keys document the purge rather than change it) |

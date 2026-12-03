@@ -1,6 +1,6 @@
 # 기술 결정 기록
 
-_type: decision · updated: 2026-11-05_
+_type: decision · updated: 2026-12-03_
 
 > 근거가 있는 결정과 2024-06부터의 연혁(마일스톤·설계 전환점)·폐기 목록을 남기며, 결정이 뒤집히면 항목을 지우지
 > 말고 상태를 바꾸고 이력을 덧붙인다.
@@ -75,7 +75,7 @@ _type: decision · updated: 2026-11-05_
     인터랙션을 게이트하지 않는다는 결정은 그대로다. 근거: `SlackInteractionHandlerImplTest`("the actor's role is resolved from the
     repository instead of being assumed USER"), `InteractionCommand.kt`(`resolveRoute`), 리뷰 E-07(2026-10-23).
 14. **MCP 서버는 사이드카가 아니라 앱 안에.** 이유: `CommandRoleResolver`·스테이저·기존 서비스를 재사용하고
-    사이드카는 도메인 무지로 유지. 바인드는 루프백 전용 — 판정은 소켓의 `remoteAddr`로 하므로 `server.forward-headers-strategy: none`을 고정하고, 루프백 전용 모드에서는 forwarding 헤더가 붙은 요청을 거부한다(2026-10-01, Kubernetes에서 Boot가 `X-Forwarded-For`를 신뢰해 위조한 `127.0.0.1`이 통과할 수 있었음). 상태: 유지(1차 2026-07-13). 근거: `Refactor.md`
+    사이드카는 도메인 무지로 유지. 바인드는 루프백 전용 — 판정은 소켓의 `remoteAddr`로 하므로 `server.request.header.forwarded.strategy: none`(Boot 4.2 이전 이름은 `server.forward-headers-strategy`, 4.2.0에서 deprecated — 2026-12-03 이름만 옮김)을 고정하고, 루프백 전용 모드에서는 forwarding 헤더가 붙은 요청을 거부한다(2026-10-01, Kubernetes에서 Boot가 `X-Forwarded-For`를 신뢰해 위조한 `127.0.0.1`이 통과할 수 있었음). 상태: 유지(1차 2026-07-13). 근거: `Refactor.md`
     "후속 플랜 — Agent lane MCP".
 15. **턴 단위 스코프 토큰 + 호출 시점 역할 재-resolve.** 이유: 사이드카의 사용자 사칭 방지, 대화 중 revoke
     즉시 반영. 채팅 명령과 **같은 `CommandPermission` 상수**를 공유해 두 경로의 drift를 막는다. 상태: 유지.
@@ -767,13 +767,13 @@ _type: decision · updated: 2026-11-05_
     CGLIB 이유는 리포지토리 `Impl`에 그대로 남는다 — `JpaConfiguration`의 `@Bean`으로 등록돼 스테레오타입이 없으므로
     `@Transactional`을 단 13개는 `open class`이고, 없는 3개(`AgentSessionRepositoryImpl` 등)는 아니다. 리뷰 P-01(2026-10-23).
     → [coding-style.md](coding-style.md)의 트랜잭션 행
-25. **툴체인은 최신 GA를 따른다 — Java 25, Kotlin 2.4, Spring Boot 4.1, Gradle 9.8.2.** 이유: (근거 미기록 — 채워
+25. **툴체인은 최신 GA를 따른다 — Java 25, Kotlin 2.4, Spring Boot 4.2, Gradle 9.8.2.** 이유: (근거 미기록 — 채워
     넣을 것). 상태: 유지. 주의: 루트 `build.gradle.kts`의 `java { toolchain }` / `kotlin { compilerOptions }` 블록은
     `subprojects` 밖이라 세 모듈에 적용되지 않는다(2026-09-22 실측: 모듈 `freeCompilerArgs=[]`, 로컬 데몬 JDK 21로
     컴파일). `subprojects`로 옮기는 작업은 `-Xjsr305=strict` 활성화 파급 때문에 단독 PR로 남겨 둔다(review.md C6). 근거: `build.gradle.kts`, `gradle/wrapper/gradle-wrapper.properties`.
 26. **`gradle.properties`는 생성물(git-ignore). 공유 설정은 `gradle-config/` 프리셋을 고친다.** 상태: 유지.
     근거: `gradle-config/README.md`.
-35. **Jackson 버전은 Boot BOM이 아니라 루트 `extra["jacksonVersion"]`(3.2.4 — 2026-11-05 Dependabot #58. 3.2.3은 2026-10-06 #20의 jackson-core·databind High 권고 GHSA-7hhh-6rmp-j9qf·GHSA-cxp5-3px4-pw24·GHSA-wv8q-qhhj-9h54 수정판)이 정한다.** Boot 4.1.2 BOM은 3.1.7을
+35. **Jackson 버전은 Boot BOM이 아니라 루트 `extra["jacksonVersion"]`(3.2.4 — 2026-11-05 Dependabot #58. 3.2.3은 2026-10-06 #20의 jackson-core·databind High 권고 GHSA-7hhh-6rmp-j9qf·GHSA-cxp5-3px4-pw24·GHSA-wv8q-qhhj-9h54 수정판)이 정한다.** Boot 4.2.0 BOM은 3.1.8을(2026-12-03 BOM POM 확인)
     관리하지만 모듈의 `api(platform(jackson-bom))`가 그 위를 덮는다. Spring이 시험한 조합에서 벗어난다는 지적
     (`review_skill.md` 3.1)을 소유자가 2026-10-01에 보류하고 덮어쓰기를 유지하기로 했다. 이유: (근거 미기록 — 채워
     넣을 것). 상태: 유지. 주의: Boot를 올릴 때 BOM의 Jackson 버전과 이 값을 함께 비교한다. 근거: `build.gradle.kts`,
@@ -915,9 +915,37 @@ _type: decision · updated: 2026-11-05_
     제약은 고정이 아니라 하한이다 — Gradle은 높은 쪽을 고르므로 Kafka가 더 높은 버전을 요구하면 그쪽이 이긴다. 제거 조건: 제약 없이도
     모든 classpath가 1.11.4 이상으로 해석될 때(최소 `:application`의 `runtimeClasspath`와 EmbeddedKafka가 들어오는
     `:infrastructure`의 `testRuntimeClasspath` — 의존성 제출은 모든 구성을 올린다). 주의: kafka-clients 4.4.0은 다시 1.11.2를
-    가져온다 — Kafka를 올렸다고 확인 없이 지우지 않는다. 상태: 유지.
+    가져온다 — Kafka를 올렸다고 확인 없이 지우지 않는다. 2026-12-03 Boot 4.2.0(kafka-clients 4.4.0)으로 올리며 다시 봤다: 제약이
+    없으면 두 classpath 모두 1.11.2로 해석되므로(`dependencyInsight`의 `1.11.2 -> 1.11.4`) 하한을 그대로 둔다. 상태: 유지.
     근거: `build.gradle.kts`(`lz4JavaVersion`), `infrastructure/build.gradle.kts`, Maven Central의 kafka-clients POM,
     github.com/yawkat/lz4-java 릴리스 노트(v1.11.4·v1.12.0·v1.12.1).
+58. **Spring Boot는 4.2.0으로, Spring AI는 같은 세대인 2.1.0으로 함께 올린다 (2026-12-03).** 계기는 2026-11-19 Spring 보안 권고
+    9건(CVE-2026-59411 Critical 외 8건, GitHub 권고 DB 게시는 2026-12-02)이다. 4.1.x의 공개 수정판은 4.1.3이지만 소유자가 최신 라인을
+    골랐다. 4.2.0은 4.1.3과 같은 날(2026-11-19) 나왔고 권고의 영향 버전 목록에 없다. 수정이 들어 있는지는 소스로 확인했다: v4.1.2…v4.1.3 사이에
+    바뀐 main 소스 중 권고 주제와 겹치는 21개 파일의 추가 줄이 v4.2.0 태그에 모두 있고 v4.1.2에는 없다. 이 저장소에 조건이 맞는 권고는
+    없었다 — Spring Security·Jersey·Redis·Cloud Foundry·Maven 플러그인·Buildpacks를 쓰지 않고, `heapdump`·`env`는 어느 프로파일도
+    노출하지 않으며, Actuator 경로에 selector 단위로 갈리는 접근 규칙이 없다. 그래서 이 상향은 노출 차단이 아니라 수정된 라인에 머무르기
+    위한 것이다.
+    Spring AI를 같이 올리는 이유: 2.0.x 모듈은 Boot 4.1.x·Framework 7.0.x·MCP SDK 2.1.0으로, 2.1.0 모듈은 Boot 4.2.0·Framework 7.1.0·
+    MCP SDK 2.2.0으로 빌드된다(Maven Central의 모듈 POM). 그래서 마이너 라인을 넘길 때는 둘을 같은 PR에서 올린다 —
+    `.github/dependabot.yml`의 `spring` 그룹이 둘을 한 PR로 묶는다. 같은 라인 안의 패치는 따로 와도 된다. 같은 시기에 나온 Spring AI
+    권고 9건(2.0.3에서 수정)의 대상 모듈(Bedrock, Tika·PDF reader, 벡터 스토어 필터, Redis 메모리 등)은 classpath에 없다.
+    함께 바꾼 것: `server.forward-headers-strategy`(4.2.0 deprecated) → `server.request.header.forwarded.strategy`(#14),
+    `KafkaProperties.build*Properties()`(4.4.0 제거 예정) → `KafkaConfigBuilder`, `McpTurnTokenFilterTest`의 Jetty 하네스. 옛 키와 새
+    키를 함께 두면 기동이 실패한다 — 클러스터의 환경 변수 `SERVER_FORWARD_HEADERS_STRATEGY`도 옛 키로 바인딩된다. Boot 4.2부터
+    forwarded 헤더 설정은 `JettyWebServerFactoryCustomizer`가 아니라 `ServletWebServerFactoryCustomizer`가 팩토리에 넣는다. 하네스가
+    그것을 적용하지 않으면 Kubernetes 기본 동작(헤더가 `remoteAddr`를 덮음)을 재현하지 못해 대조군이 실패하고, 전략을 고정한 쪽은
+    공허하게 통과한다. 팩토리의 forwarded 설정이 비어 있다는 것만으로는 `framework`를 배제하지 못한다 — 그 전략도 Jetty는 그대로
+    두고 `ForwardedHeaderFilter`가 MCP 필터보다 먼저 `remoteAddr`를 헤더 값으로 바꾼다. 그래서 테스트는 바인딩된 전략이 `NONE`인지도
+    본다. lz4-java 하한(#57)과 Jackson 덮어쓰기(#35)는 그대로다.
+    확인(2026-12-03): 테스트 3,011개 통과(이 변경이 5개를 더했다. 같은 날 `origin/main` e9f50043은 3,006개). 운영 프로파일의 jar를
+    인메모리 H2로, 브로커 없이 두 번 띄웠다 — relay를 polling·프로세스 내 이벤트로 덮어쓴 경우와 운영 값(CDC·Kafka) 그대로인 경우.
+    둘 다 `/actuator/health` 200, `scripts/mcp-smoke.sh` 3단계 통과. 운영 값 쪽에서는 Kafka 빈이 만들어지고 컨슈머가
+    `ErrorHandlingDeserializer`로 뜨며(연결은 실패한다), 기동 시간은 4.1.2와 같았다(약 44초, 토픽 설정 대기). `tools/list` 응답 JSON은
+    4.1.2 때와 같다. MariaDB·Kafka 브로커·실제 Slack에는 붙이지 않았다. 상태: 유지.
+    근거: `build.gradle.kts`, spring.io/security의 CVE-2026-59411·59378·59409·59408·59413·59412·59407·59373·59372,
+    github.com/spring-projects/spring-boot의 v4.1.2…v4.1.3 비교와 v4.2.0 소스, Spring Boot 4.2 Release Notes, Maven Central의
+    spring-ai 모듈 POM.
 
 ## 연혁 — 마일스톤과 전환점
 

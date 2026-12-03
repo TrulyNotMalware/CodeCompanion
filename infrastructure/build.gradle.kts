@@ -27,7 +27,7 @@ dependencies {
     api("org.springframework.boot:spring-boot-starter-kafka")
     constraints {
         api("at.yawk.lz4:lz4-java:$lz4JavaVersion") {
-            because("kafka-clients 4.2.x brings lz4-java <= 1.11.3 (GHSA-mcr4-qmvw-px4g)")
+            because("kafka-clients 4.4.0 brings lz4-java 1.11.2; GHSA-mcr4-qmvw-px4g covers <= 1.11.3")
         }
     }
     implementation("com.slack.api:slack-api-model:$slackSdkVersion")
