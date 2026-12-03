@@ -320,7 +320,8 @@ could not be checked" 페이지로 끝난다(코드에서 추론, 미측정). 2�
   프로브·리소스)를 되돌린다. 템플릿을 비교하는 이유는 apply 직후 실패하면 리비전 주석(컨트롤러가 나중에 씀)이 아직 옛 값일 수 있어서다.
   같은 SHA 재배포처럼 둘 다 그대로면 되돌리지 않고 그렇게 로그를 남기며, Deployment 조회가 3번 실패하면 비교 없이 undo한다(예전
   `kubectl set image`는 매니페스트 변경을 못 되돌리고 거짓 성공 로그를 냈다).
-- Dependabot: gradle(`/`) · github-actions(`/`) · docker(`/application`) · docker-compose(CDC compose 디렉터리) 네 생태계, 매주 월 09:00 KST, 커밋 프리픽스 `chore :`.
+- Dependabot: gradle(`/`) · github-actions(`/`) · docker(`/application`) · docker-compose(CDC compose 디렉터리) 네 생태계, 매주 월 09:00 KST, 커밋 프리픽스 `chore :`. gradle의 PR 한도는 10이고, 열린 PR이 한도만큼 쌓이면 새 버전 PR이
+  열리지 않는다(2026-11-23·30에는 `version` 잡 자체가 돌지 않았다 — 결정 #60).
   Kotlin 플러그인 3종 · Spring · 테스트 라이브러리는 그룹으로 묶여 한 PR로 온다. 루트 빌드의 버전은 `extra["x"] = "…"` 형태여야
   Dependabot이 읽는다. `dependabot/**` 브랜치 패턴이 lint·test 워크플로에 있어야 그 PR이 검증된다.
 - 워크플로별 편집 체크리스트(actionlint, gitleaks 로컬 재현, `envsubst` 렌더 확인)는
