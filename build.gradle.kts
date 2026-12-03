@@ -20,13 +20,13 @@ java {
 }
 
 // Dependabot's Gradle parser only reads `extra["x"] = "…"` / `extra.set` declarations, not an `ext {}` block.
-extra["kotestVersion"] = "6.2.6"
-extra["slackSdkVersion"] = "1.52.0"
-extra["mockkVersion"] = "1.14.11"
+extra["kotestVersion"] = "6.2.7"
+extra["slackSdkVersion"] = "1.56.0"
+extra["mockkVersion"] = "1.14.13"
 extra["springMockkVersion"] = "5.0.1"
 extra["springBootVersion"] = "4.2.0"
-extra["jacksonVersion"] = "3.2.4"
-extra["kotlinLoggingVersion"] = "8.0.4"
+extra["jacksonVersion"] = "3.3.0"
+extra["kotlinLoggingVersion"] = "8.0.7"
 extra["springAiVersion"] = "2.1.0"
 extra["lz4JavaVersion"] = "1.11.4"
 extra["snappyJavaVersion"] = "1.1.10.12"

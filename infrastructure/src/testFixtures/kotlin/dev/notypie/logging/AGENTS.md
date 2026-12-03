@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-10-15 | Updated: 2026-10-15 -->
+<!-- Generated: 2026-10-15 | Updated: 2026-12-03 -->
 
 # infrastructure/src/testFixtures/kotlin/dev/notypie/logging
 
@@ -21,7 +21,7 @@ module's specs and `:application`'s (which consume `testFixtures(project(":infra
   `Logger.ROOT_LOGGER_NAME`, or a literal package string. A wrong name captures nothing and every `shouldBeEmpty()` on
   that capture passes vacuously, so a spec that asserts "no WARN" also needs a case that asserts a positive line on
   the same logger.
-- `KotlinLogging.logger {}` (8.0.4) cuts the lambda's class name at the first `Kt$` or `$`: a top-level logger is
+- `KotlinLogging.logger {}` (8.0.7) cuts the lambda's class name at the first `Kt$` or `$`: a top-level logger is
   named after its file without `Kt`, and one declared inside a class (nested classes and companions included) after
   the outermost class. `X::class.java.name` matches only when the logger is declared in `X.kt` or inside a top-level `X`.
 - Capture once and read each level from the result instead of nesting captures; return the action's value from the
