@@ -122,10 +122,12 @@ scanning around `main`, a full build-image-deploy-verify pipeline when a PR merg
   the `spring` group PR for Boot 4.2.0 (released 2026-11-19 with the fixes for nine advisories) never came.
   Raising the limit only buys room: merge or close Dependabot PRs instead of letting them sit, and check the
   `Dependabot Updates` run list for a `gradle in /.` entry when an expected PR does not arrive.
-- **Dependabot alerts are on (repository setting, enabled 2026-12-03), and they cover reviewed advisories only.**
+- **Dependabot alerts and security update PRs are on (repository settings, enabled 2026-12-03), and they cover
+  reviewed advisories only.**
   The nine Spring Boot advisories above are `unreviewed` entries without package ranges in the GitHub advisory
   database (checked 2026-12-03), so no alert and no security update PR exists for them: the version PR was the
-  only signal this repository could have had. Security update PRs are off (decision #60).
+  only signal this repository could have had. Security update PRs have their own limit of ten open PRs, apart
+  from `open-pull-requests-limit` (decision #60).
 - Dependabot pushes to `dependabot/**`, which is why that pattern is in the lint and test branch
   lists — remove it and Dependabot PRs arrive unverified. Actions-only bumps touch nothing under the
   path filters and therefore trigger only `security_check.yaml`, which is the intended behaviour.

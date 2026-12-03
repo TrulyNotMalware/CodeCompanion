@@ -976,7 +976,7 @@ _type: decision · updated: 2026-12-03_
     API, github.com/xerial/snappy-java 릴리스 노트(v1.1.10.8~v1.1.10.12)와 v1.1.10.7…v1.1.10.12 비교, 두 jar의
     `org/xerial/snappy/native/Linux/` 목록과 네이티브 빌드가 요구하는 라이브러리 이름, `dependencyInsight` 실측(application·infrastructure의
     runtime·test·testFixtures classpath 모두 `1.1.10.7 -> 1.1.10.12`).
-60. **Dependabot gradle 버전 PR 한도는 10으로 올리고, 저장소의 Dependabot 보안 알림을 켠다 (2026-12-03).** 한도가 5일 때(기본값과
+60. **Dependabot gradle 버전 PR 한도는 10으로 올리고, 저장소의 Dependabot 보안 알림과 보안 업데이트 PR을 켠다 (2026-12-03).** 한도가 5일 때(기본값과
     같은 값을 명시해 두었다) 병합되지 않은 gradle PR 5개(#70~#74)가 열리자 새 버전 PR이 오지 않았다. GitHub 문서의 규칙은 "버전
     업데이트 PR이 다섯 개 열려 있으면 병합되거나 닫힐 때까지 새 PR을 열지 않는다"이고, 이 저장소에서는 주간 `version` 잡 자체가 돌지
     않았다: `Dependabot Updates` 실행 목록에서 2026-11-16이 마지막 `gradle in /.`(잡 정의 `"command":"version"`)이고 11-23·11-30에는
@@ -991,10 +991,12 @@ _type: decision · updated: 2026-12-03_
     3.5.10의 4건(Boot 4.2.0이 관리하는 3.5.11이 수정판 — #58로 해소), logback-core 1.3.14의 6건과 commons-lang3 3.16.0의 1건. 뒤의
     7건은 세 모듈의 `ktlint` configuration(ktlint 도구 classpath)과 buildscript classpath(Spring Boot Gradle 플러그인의 전이)에만 있고
     runtime·test classpath와 boot jar에는 없다(`dependencies`·`buildEnvironment` 실측). 손대지 않았다.
-    보안 업데이트 PR(자동 수정)은 켜지 않았다. 문서상 그 PR의 한도는 버전 PR과 별개(고정 10개)지만 알림이 있어야 생기므로 이번
-    9건에는 소용이 없었고, 오늘 열린 14건은 모두 전이 의존성이거나 도구 classpath다. 켤지는 소유자 결정으로 남긴다. 상태: 유지.
+    보안 업데이트 PR(자동 수정)도 켰다(`PUT /repos/{owner}/{repo}/automated-security-fixes`, 2026-12-03 13:45 KST, 이후 `GET`이
+    `enabled: true` — 소유자 결정). 문서상 그 PR의 한도는 버전 PR과 별개(고정 10개)라 열린 버전 PR이 쌓여도 막히지 않는다. 다만
+    알림이 있어야 생기므로 이번 9건 같은 `unreviewed` 권고에는 소용이 없고, 오늘 열린 14건은 모두 전이 의존성이거나 도구
+    classpath라 직접 선언을 올리는 PR이 나오지 않을 수 있다(추론 — 켠 뒤의 동작은 아직 보지 못했다). 상태: 유지.
     근거: `.github/dependabot.yml`, `gh run list --workflow "Dependabot Updates"`와 잡 로그(2026-11-16 43779209388, 2026-11-30
-    46327700980), `gh api /advisories?cve_id=CVE-2026-59411`(외 8건, `type: unreviewed`), `gh api repos/{owner}/{repo}/dependabot/alerts`,
+    46327700980), `gh api /advisories?cve_id=CVE-2026-59411`(외 8건, `type: unreviewed`), `gh api repos/{owner}/{repo}/dependabot/alerts`·`…/automated-security-fixes`,
     github.com/github/docs `content/code-security/reference/supply-chain-security/dependabot-options-reference.md`의
     `open-pull-requests-limit` 절(2026-12-03 조회).
 
