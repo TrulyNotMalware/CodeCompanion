@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-28 | Updated: 2026-10-27 -->
+<!-- Generated: 2026-08-28 | Updated: 2026-12-03 -->
 
 # infrastructure/impl/command
 
@@ -73,11 +73,16 @@ form bodies that `ApplicationMessageDispatcher` sends. `EventPublisher` implemen
     as its cause). A client without the listener counts as "may have been written". A stream the server resets with
     `REFUSED_STREAM` (OkHttp 4.12 `StreamResetException.errorCode`; a `GOAWAY` also fails every stream above its last
     good id this way) is rethrown as `SlackRequestNotSentException` too, even after the headers went out: HTTP/2
-    guarantees the server did not process it. A 2xx body the SDK cannot read (Gson `JsonParseException` for a non-JSON body, an
-    NPE for an empty one) becomes `SlackResponseUnreadableException`, an `IOException`: Slack has answered, so a post
-    ends as outcome unknown and the idempotent `chat.update` is retried. The catch wraps only the SDK call and only
-    after `requestHeadersEnd`, so an NPE in our own code (before sending, or while mapping the response) is not
-    mislabelled. An `ok=false` without an `error` field is a plain rejection with `UNSPECIFIED_ERROR_REASON`. Classification after the
+    guarantees the server did not process it. A 2xx body the SDK cannot read becomes `SlackResponseUnreadableException`, an `IOException`: Slack has answered,
+    so a post ends as outcome unknown and the idempotent `chat.update` is retried. Two shapes reach it. Any
+    `RuntimeException` out of the SDK call after `requestHeadersEnd`: Gson's `JsonParseException` for a non-JSON
+    body, and the NPE the SDK's block deserializer throws for valid JSON whose block has no `type` (still so in
+    1.56.0). Left uncaught, such an exception reaches the relay, which re-sends the post. And a
+    `SlackApiException` whose response `isSuccessful`, which is how Slack SDK 1.54.0+ reports a body that
+    deserializes to null (empty, whitespace or a JSON `null`; up to 1.53.0 that was an NPE inside the SDK).
+    Without the 2xx check it falls through to the plain `http_200: ` rejection and `chat.update` is not retried.
+    The catch wraps only the SDK call, so a failure in our own code (before sending, or while mapping the
+    response) is not mislabelled. An `ok=false` without an `error` field is a plain rejection with `UNSPECIFIED_ERROR_REASON`. Classification after the
     retries walks the cause chain, as Spring's retry policy does.
   - Transient — retried by `RetryService` (3 attempts), then `failOutput(TRANSIENT_EXHAUSTED_REASON)`
     (`isTransientExhausted()`); the relay leaves the row `IN_PROGRESS` and the recovery sweep re-sends it, up to
@@ -119,10 +124,9 @@ form bodies that `ApplicationMessageDispatcher` sends. `EventPublisher` implemen
     `failOutput(<error>)`, once. The relay writes `FAILURE`.
   - Anything else (a non-transient exception inside the retry, or thrown outside it) propagates as-is; the
     relay treats it like a transient outcome.
-- **`Retry-After` parsing is complete in production** because `slackClient()` turns SDK stats off: with stats on
-  the SDK's own catch block runs `Long.valueOf(Retry-After)` before rethrowing (an HTTP-date would escape as
-  `NumberFormatException`), and it resolves the team id with an extra `auth.test` call, which is retried on
-  every call while Slack is down. Nothing here reads the SDK metrics, which only feed the async rate limiter.
+- **`slackClient()` turns SDK stats off**: with stats on the SDK resolves the team id with an extra `auth.test`
+  call, which is retried on every call while Slack is down. (Up to SDK 1.53.0 its stats path also ran
+  `Long.valueOf(Retry-After)` and let an HTTP-date escape as `NumberFormatException`; 1.54.0 parses it safely.) Nothing here reads the SDK metrics, which only feed the async rate limiter.
 - **A whole dispatch is time-bounded**, so it always ends before the Kafka per-record budget and long before
   `outbox.polling.stuck-in-progress-seconds` (300 s) lets the sweep reclaim the row mid-send. Worst case:
   each HTTP call ≤ `SLACK_CALL_TIMEOUT` 6 s (OkHttp `callTimeout` spans DNS, connect, write, server time and

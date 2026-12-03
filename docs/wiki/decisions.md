@@ -767,13 +767,13 @@ _type: decision · updated: 2026-12-03_
     CGLIB 이유는 리포지토리 `Impl`에 그대로 남는다 — `JpaConfiguration`의 `@Bean`으로 등록돼 스테레오타입이 없으므로
     `@Transactional`을 단 13개는 `open class`이고, 없는 3개(`AgentSessionRepositoryImpl` 등)는 아니다. 리뷰 P-01(2026-10-23).
     → [coding-style.md](coding-style.md)의 트랜잭션 행
-25. **툴체인은 최신 GA를 따른다 — Java 25, Kotlin 2.4, Spring Boot 4.2, Gradle 9.8.2.** 이유: (근거 미기록 — 채워
+25. **툴체인은 최신 GA를 따른다 — Java 25, Kotlin 2.4, Spring Boot 4.2, Gradle 9.9.3(2026-12-03, 결정 #61).** 이유: (근거 미기록 — 채워
     넣을 것). 상태: 유지. 주의: 루트 `build.gradle.kts`의 `java { toolchain }` / `kotlin { compilerOptions }` 블록은
     `subprojects` 밖이라 세 모듈에 적용되지 않는다(2026-09-22 실측: 모듈 `freeCompilerArgs=[]`, 로컬 데몬 JDK 21로
     컴파일). `subprojects`로 옮기는 작업은 `-Xjsr305=strict` 활성화 파급 때문에 단독 PR로 남겨 둔다(review.md C6). 근거: `build.gradle.kts`, `gradle/wrapper/gradle-wrapper.properties`.
 26. **`gradle.properties`는 생성물(git-ignore). 공유 설정은 `gradle-config/` 프리셋을 고친다.** 상태: 유지.
     근거: `gradle-config/README.md`.
-35. **Jackson 버전은 Boot BOM이 아니라 루트 `extra["jacksonVersion"]`(3.2.4 — 2026-11-05 Dependabot #58. 3.2.3은 2026-10-06 #20의 jackson-core·databind High 권고 GHSA-7hhh-6rmp-j9qf·GHSA-cxp5-3px4-pw24·GHSA-wv8q-qhhj-9h54 수정판)이 정한다.** Boot 4.2.0 BOM은 3.1.8을(2026-12-03 BOM POM 확인)
+35. **Jackson 버전은 Boot BOM이 아니라 루트 `extra["jacksonVersion"]`(3.3.0 — 2026-12-03, 결정 #61. 3.2.4는 2026-11-05 Dependabot #58, 3.2.3은 2026-10-06 #20의 jackson-core·databind High 권고 GHSA-7hhh-6rmp-j9qf·GHSA-cxp5-3px4-pw24·GHSA-wv8q-qhhj-9h54 수정판)이 정한다.** Boot 4.2.0 BOM은 3.1.8을(2026-12-03 BOM POM 확인)
     관리하지만 모듈의 `api(platform(jackson-bom))`가 그 위를 덮는다. Spring이 시험한 조합에서 벗어난다는 지적
     (`review_skill.md` 3.1)을 소유자가 2026-10-01에 보류하고 덮어쓰기를 유지하기로 했다. 이유: (근거 미기록 — 채워
     넣을 것). 상태: 유지. 주의: Boot를 올릴 때 BOM의 Jackson 버전과 이 값을 함께 비교한다. 근거: `build.gradle.kts`,
@@ -999,6 +999,40 @@ _type: decision · updated: 2026-12-03_
     46327700980), `gh api /advisories?cve_id=CVE-2026-59411`(외 8건, `type: unreviewed`), `gh api repos/{owner}/{repo}/dependabot/alerts`·`…/automated-security-fixes`,
     github.com/github/docs `content/code-security/reference/supply-chain-security/dependabot-options-reference.md`의
     `open-pull-requests-limit` 절(2026-12-03 조회).
+61. **열려 있던 Dependabot PR 일곱 개(#14, #71, #72, #73, #75, #79, #80)는 최신 버전으로 묶은 PR 하나로 대체한다 (2026-12-03).**
+    기존 PR들은 낡은 버전을 제안하고 있었다: Gradle 9.9.1(#74), Slack SDK 1.54.0(#70), MockK 1.14.12(#71), Kafka 4.3.1(#14).
+    같은 날 #76·#78이 main에 들어가자 Dependabot이 #70·#74를 닫고 Slack SDK 1.56.0(#79)·Gradle 9.9.3(#80)으로 다시 열었다. 여기서 올린
+    버전은 Gradle 9.9.3, Slack SDK 1.56.0, MockK 1.14.13, Kotest 6.2.7, kotlin-logging 8.0.7, Jackson 3.3.0, 런타임 이미지
+    `eclipse-temurin:25.0.5.1_2-jre-alpine`, compose의 Kafka 4.4.0이다.
+    Gradle: 9.9.1과 9.9.2 릴리스 노트가 빌드 도구의 보안 권고 7건을 적는다(9.9.1에 GHSA-3cfg-jpcr-gfp3 Critical — version catalog 값이
+    생성된 접근자에서 코드로 실행됨 — 과 High 2건, 9.9.2에 High 4건). 9.9.3은 9.9.2의 기동 회귀 하나만 고친다. 그래서 9.9.1에서 멈추지
+    않았다. wrapper는 `./gradlew :wrapper --gradle-version=9.9.3`을 두 번 돌려 바꿨다.
+    Slack SDK: 1.54.0부터 HTTP 2xx인데 본문이 null로 역직렬화되면(빈 본문·공백·JSON `null`) SDK 안의 NPE 대신 `SlackApiException`을
+    던진다(java-slack-sdk #1676). 디스패처는 그 NPE를 "읽지 못한 응답"으로 잡고 있었으므로, 올리기만 하면 그 경우가 평범한 거절
+    `http_200: `으로 떨어진다 — 게시 여부를 모르는 `chat.postMessage`가 `outcome_unknown`으로 세어지지 않고, 멱등한 `chat.update`가
+    재시도되지 않는다. #70의 테스트 2건이 이것으로 실패했다. `SlackApiException`의 응답이 `isSuccessful`이면
+    `SlackResponseUnreadableException`으로 바꾼다. NPE를 잡던 분기는 지우지 않고 넓혔다 — 요청 헤더가 나간 뒤 SDK 호출에서 나온
+    `RuntimeException`은 전부 읽지 못한 응답이다. 1.56.0에서도 `type` 없는 블록이 든 유효한 JSON은 SDK의 블록 역직렬화에서 NPE가
+    나고, 잡지 않으면 릴레이까지 올라가 `chat.postMessage`가 다시 나간다(처음엔 그 분기를 지웠다가 리뷰가 잡았다). 스펙은 본문
+    다섯 가지(비 JSON·빈 본문·공백·JSON `null`·`type` 없는 블록)를 두 묶음에서 돌린다: `isSuccessful` 확인을 빼면 6건, `RuntimeException`
+    분기를 빼면 `when` 4개가 실패한다.
+    Jackson 3.3.0은 Boot 4.2.0 BOM(3.1.8)보다 마이너 둘 앞이고(#35), 그 BOM이 `jackson-annotations`를 2.22에서 2.23으로 올린다. 릴리스 위키는 동작 변경 "없음"이라고 적지만 목록에는 `NON_DEFAULT`
+    처리·`convertValue` 예외·과장 UTF-8 거부 같은 항목이 있다. 3.2.4에 열린 권고는 없어서 보안 때문에 올리는 것은 아니다. 근거는
+    테스트 전부와, 4.1.2 때 떠 둔 MCP `tools/list` 응답과 JSON이 같다는 것뿐이다 — 직렬화가 이상하면 `extra["jacksonVersion"]` 한 줄로
+    3.2.4에 되돌린다.
+    런타임 이미지 25.0.5.1_2는 Adoptium 2026-11-18 릴리스(`java -version`은 2026-11-17)다. OpenJDK 11월 보안 릴리스 대응 빌드로 보이나
+    권고 원문은 대조하지 못했다(미확인).
+    CDC 샘플 compose의 `apache/kafka`는 3.8.1 → 4.4.0이다(#14는 2026-09-21부터 4.3.1을 제안한 채 보류돼 있었다 — 메이저를 넘는 인프라
+    이미지라 띄워 보기 전에는 올리지 않았다). 그 compose의 브로커 셋을 4.4.0 이미지로, 환경 변수는 그대로, 호스트 포트·볼륨 없이
+    띄웠다: KRaft 쿼럼이 세 voter로 서고, 복제 3 토픽을 만들어 snappy로 쓰고 다른 브로커에서 읽었다. `debezium/connect:3.0.0.Final`을
+    그 브로커에 붙여 보지는 않았다(미확인).
+    확인(2026-12-03): 전체 빌드 3,017개 통과(Kotlin 경고 0), 운영 프로파일 jar를 호스트와 새 이미지(arm64) 안에서 띄워
+    `/actuator/health` 200, `scripts/mcp-smoke.sh` 통과, 새 이미지의 arm64·amd64에서 Kafka 코덱 프로브(#59) 통과. 상태: 유지.
+    근거: `build.gradle.kts`, `gradle/wrapper/gradle-wrapper.properties`, `application/Dockerfile`,
+    `infrastructure/src/main/kotlin/dev/notypie/impl/command/ApplicationMessageDispatcher.kt`와 그 스펙, docs.gradle.org 9.9.3 릴리스 노트,
+    github.com/slackapi/java-slack-sdk 릴리스 노트(v1.53.0~v1.56.0)와 PR #1676, github.com/FasterXML/jackson 위키 「Jackson Release 3.3」,
+    github.com/adoptium/temurin25-binaries 릴리스 목록, Dependabot PR #70의 테스트 로그,
+    `application/src/main/resources/cdc/docker-compose/docker-compose.yml`.
 
 ## 연혁 — 마일스톤과 전환점
 

@@ -1,6 +1,5 @@
 package dev.notypie.impl.command
 
-import com.google.gson.JsonParseException
 import com.slack.api.RequestConfigurator
 import com.slack.api.Slack
 import com.slack.api.SlackConfig
@@ -178,7 +177,7 @@ class SlackRequestNotSentException(
 ) : RuntimeException("Slack request failed before Slack processed it: ${cause::class.java.simpleName}", cause)
 
 class SlackResponseUnreadableException(
-    cause: RuntimeException,
+    cause: Exception,
 ) : IOException("Slack answered with a body that could not be read: ${cause::class.java.simpleName}", cause)
 
 class SlackTransientErrorException(
@@ -382,12 +381,12 @@ class ApplicationMessageDispatcher(
                     responseType,
                 )
             } catch (exception: RuntimeException) {
-                val unreadable = exception is JsonParseException || exception is NullPointerException
-                if (unreadable && RequestProgressListener.requestHeadersWritten()) {
+                if (RequestProgressListener.requestHeadersWritten()) {
                     throw SlackResponseUnreadableException(cause = exception)
                 }
                 throw exception
             } catch (exception: SlackApiException) {
+                if (exception.response.isSuccessful) throw SlackResponseUnreadableException(cause = exception)
                 val code = exception.response.code
                 if (code == HTTP_TOO_MANY_REQUESTS) {
                     throw SlackRateLimitedException(

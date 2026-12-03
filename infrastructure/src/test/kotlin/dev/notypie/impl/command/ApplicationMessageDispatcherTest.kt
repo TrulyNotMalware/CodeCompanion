@@ -494,8 +494,17 @@ class ApplicationMessageDispatcherTest :
             }
         }
 
+        val unreadableBodies =
+            listOf(
+                "not JSON" to "<html>upstream error</html>",
+                "empty" to "",
+                "whitespace" to " \n",
+                "a JSON null" to "null",
+                "JSON with a block that has no type" to """{"ok":true,"message":{"blocks":[{}]}}""",
+            )
+
         given("chat.postMessage answers 200 with a body the SDK cannot parse") {
-            listOf("not JSON" to "<html>upstream error</html>", "empty" to "").forEach { (kind, body) ->
+            unreadableBodies.forEach { (kind, body) ->
                 `when`("a channel message is dispatched and the body is $kind") {
                     reset()
                     repeat(3) { responses.add(status(code = 200, body = body)) }
@@ -503,7 +512,8 @@ class ApplicationMessageDispatcherTest :
 
                     then("Slack has answered, so it is not resent and ends as outcome unknown") {
                         output.isTransientExhausted() shouldBe false
-                        output.errorReason shouldStartWith OUTCOME_UNKNOWN_REASON
+                        output.errorReason shouldBe "$OUTCOME_UNKNOWN_REASON: SlackResponseUnreadableException"
+                        unknownOutcomes.toList() shouldBe listOf("chat.postMessage")
                         calls.get() shouldBe 1
                     }
                 }
@@ -511,7 +521,7 @@ class ApplicationMessageDispatcherTest :
         }
 
         given("chat.update keeps answering 200 with a body the SDK cannot parse") {
-            listOf("not JSON" to "<html>upstream error</html>", "empty" to "").forEach { (kind, body) ->
+            unreadableBodies.forEach { (kind, body) ->
                 `when`("a message update is dispatched and the body is $kind") {
                     reset()
                     repeat(3) { responses.add(status(code = 200, body = body)) }
