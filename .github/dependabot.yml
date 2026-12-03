@@ -7,7 +7,9 @@ updates:
       day: "monday"
       time: "09:00"
       timezone: "Asia/Seoul"
-    open-pull-requests-limit: 5
+    # At the limit Dependabot raises no new version PRs, releases that fix advisories included (decision #60 in
+    # docs/wiki/decisions.md).
+    open-pull-requests-limit: 10
     commit-message:
       # Repository convention is "<type> : <subject>" (see .gitmessage). Ending the prefix with
       # the colon stops Dependabot from appending its own.

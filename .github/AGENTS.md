@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-25 | Updated: 2026-11-05 -->
+<!-- Generated: 2026-08-25 | Updated: 2026-12-03 -->
 
 # .github
 
@@ -17,7 +17,7 @@ scanning around `main`, a full build-image-deploy-verify pipeline when a PR merg
 | `workflows/claude-code-review.yml` | Claude Code review on every non-Dependabot PR (`anthropics/claude-code-action@v1`, `code-review` plugin, inline comments), authenticated with the `ANTHROPIC_API_KEY` repository secret (API billing); skipped for Dependabot because those runs only receive Dependabot secrets. The step sets `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`: the plugin drives every step through subagents and expects them to return synchronously, but Claude Code 2.1.x launches subagents in the background, so without the switch the headless run ended at the first "waiting for the agent" turn and never reviewed anything (PR #36–#39 had zero comments; root-caused 2026-10-14). The action skips itself on a PR whose copy of this workflow file differs from the default branch's ("Workflow validation failed … identical content", a guard against PRs rewriting the action's inputs), so a change to this file is only exercised by the first non-Dependabot PR after it merges — PR #40, which added the switch, was skipped in 9 s |
 | `workflows/claude.yml` | `@claude` mentions in issues, PR comments and reviews start an interactive Claude Code run, authenticated with the `ANTHROPIC_API_KEY` repository secret |
 | `workflows/deploy_action.yaml` | On merged PR to `main`: build jar → multi-arch Docker image → push to Harbor → apply `deployment.yaml` to Oracle OKE → rollout + in-cluster health check → `rollout undo` on failure |
-| `dependabot.yml` | Weekly (Monday 09:00 KST) version updates for `gradle` (`/`), `github-actions` (`/`), `docker` (`/application`) and `docker-compose` (the CDC compose directory); commit prefix `chore :` to match `.gitmessage`; the `docker` entry ignores `eclipse-temurin` major updates so the runtime stays on the Java 25 toolchain line; the `gradle` entry ignores `at.yawk.lz4:lz4-java` minor and major updates so the `lz4JavaVersion` floor stays on kafka-clients' 1.11 line (decision #57 in `docs/wiki/decisions.md`); the `kotlin` group names the plugins by their `kotlin("…")` shorthand (`jvm`, `plugin.spring`, `plugin.jpa`) so one Kotlin release arrives as one PR |
+| `dependabot.yml` | Weekly (Monday 09:00 KST) version updates for `gradle` (`/`), `github-actions` (`/`), `docker` (`/application`) and `docker-compose` (the CDC compose directory); commit prefix `chore :` to match `.gitmessage`; the `gradle` entry sets `open-pull-requests-limit: 10` (decision #60 in `docs/wiki/decisions.md`) and ignores `at.yawk.lz4:lz4-java` minor and major updates so the `lz4JavaVersion` floor stays on kafka-clients' 1.11 line (decision #57); the `docker` entry ignores `eclipse-temurin` major updates so the runtime stays on the Java 25 toolchain line; the `kotlin` group names the plugins by their `kotlin("…")` shorthand (`jvm`, `plugin.spring`, `plugin.jpa`) so one Kotlin release arrives as one PR |
 | `../.gitleaks.toml` | Repo-root gitleaks config (auto-loaded by the CLI): extends the default rules and allowlists the placeholder-valued sample Secret in `cdc/k8s/yamls/mariadb/mariadb-config.yaml`; its `[[allowlists]]` table needs gitleaks 8.25.0+, which is why the workflow pins `GITLEAKS_VERSION` |
 | `../.gitleaksignore` | Repo-root fingerprint list (auto-loaded): `commit:path:rule:line` entries for confirmed false positives that stay in history, so far one fake Google access token in a test fixture (6ae0a047, `generic-api-key`) |
 
@@ -116,6 +116,16 @@ scanning around `main`, a full build-image-deploy-verify pipeline when a PR merg
   `Skipping update group for 'kotlin' as it does not match any allowed dependencies` and opened three PRs for
   one Kotlin release (#30, #31, #33, 2026-10-12). After editing a group, check that warning is gone in the
   next `Dependabot Updates` job log.
+- **Open Dependabot PRs block new ones.** GitHub raises no further version PRs for an ecosystem once it has as
+  many open as its `open-pull-requests-limit` (default 5; `gradle` is set to 10). Here no `version` job ran at
+  all on 2026-11-23 and 2026-11-30 while five gradle PRs (#70–#74) were open, only `recreate` jobs for them, so
+  the `spring` group PR for Boot 4.2.0 (released 2026-11-19 with the fixes for nine advisories) never came.
+  Raising the limit only buys room: merge or close Dependabot PRs instead of letting them sit, and check the
+  `Dependabot Updates` run list for a `gradle in /.` entry when an expected PR does not arrive.
+- **Dependabot alerts are on (repository setting, enabled 2026-12-03), and they cover reviewed advisories only.**
+  The nine Spring Boot advisories above are `unreviewed` entries without package ranges in the GitHub advisory
+  database (checked 2026-12-03), so no alert and no security update PR exists for them: the version PR was the
+  only signal this repository could have had. Security update PRs are off (decision #60).
 - Dependabot pushes to `dependabot/**`, which is why that pattern is in the lint and test branch
   lists — remove it and Dependabot PRs arrive unverified. Actions-only bumps touch nothing under the
   path filters and therefore trigger only `security_check.yaml`, which is the intended behaviour.

@@ -847,7 +847,7 @@ _type: decision · updated: 2026-12-03_
     file_parser.rb`의 `PROPERTY_REGEX`(`${property(x)}` / `${x}` / `$x`만)와 `file_parser/property_value_finder.rb`의
     선언 정규식(`extra["x"] = "…"`, `extra.set("x", "…")`, `<ns>.apply { set(...) }`, Groovy `x = "…"`)이 근거.
     상태: 유지(2026-08-28). 근거: `build.gradle.kts`, `.github/AGENTS.md`, github.com/dependabot/dependabot-core.
-31. **Dependabot 커밋은 `chore : …` 프리픽스, Kotlin 플러그인·Spring·테스트 라이브러리는 그룹 PR.** 상태: 유지.
+31. **Dependabot 커밋은 `chore : …` 프리픽스, Kotlin 플러그인·Spring·테스트 라이브러리는 그룹 PR.** gradle PR 한도는 #60. 상태: 유지.
     근거: `.github/dependabot.yml`.
 32. **제출 라우팅은 sealed 변종이 결정하고, leaf는 파스 모델만 받는다 (Phase 11, 2026-09-21).** `view_submission`은
     `SubmissionRouter`가 변종 exhaustive `when`으로 라우팅하며 파싱(`*Parsed.from`)을 컨텍스트 생성 전에 끝낸다.
@@ -906,7 +906,7 @@ _type: decision · updated: 2026-12-03_
     GHSA-mcr4-qmvw-px4g(공유 임시 디렉터리에 푼 네이티브 라이브러리를 다른 로컬 사용자가 바꿔치기, 1.11.3 이하) 범위다. 이 권고는
     GitHub 전역 DB가 High(의존성 검토 게이트 `fail-on-severity: high`가 이것으로 실패), 관리자 저장소 권고가 Low로 매긴다. 1.11.4는
     같은 날 GHSA-gm45-99xc-r7wv(Medium)·GHSA-343h-94h5-c4wr(Low)도 고쳤다.
-    이 저장소는 Dependabot 보안 알림이 꺼져 있어(2026-11-05 API 확인) main의 1.10.1이 드러나지 않았고, Boot 4.1.2 Dependabot PR #57의
+    이 저장소는 Dependabot 보안 알림이 꺼져 있어(2026-11-05 API 확인. 2026-12-03에 켰다 — #60) main의 1.10.1이 드러나지 않았고, Boot 4.1.2 Dependabot PR #57의
     의존성 검토가 바뀐 패키지로 처음 잡았다. 1.11.4를 고른 이유: 이 권고의 수정판 중 Kafka가 빌드한 1.11 라인 그대로이고 kafka-clients
     4.3.2도 1.11.4를 쓴다. 1.12.x·1.13.0은 고르지 않았다: 1.12.0은 입력 검증을 조인 마이너이고, 작성자는 릴리스 노트에서 1.12.0을
     권하면서 깨지면 1.11.4를 쓰라고 했다. 그래서 1.12.1이 고친 GHSA-48mj-8f7c-7qfm(Low, 2026-11-05 기준 GitHub 전역 DB에 없음)은
@@ -946,6 +946,57 @@ _type: decision · updated: 2026-12-03_
     근거: `build.gradle.kts`, spring.io/security의 CVE-2026-59411·59378·59409·59408·59413·59412·59407·59373·59372,
     github.com/spring-projects/spring-boot의 v4.1.2…v4.1.3 비교와 v4.2.0 소스, Spring Boot 4.2 Release Notes, Maven Central의
     spring-ai 모듈 POM.
+59. **Kafka 클라이언트가 끌고 오는 `snappy-java`에도 `infrastructure`의 `api` 제약으로 하한 1.1.10.12를 건다 (2026-12-03).**
+    Boot 4.2.0이 관리하는 kafka-clients 4.4.0은 `org.xerial.snappy:snappy-java` 1.1.10.7을 가져오는데(Boot 4.1.2의 4.2.2도 같다),
+    2026-10-27에 공개된 GHSA-gwq9-9ffj-mvrv·GHSA-q233-g92q-qxp6(High)와 GHSA-xqrx-qh46-34m7(Medium)이 1.1.10.8 이하를 덮는다.
+    수정판은 1.1.10.9다. 4.4.0의 POM이 4.3.2(1.1.10.11)보다 낮은 버전을 적는 것은 lz4-java(#57)와 같은 모양이고, 4.4.0(2026-10-06
+    업로드)이 4.3.2(2026-10-11)보다 먼저 나왔다. main도 같은 버전이라 PR의 의존성 검토에는 걸리지 않았고, 2026-12-03에 runtime·test
+    classpath의 해석된 모듈 버전 315개를 GitHub 권고 DB와 대조하다 찾았다.
+    버전: kafka-clients 4.4.0에서 `org.xerial.snappy`를 참조하는 것은 `SnappyCompression`뿐이고 `SnappyInputStream`·`SnappyOutputStream`만
+    쓴다. 1.1.10.7…1.1.10.12 사이에 프레이밍을 바꾸는 변경은 없다. 1.1.10.9가 길이·범위 검사를 더하고, 1.1.10.10이 청크 버퍼를
+    선언된 크기만큼 한 번에 잡던 것을 점진 할당으로 바꾼다 — 이 앱은 `-XX:+ExitOnOutOfMemoryError`로 돌아서 OOM이 곧 프로세스 종료다.
+    1.1.10.11은 Kafka가 쓰지 않는 ByteBuffer 압축 경로의 회귀를 고친다. 1.1.10.11이 아니라 1.1.10.12인 이유: 둘의 차이는
+    `SnappyHadoopCompatibleOutputStream`용 블록 헤더 크기 훅뿐이고(기본 클래스는 전과 같은 4), 최신 패치여야 Dependabot이 곧바로 다시
+    올리자고 하지 않는다. 1.1.10.9 이상에 열린 권고는 없다(2026-12-03 조회).
+    Kafka가 릴리스한 조합이 아니므로 코덱을 실제로 돌렸다. boot jar의 kafka-clients 4.4.0·snappy-java 1.1.10.12·lz4-java 1.11.4로
+    레코드 배치를 압축해 쓰고 다시 읽는 프로브가 macOS(arm64)와 런타임 이미지 `eclipse-temurin:25.0.5_8-jre-alpine`의 arm64·amd64에서
+    통과했다(amd64는 Apple Silicon의 에뮬레이션). 1.1.10.7로 쓰고 1.1.10.12로 읽는 교차 실행은 하지 않았다.
+    같은 프로브에서 1.1.10.7은 Alpine amd64에서 `UnsatisfiedLinkError`로 실패한다. 그 jar의 `native/Linux/x86_64/libsnappyjava.so`는
+    glibc 로더 `ld-linux-x86-64.so.2`를 요구하고, `x86_64-musl` 빌드는 1.1.10.8에서 들어왔다. arm64에서는 1.1.10.7도 통과한다(aarch64
+    빌드는 그 로더를 요구하지 않는다). 이미지는 amd64·arm64 둘 다 빌드하고 운영 노드는 arm64라고 `deploy_action.yaml`의 주석이
+    적으므로, 이 결함은 amd64 이미지 변종에 한정됐다. 이 저장소는 압축을 설정하지 않고, 브로커·Debezium 쪽 설정은 확인하지
+    않았다(미확인).
+    커밋된 테스트는 두지 않는다. CI 러너는 glibc라 코덱 왕복 테스트로는 musl 문제를 잡지 못하고, 하한이 빠져 1.1.10.7로 돌아가면
+    `security_check.yaml`의 의존성 검토(`fail-on-severity: high`)가 그 PR을 막는다. 하한을 올리거나 Boot가 Kafka를 바꿀 때 런타임
+    이미지에서 같은 프로브를 다시 돌린다. Dependabot에는 lz4-java와 달리 `ignore`를 두지 않는다 — snappy-java는 1.1.10 한 줄뿐이다.
+    고정이 아니라 하한이다. 제거 조건: 제약 없이도 모든 classpath가 1.1.10.9 이상으로 해석될 때. kafka-clients 4.4.0처럼 앞선
+    패치 라인보다 낮은 버전을 적는 릴리스가 있으므로 Kafka를 올렸다고 확인 없이 지우지 않는다. 상태: 유지.
+    근거: `build.gradle.kts`(`snappyJavaVersion`), `infrastructure/build.gradle.kts`(`constraints`), `application/Dockerfile`,
+    `.github/workflows/security_check.yaml`·`deploy_action.yaml`, Maven Central의 kafka-clients 4.2.2·4.3.2·4.4.0 POM, GitHub advisory
+    API, github.com/xerial/snappy-java 릴리스 노트(v1.1.10.8~v1.1.10.12)와 v1.1.10.7…v1.1.10.12 비교, 두 jar의
+    `org/xerial/snappy/native/Linux/` 목록과 네이티브 빌드가 요구하는 라이브러리 이름, `dependencyInsight` 실측(application·infrastructure의
+    runtime·test·testFixtures classpath 모두 `1.1.10.7 -> 1.1.10.12`).
+60. **Dependabot gradle 버전 PR 한도는 10으로 올리고, 저장소의 Dependabot 보안 알림을 켠다 (2026-12-03).** 한도가 5일 때(기본값과
+    같은 값을 명시해 두었다) 병합되지 않은 gradle PR 5개(#70~#74)가 열리자 새 버전 PR이 오지 않았다. GitHub 문서의 규칙은 "버전
+    업데이트 PR이 다섯 개 열려 있으면 병합되거나 닫힐 때까지 새 PR을 열지 않는다"이고, 이 저장소에서는 주간 `version` 잡 자체가 돌지
+    않았다: `Dependabot Updates` 실행 목록에서 2026-11-16이 마지막 `gradle in /.`(잡 정의 `"command":"version"`)이고 11-23·11-30에는
+    #71의 `recreate` 잡만 있다. 그래서 2026-11-19에 나온 Spring Boot 4.2.0(보안 권고 9건의 수정 포함)의 `spring` 그룹 PR이 오지
+    않았다(#58).
+    이 건을 저장소 안에서 알려 줄 수 있었던 것은 그 버전 PR뿐이었다. 권고 9건은 2026-12-03 현재 GitHub 권고 DB에 패키지 범위가 없는
+    `unreviewed` 항목이라(`vulnerabilities` 0개) 알림도 보안 업데이트 PR도 만들지 않는다. 그래서 한도를 올린다. 다만 한도는 열어 둘 수
+    있는 PR 수일 뿐이다 — #70(Slack SDK 1.54.0)은 테스트 실패로 2026-11-09부터 열려 있고 2026-12-03에도 다섯 개가 그대로다. 열린
+    Dependabot PR은 병합하거나 닫고, 기다리던 PR이 오지 않으면 실행 목록에 `gradle in /.`이 있는지부터 본다.
+    보안 알림은 따로 켰다(`PUT /repos/{owner}/{repo}/vulnerability-alerts`, 2026-12-03 13:16 KST; 그 전 `GET` 404, 이후 204). 검토된
+    권고는 알림이 잡는다. 켠 직후 `main` 기준으로 14건이 열렸다(2026-12-03 조회): snappy-java 3건(#59로 해소), mariadb-java-client
+    3.5.10의 4건(Boot 4.2.0이 관리하는 3.5.11이 수정판 — #58로 해소), logback-core 1.3.14의 6건과 commons-lang3 3.16.0의 1건. 뒤의
+    7건은 세 모듈의 `ktlint` configuration(ktlint 도구 classpath)과 buildscript classpath(Spring Boot Gradle 플러그인의 전이)에만 있고
+    runtime·test classpath와 boot jar에는 없다(`dependencies`·`buildEnvironment` 실측). 손대지 않았다.
+    보안 업데이트 PR(자동 수정)은 켜지 않았다. 문서상 그 PR의 한도는 버전 PR과 별개(고정 10개)지만 알림이 있어야 생기므로 이번
+    9건에는 소용이 없었고, 오늘 열린 14건은 모두 전이 의존성이거나 도구 classpath다. 켤지는 소유자 결정으로 남긴다. 상태: 유지.
+    근거: `.github/dependabot.yml`, `gh run list --workflow "Dependabot Updates"`와 잡 로그(2026-11-16 43779209388, 2026-11-30
+    46327700980), `gh api /advisories?cve_id=CVE-2026-59411`(외 8건, `type: unreviewed`), `gh api repos/{owner}/{repo}/dependabot/alerts`,
+    github.com/github/docs `content/code-security/reference/supply-chain-security/dependabot-options-reference.md`의
+    `open-pull-requests-limit` 절(2026-12-03 조회).
 
 ## 연혁 — 마일스톤과 전환점
 
@@ -1180,6 +1231,8 @@ git-ignored 계획 문서 `Handoff.md`·`Refactor.md`·`CveBotPlan.md`·`review.
   kafka-clients 4.2.0~4.4.0 POM(Maven Central, 2026-11-05 조회), GitHub advisory API, Dependabot PR #57의 의존성 검토 로그,
   `dependencies` 실측(application·infrastructure의 runtime·test·testFixtures classpath 모두 `1.11.2 -> 1.11.4`)과 boot jar의
   `BOOT-INF/lib/lz4-java-1.11.4.jar`(2026-11-05)
+- snappy-java 하한(#59)·Dependabot 한도와 보안 알림(#60): `build.gradle.kts`(`snappyJavaVersion`), `infrastructure/build.gradle.kts`(`constraints`),
+  `.github/dependabot.yml`, boot jar의 `BOOT-INF/lib/snappy-java-1.1.10.12.jar`(2026-12-03), `Dependabot Updates` 실행 목록(2026-12-03 조회)
 - 작업 트리: `.github/workflows/security_check.yaml`, `.github/dependabot.yml`, `.gitleaks.toml`,
   `build.gradle.kts` diff
 
