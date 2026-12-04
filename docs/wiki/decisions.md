@@ -867,15 +867,17 @@ _type: decision · updated: 2026-12-04_
     `@EnableAsync` + `AsyncConfigurer` + `@Primary threadPoolTaskExecutor`(10스레드, 큐 10000)를 지웠다. `@Async` 메서드도, 한정자 없는
     `Executor` 주입도 없었다. 묶음 5가 제거를 미룬 이유("지우면 `applicationTaskExecutor`가 돌아온다")는 틀렸다 — Boot 4.2의
     `TaskExecutorConfigurations`는 `Executor` 빈이 하나라도 있으면 물러나고(`spring.task.execution.mode=force`가 아니면), 항상 있는
-    `relayTaskExecutor`·`agentTurnExecutor`·`taskScheduler`가 모두 `Executor` 빈이다. 전체 웹 컨텍스트에서 실행기는 이 셋뿐임을
-    확인했고(캘린더를 켜면 `googleTokenRevocationExecutor`가 더해진다), 이름 집합을 스펙이 고정한다. 효과는 놀던 풀 하나와 그 메트릭
-    계열, 10초 종료 대기가 사라진 것이고, 종료 예산 합계는 170초에서 160초(여유 20초)가 됐다. 앞으로 실행기는 `@Qualifier`로 주입한다.
+    `relayTaskExecutor`·`agentTurnExecutor`·`taskScheduler`가 모두 `Executor` 빈이다. 실행기가 이 셋뿐임은 전체 웹 컨텍스트에서 임시
+    프로브로 한 번 확인했고(캘린더를 켜면 `googleTokenRevocationExecutor`가 더해진다), 스펙은 `ApplicationContextSmokeTest`의 비웹
+    컨텍스트에서 이름 집합을 고정한다 — 웹 컨텍스트 기동은 `SlackRequestVerificationServletChainTest`가 확인하지만 실행기는 보지 않는다.
+    효과는 쓰이지 않던 실행기 빈과 그 메트릭 계열이 사라진 것이고, 종료 예산에 보수적으로 넣어 두었던 최대 대기 10초를 빼서 합계가
+    170초에서 160초(여유 20초)가 됐다(빈 실행기는 실제로는 바로 끝난다). 앞으로 실행기는 `@Qualifier`로 주입한다.
     실행기 팩토리 메서드(`relayTaskExecutor`, `googleTokenRevocationExecutor`)는 `initialize()`를 부르지 않는다 — 컨테이너가
     `afterPropertiesSet()`에서 `initialize()`를 부르므로, 팩토리 안에서도 부르면 `ThreadPoolExecutor`가 두 번 만들어지고 첫 번째(스레드
     없이 생성만 된 것)는 버려졌다. 팩토리를 직접 부르는 스펙은 풀을 쓸 때 `initialize()`를 스스로 부른다.
     상태: 유지. 근거: `ShutdownBudgetTest`(실행기 이름 집합·미초기화 단언), `ApplicationContextSmokeTest`의 "the executors are the relay,
-    agent-turn and scheduler beans, no default pool" 케이스, `SlackRequestVerificationServletChainTest`(전체 웹 컨텍스트
-    기동), `configurations/AsyncConfig.kt`, 2026-12-04 후속 triage(`.omc/handoffs/2026-12-04-followups/TRIAGE.md` §6-5, git-ignored).
+    agent-turn and scheduler beans, no default pool" 케이스, `SlackRequestVerificationServletChainTest`(웹 컨텍스트
+    기동만), `configurations/AsyncConfig.kt`, 2026-12-04 후속 triage(`.omc/handoffs/2026-12-04-followups/TRIAGE.md` §6-5, git-ignored).
 
 ## CI/CD와 공급망
 
