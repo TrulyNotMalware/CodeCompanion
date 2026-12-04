@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-28 | Updated: 2026-10-01 -->
+<!-- Generated: 2026-08-28 | Updated: 2026-12-04 -->
 
 # application/src/main/kotlin/dev/notypie
 
@@ -40,7 +40,7 @@ tree. `CodeCompanion.kt` is the only file at this level. Its package placement i
 ./gradlew :application:test
 ```
 `ApplicationContextSmokeTest` (`src/test/kotlin/dev/notypie/application/`) boots this class's context on H2.
-Anything on the test classpath under `dev.notypie` with a stereotype or `@Configuration` is scanned into it,
+Anything on the test classpath under `dev.notypie` with a stereotype or `@Configuration` is scanned into it (`@TestConfiguration` excepted: spring-boot-test registers `TestTypeExcludeFilter` for every SpringApplication),
 so test fixtures must not carry those annotations. A profile-specific regression still only shows up at boot
 with that profile; run the app with `--spring.profiles.active=local` after touching these annotations.
 

@@ -1,15 +1,17 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-28 | Updated: 2026-10-15 -->
+<!-- Generated: 2026-08-28 | Updated: 2026-12-04 -->
 
 # test
 
 ## Purpose
 The `application` module's test source set. Most specs are plain Kotest `BehaviorSpec`s with MockK ports and
 mirror the `src/main/kotlin` package layout one-to-one. The exceptions: `ApplicationContextSmokeTest` and
-`AgentTurnShutdownContextTest` boot the application context on H2, `configurations/` starts small `ApplicationContextRunner`s, and some specs use an
+`AgentTurnShutdownContextTest` boot the application context on H2, `security/SlackRequestVerificationServletChainTest`
+boots it on H2 behind an embedded server (`RANDOM_PORT`, since 2026-12-04), `configurations/` starts small `ApplicationContextRunner`s, and some specs use an
 in-memory H2 with a real transaction manager built from testFixtures (`createH2DataSource` /
 `createH2TransactionManager` / `createBoundedH2DataSource` / `createH2MeetingJpaStore` in `service/meeting/`,
-`createOutboxJpaContext` in `outbox/`; a `grep` for those names lists the current set). As of 2026-10-13 they are
+`createOutboxJpaContext` in `outbox/`, `createStandupOutboxJpaContext` in `service/standup/`; a `grep` for those names
+lists the current set). Besides `StandupSkipOutboxAtomicityTest` (2026-12-04), as of 2026-10-13 they are
 `MeetingWriteJpaTransactionTest`, `MeetingServiceImplTest`, `MeetingRescheduleServiceTest`,
 `MeetingReminderSchedulingServiceTest`, `DailyAgendaSchedulingServiceTest`, `SlackInteractionHandlerImplTest`,
 `SlackMentionEventHandlerImplTest`, `RoleLookupJpaTransactionTest`, `OutboxRelayRecoveryScenarioTest`,

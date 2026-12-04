@@ -74,6 +74,19 @@ _type: decision · updated: 2026-12-04_
     `InteractionCommand`는 그 역할을 멘션 페이로드의 `AppMentionContextParser`에만 주고 `InteractionContextParser`에는 주지 않으므로
     인터랙션을 게이트하지 않는다는 결정은 그대로다. 근거: `SlackInteractionHandlerImplTest`("the actor's role is resolved from the
     repository instead of being assumed USER"), `InteractionCommand.kt`(`resolveRoute`), 리뷰 E-07(2026-10-23).
+    **보완(2026-12-04, 리뷰 M2-05 인터랙션 쪽 종결):** 인터랙션 경로가 해석하는 역할은 쓰는 곳이 없다 — 위 명확화대로
+    `InteractionCommand.resolveRoute`는 역할을 `AppMentionContextParser`에만 넘기고 `InteractionContextParser`는 역할 인자가 없으므로,
+    인터랙션에는 역할을 동작으로 단언할 대상이 없다. 그래서 M2-05의 "역할 전달을 동작으로 고정" 요구는 멘션 경로에만 적용하고,
+    인터랙션 쪽은 설계대로 닫는다(사용자 수용). `SlackInteractionHandlerImplTest`의 `resolve(userId = payload.user.id)` 1회 verify는
+    남긴다 — 실제 행위자의 ID로 역할을 해석함을 지키는 핀이다(돌려받은 역할이 그대로 넘어가는지는 고정하지 않는다). 비용은
+    `buildCommand`가 `InteractionCommand`를 만드는 인터랙션마다 역할 해석 한 번이다(부트스트랩 관리자는 설정에서 답하고, USER로
+    해석된 사용자 — 역할 행이 없거나 `user`로 grant된 사용자 — 는 첫 조회 뒤 60초 동안 `CommandRoleResolver`의 USER 캐시에서
+    답한다. USER보다 높은 역할은 매번 DB를 읽고, 조회 실패는 캐시하지 않는다. 캐시가 10,000명 이상이면 만료 항목을 먼저 지우고,
+    그래도 차 있으면 새 USER 답을 담지 않는다). 조회를 없애려면 인터랙션 호출부가 실제 역할 대신 고정값을 넘기거나 non-null인
+    `InteractionCommand.actorRole`을 nullable로 바꿔야 한다 — 앞쪽은 게이트를 붙이는 날 틀린 역할이 넘어가고 뒤쪽은 API 변경이라
+    하지 않았다. 인터랙션을 역할로 게이트하는 일은 제품 범위의 결정이다(그때는 `InteractionContextParser`가 역할을 받는다).
+    근거: `SlackInteractionHandlerImpl.kt`(`buildCommand`), `InteractionCommand.kt`(`resolveRoute`), `CommandRoleResolver.kt`
+    (`resolution`, `CACHE_TTL`), 2026-12-04 후속 triage(`.omc/handoffs/2026-12-04-followups/TRIAGE.md` §1.4·§6-3, git-ignored).
 14. **MCP 서버는 사이드카가 아니라 앱 안에.** 이유: `CommandRoleResolver`·스테이저·기존 서비스를 재사용하고
     사이드카는 도메인 무지로 유지. 바인드는 루프백 전용 — 판정은 소켓의 `remoteAddr`로 하므로 `server.request.header.forwarded.strategy: none`(Boot 4.2 이전 이름은 `server.forward-headers-strategy`, 4.2.0에서 deprecated — 2026-12-03 이름만 옮김)을 고정하고, 루프백 전용 모드에서는 forwarding 헤더가 붙은 요청을 거부한다(2026-10-01, Kubernetes에서 Boot가 `X-Forwarded-For`를 신뢰해 위조한 `127.0.0.1`이 통과할 수 있었음). 상태: 유지(1차 2026-07-13). 근거: `Refactor.md`
     "후속 플랜 — Agent lane MCP".

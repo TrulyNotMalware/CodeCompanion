@@ -121,6 +121,7 @@ fun createRelayService(
 
 fun OutboundMessagePort.captureChains(
     chains: MutableList<List<OutboundMessage>>,
+    heads: MutableList<CommandBasicInfo> = mutableListOf(),
     build: (OutboundMessage, CommandBasicInfo, List<OutboundMessage>) -> OutboxMessage = { _, _, _ ->
         createOutboxRow(eventId = UUID.randomUUID().toString())
     },
@@ -128,6 +129,7 @@ fun OutboundMessagePort.captureChains(
     every { toRow(message = any(), basicInfo = any(), transport = any(), continuation = any()) } answers {
         val continuation = arg<List<OutboundMessage>>(n = 3)
         chains += listOf(firstArg<OutboundMessage>()) + continuation
+        heads += secondArg<CommandBasicInfo>()
         build(firstArg(), secondArg(), continuation)
     }
 }
