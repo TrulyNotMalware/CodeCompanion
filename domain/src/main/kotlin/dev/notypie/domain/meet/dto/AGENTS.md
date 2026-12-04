@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-30 | Updated: 2026-10-27 -->
+<!-- Generated: 2026-08-30 | Updated: 2026-12-04 -->
 
 # domain/meet/dto
 
@@ -11,7 +11,7 @@ entity invariants and no mutable collections.
 ## Key Files
 | File | Description |
 |------|-------------|
-| `MeetingDto.kt` | `MeetingDto(meetingId, meetingUid, idempotencyKey, creator, title, reason, startAt, endAt?, participants, isCanceled)`; `MeetingParticipantDto(userId, isAttending, absentReason = RejectReason.ATTENDING, absentReasonDetail?)`; `internal data class MeetingListDto(meetings)` — unreferenced anywhere in the repo; `MeetingReminderDto(id, meetingId, offsetMinutes, scheduledAt: Instant, sentAt?, status: MeetingReminderStatus, failureReason?)` — the scheduler's view of one reminder batch (declared in this file since 2026-10-27) |
+| `MeetingDto.kt` | `MeetingDto(meetingId, meetingUid, idempotencyKey, creator, title, reason, startAt, endAt?, participants, isCanceled)`; `MeetingParticipantDto(userId, isAttending, absentReason = RejectReason.ATTENDING, absentReasonDetail?)`; `MeetingReminderDto(id, meetingId, offsetMinutes, scheduledAt: Instant, sentAt?, status: MeetingReminderStatus, failureReason?)` — the scheduler's view of one reminder batch (declared in this file since 2026-10-27) |
 
 ## For AI Agents
 
@@ -30,8 +30,6 @@ entity invariants and no mutable collections.
 - `MeetingReminderDto` reaches the application layer through the result type declared in
   `infrastructure/repository/meeting/MeetingReminderRepository.kt` (`reminder: MeetingReminderDto`); the
   scheduler never touches the `MeetingReminder` entity.
-- `MeetingListDto` is `internal` and has no callers — delete it or promote it deliberately; do not add
-  a second list wrapper next to it.
 - Must not import `dev.notypie.domain.command` (guard-enforced one-way edge).
 
 ### Testing Requirements

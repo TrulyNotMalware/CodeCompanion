@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-30 | Updated: 2026-10-20 -->
+<!-- Generated: 2026-08-30 | Updated: 2026-12-04 -->
 
 # domain/command/dto
 
@@ -12,7 +12,6 @@ two sub-packages: the Block Kit-neutral modal content DTOs (`modals/`) and the c
 | File | Description |
 |------|-------------|
 | `CommandBasicInfo.kt` | `CommandBasicInfo(appId, publisherId, channel, idempotencyKey)`; `forOutbound(publisherId, channel, appId = "", idempotencyKey = random)` for bot-initiated sends. It is encoded into every outbox row's `basicInfo`, so a field added or removed here is an outbox format change (`appToken` was removed on 2026-10-20 with schema V7, `docs/wiki/decisions.md` #50) |
-| `UrlVerificationRequest.kt` | `internal data class` (`type`, `channel`, `token`, `challenge`) — unreferenced anywhere in the repo |
 
 ## Subdirectories
 | Directory | Purpose |
@@ -30,8 +29,6 @@ two sub-packages: the Block Kit-neutral modal content DTOs (`modals/`) and the c
   the Slack verification token that inbound bodies still carry is dropped at the infrastructure DTOs (#50).
 - `idempotencyKey` is the one key the whole effect chain shares (command → intents → events → outbox
   rows).
-- `UrlVerificationRequest` is dead: the Slack URL-verification handshake does not pass through the
-  domain. Remove it or leave it, but do not build on it.
 
 ### Testing Requirements
 No spec targets this package directly; every context spec constructs a `CommandBasicInfo` through the

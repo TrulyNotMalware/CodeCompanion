@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-30 | Updated: 2026-10-27 -->
+<!-- Generated: 2026-08-30 | Updated: 2026-12-04 -->
 
 # domain/command/intent
 
@@ -30,8 +30,7 @@ emission order until the application layer drains the command.
 - Order in the queue is the order effects are staged. `MeetingApprovalResponseContext.handleDecline`
   emits `OpenModal` before the provisional intent so `views.open` fires inside the trigger window; do not
   sort or re-group effects when draining.
-- `MeetingListRequest` defaults `startDate` / `endDate` to `now()` / `now() + 1 week` at construction;
-  `RequestMeetingContext` always passes explicit bounds from `MeetingListRange`.
+- `MeetingListRequest` has no default bounds; `RequestMeetingContext` passes them from `MeetingListRange`.
 - `CreateStandupRoutine` is the v1 shape: every member gets the single `timezone`, and `cutoffMinutes`
   is a `Long?` (`null` = not a whole number within the `Routine` bounds) that the application converts to the
   entity's `Duration` or rejects.

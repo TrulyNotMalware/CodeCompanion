@@ -1,6 +1,6 @@
 # 에러 처리와 검증
 
-_type: pattern · updated: 2026-10-27_
+_type: pattern · updated: 2026-12-04_
 
 > `ErrorCode` · `exceptionDetails {}` · `validate {}`로 구조화된 예외를 만들고, 계층별 예외 소유권과 에러가 사용자에게
 > 닿는 세 갈래(ephemeral / HTTP 상태 / Socket Mode 로그)를 정리한다. 알려진 공백은 마지막 절에 그대로 적었다.
@@ -30,15 +30,17 @@ _type: pattern · updated: 2026-10-27_
 - **누적 후 일괄 throw.** 연산자는 `errors`에 쌓기만 하고 블록 끝의 `ValidationBuilder.validate(className)`이 한 번 던진다.
   `className`이 비어 있지 않으면 `ValidationExceptionWithName(className, ...)`, 아니면 `ValidationException`. 둘 다
   `internal`이고 `CommonErrorCode.VALIDATION_FAILED`를 담으므로 모듈 밖에서는 `CodeCompanionRuntimeException`으로 잡는다.
-- 체이닝 의미: `and { }`는 무조건 실행, `or { }`는 실행 후 **그 블록이 추가한 오류를 되돌림**, `shouldNotBeNullAnd { }`는
-  null이면 "must not be null"을 기록하고 블록을 건너뜀, `ifNotNull { }`은 조용히 건너뜀.
-- 경계가 타입마다 다르다: `shouldBeShorterThan(max)`는 `length > max`에서만 실패(같으면 통과)지만
-  `shouldBeLessThan(max)`는 `value >= max`에서 실패한다. `Meeting.MAX_TITLE_LENGTH = 20`은 20자 제목을 허용한다.
-- `validateAndReturn {}`는 `internal`이고 프로덕션 호출자가 없다. `ValidationBuilderTest`가 오류 목록을 세기 위해
-  쓰는 테스트 전용 진입점이니 도메인 코드에서는 `validate {}`만 쓴다.
-- 문구: `shouldBeNegative`는 2026-10-27(묶음 5)부터 "must be negative"라고 말한다(그 전에는 "must be positive" — 프로덕션 호출자가 없어 드러나지 않았다; `ValidationBuilderTest`가 고정).
-  `notBlank`의 reason은 2026-10-06(#26)부터 상수 "must not be blank"이고 `ValidationBuilderTest`("the reason is a user-facing
-  sentence, not the Field's toString()")가 고정한다 — 그 전에는 `Field` 객체 전체를 문자열 보간했다.
+- 연산자는 프로덕션이 쓰는 것만 있다(2026-12-04, 결정 #63): `of`·`notBlank`·`shouldBeShorterThan`,
+  `shouldBeLessThanOrEqualTo`·`shouldBeGreaterThan`, `shouldBeAfter`, `shouldHaveMinSize`·`shouldHaveMaxSize`·`shouldNotBeEmpty`,
+  `shouldSatisfy(message) { }`. 각각 `ValidationBuilderTest`가 고정한다. 호출자가 없던 체이닝(`and`/`or`/`shouldNotBeNullAnd`/
+  `ifNotNull`)과 시계를 읽는 `shouldBeInFuture`/`InPast`, `shouldBeNegative`, 메시지 없는 `shouldSatisfy { }` 같은 미사용
+  연산자는 지웠다 — 새 연산자는 프로덕션 호출자와 함께 넣는다.
+- 경계: `shouldBeShorterThan(max)`는 이름과 달리 `length > max`에서만 실패한다(같으면 통과). `Meeting.MAX_TITLE_LENGTH = 20`은
+  20자 제목을 허용한다. `shouldBeLessThanOrEqualTo(max)`는 `value > max`에서 실패한다.
+- 오류 목록을 던지지 않고 읽는 `validateAndReturn`은 `ValidationBuilderTest` 파일 안의 private 헬퍼다(2026-12-04부터).
+  도메인 코드는 `validate {}`만 쓴다.
+- 문구: `notBlank`의 reason은 2026-10-06(#26)부터 상수 "must not be blank"이고 `ValidationBuilderTest`("the reasons are
+  user-facing sentences")가 고정한다 — 그 전에는 `Field` 객체 전체를 문자열 보간했다.
 
 ## 계층별 예외 소유권
 
@@ -172,7 +174,8 @@ _type: pattern · updated: 2026-10-27_
   `application/common/LogSanitizing.kt`의 `neutralizeControlCharacters` 하나로). 슬래시 요청자 ephemeral은 고정 문구(또는
   escape된 토큰 + usage)이지
   예외 문구가 아니다. `Error`는 잡지 않는다.
-- `DetailErrorAlertContext`(`MessageContent.ErrorNotice`를 채널에 게시)는 스펙은 있지만 **생성하는 프로덕션 코드가 없다.**
+- `MessageContent.ErrorNotice`는 렌더러와 코덱이 받지만 **보내는 프로덕션 코드가 없다**(그것을 쌓던 `DetailErrorAlertContext`는
+  2026-12-04에 지웠다).
 - Socket Mode 실패는 로그로만 남는다(인터랙션은 ack하지 않아 Slack이 사용자에게 오류를 보인다). 로컬 프로파일 전용이라 감수하고 있는 상태다.
 - `ErrorBroadcaster`는 주입처가 없다(구현은 `StdoutErrorBroadcaster`뿐).
 - (해소, 2026-10-15) 경계 곳곳의 `runCatching`이 `Error`까지 `Result.failure`로 바꾸던 공백과, `RetryTemplate`이 `Error`를
@@ -185,7 +188,7 @@ _type: pattern · updated: 2026-10-27_
 - `domain/src/main/kotlin/dev/notypie/domain/command/exceptions/` (`CommandException.kt` — `CommandErrorCode`는 2026-10-27부터 같은 파일)
 - `domain/src/main/kotlin/dev/notypie/domain/command/entity/Command.kt` (`handleEvent`),
   `.../entity/context/CommandContext.kt` (`createErrorResponse`, `errorEphemeral`),
-  `.../entity/context/form/RequestMeetingContext.kt`, `.../entity/context/DetailErrorAlertContext.kt`
+  `.../entity/context/form/RequestMeetingContext.kt`, `domain/src/main/kotlin/dev/notypie/domain/command/outbound/MessageContent.kt`
 - `domain/src/main/kotlin/dev/notypie/domain/meet/entity/Meeting.kt` (`validate` in `init`, `MAX_TITLE_LENGTH`),
   `domain/src/main/kotlin/dev/notypie/domain/command/dto/response/CommandOutput.kt`, `.../response/Status.kt`
 - `application/src/main/kotlin/dev/notypie/application/exception/` (`PayloadParseException.kt`,

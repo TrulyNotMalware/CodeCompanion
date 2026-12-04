@@ -14,7 +14,6 @@ import dev.notypie.domain.command.outbound.ModalForm
 import dev.notypie.domain.command.outbound.ModalOpenHandle
 import dev.notypie.domain.command.outbound.OutboundMessage
 import dev.notypie.domain.command.outbound.replaceHandleOrNull
-import java.util.UUID
 
 internal class AddParticipantContext(
     commandBasicInfo: CommandBasicInfo,
@@ -33,7 +32,7 @@ internal class AddParticipantContext(
         val meetingUid =
             interaction.routingExtras
                 .firstOrNull()
-                ?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+                ?.toUuidOrNull()
                 ?: return successOutput()
         addOutbound(
             message =

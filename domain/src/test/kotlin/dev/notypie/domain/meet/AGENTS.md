@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-28 | Updated: 2026-08-30 -->
+<!-- Generated: 2026-08-28 | Updated: 2026-12-04 -->
 
 # domain/meet (test)
 
@@ -10,6 +10,6 @@ the `dto/` package has no behaviour of its own and is covered through the fixtur
 ## Subdirectories
 | Directory | Purpose |
 |-----------|---------|
-| `entity/` | `MeetingTest` — `Meeting` / `Member` construction, validation limits, `addParticipant` (see `entity/AGENTS.md`) |
+| `entity/` | `MeetingTest` — `Meeting` / `Member` construction, validation limits (see `entity/AGENTS.md`) |
 
 <!-- MANUAL: Any manually added notes below this line are preserved on regeneration -->

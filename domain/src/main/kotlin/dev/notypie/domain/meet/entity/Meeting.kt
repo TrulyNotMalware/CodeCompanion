@@ -40,13 +40,6 @@ class Meeting(
         const val MAX_REASON_LENGTH = 200
     }
 
-    fun addParticipant(user: Member) {
-        validate(className = this.javaClass.simpleName) {
-            "meeting participants" of (participants.size + 1) shouldBeLessThanOrEqualTo MAX_PARTICIPANTS
-        }
-        participants.add(user)
-    }
-
     fun memberSnapshot(): List<Member> = participants.toList()
 
     fun memberIdSnapshot(): Set<String> = participants.map { it.userId }.toSet()

@@ -6,10 +6,6 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.util.UUID
 
-internal data class MeetingListDto(
-    val meetings: List<MeetingDto>,
-)
-
 data class MeetingDto(
     val meetingId: Long,
     val meetingUid: UUID,

@@ -152,31 +152,6 @@ class MeetingTest :
             }
         }
 
-        given("Meeting addParticipant") {
-            `when`("adding a participant within limit") {
-                val meeting = createMeeting(members = setOf("U002"), startAt = futureStart, endAt = futureEnd)
-
-                meeting.addParticipant(user = Member(userId = "U003"))
-
-                then("memberSnapshot should include the new participant") {
-                    meeting.memberSnapshot().size shouldBe 2
-                    meeting.memberIdSnapshot().contains("U003") shouldBe true
-                }
-            }
-
-            `when`("adding a participant exceeding MAX_PARTICIPANTS") {
-                val members = (1..Meeting.MAX_PARTICIPANTS).map { "U$it" }.toSet()
-                val meeting =
-                    createMeeting(publisher = "U_HOST", members = members, startAt = futureStart, endAt = futureEnd)
-
-                then("should throw ValidationExceptionWithName") {
-                    shouldThrow<ValidationExceptionWithName> {
-                        meeting.addParticipant(user = Member(userId = "U_OVERFLOW"))
-                    }
-                }
-            }
-        }
-
         given("Member creation") {
             `when`("userId is blank") {
                 then("should throw ValidationExceptionWithName") {

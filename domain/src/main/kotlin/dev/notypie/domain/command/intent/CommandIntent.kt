@@ -11,8 +11,8 @@ import java.util.UUID
 sealed class CommandIntent : CommandEffect {
     data class MeetingListRequest(
         val publisherId: String,
-        val startDate: LocalDateTime = LocalDateTime.now(),
-        val endDate: LocalDateTime = LocalDateTime.now().plusWeeks(1L),
+        val startDate: LocalDateTime,
+        val endDate: LocalDateTime,
     ) : CommandIntent()
 
     data class MeetingAttendanceUpdate(

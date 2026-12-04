@@ -28,8 +28,3 @@ fun createInternalTestEvent(name: String = INTERNAL_EVENT_NAME) = TestCommandEve
 fun createExternalTestEvent(name: String = EXTERNAL_EVENT_NAME) = TestCommandEvent(isInternal = false, name = name)
 
 fun createDomainEventQueue(): EventQueue<CommandEvent<EventPayload>> = DefaultEventQueue()
-
-fun EventQueue<CommandEvent<EventPayload>>.flushQueue() {
-    while (poll() != null) {
-    }
-}

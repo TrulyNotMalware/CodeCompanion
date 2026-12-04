@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-30 | Updated: 2026-10-26 -->
+<!-- Generated: 2026-08-30 | Updated: 2026-12-04 -->
 
 # domain/command/entity/event
 
@@ -12,7 +12,7 @@ implements to deliver them.
 ## Key Files
 | File | Description |
 |------|-------------|
-| `Event.kt` | `EventPayload { eventId }`; `CommandEvent<out T : EventPayload>` (`idempotencyKey`, `name`, `type: CommandDetailType`, `payload`, `destination`, `isInternal`, `timestamp`). Payload + `data class` event pairs: `GetMeetingEventPayload` / `GetMeetingListEvent` (via abstract `MeetingPayload`), `UpdateMeetingAttendance*`, `CancelMeeting*`, `RescheduleMeeting*`, `AddParticipant*` (the three payloads carry `listHandle: ResponseReplaceHandle?` from their intent), `StatusReport*`, `AgentUsageReport*` (`days`), `RoleManage*` (+ `RoleManageAction`), `CveSubscription*` (+ `CveSubscriptionAction`), `CveLatest*`, `CveOps*` (+ `CveOpsAction`), `AgentConverse*`, `RecordStandupAnswer*`, `RecordStandupSkip*` (`sessionUid`, `userId`, `confirmation`), `CreateStandupRoutine*`, `StandupOps*` (+ `StandupOpsAction` `LIST` / `STOP`; `routineName` is set for `STOP` only). Plain `data class`es that are **not** `CommandEvent`s: `StandupCutoffEvent`, `DeclineModalOpenFailedEvent`, `StandupModalOpenFailedEvent`; `enum CalendarConnectionAction { CONNECT, DISCONNECT, STATUS }`, `CalendarConnectionPayload(action, userId, responseBasicInfo)` + `CalendarConnectionRequestEvent` (`type` defaults to `CALENDAR_CONNECTION`) |
+| `Event.kt` | `EventPayload { eventId }`; `CommandEvent<out T : EventPayload>` (`idempotencyKey`, `name`, `type: CommandDetailType`, `payload`, `destination`, `isInternal`, `timestamp`). Payload + `data class` event pairs: `GetMeetingEventPayload` / `GetMeetingListEvent` (no defaults: the resolver passes `startDate` / `endDate` from the intent), `UpdateMeetingAttendance*`, `CancelMeeting*`, `RescheduleMeeting*`, `AddParticipant*` (the three payloads carry `listHandle: ResponseReplaceHandle?` from their intent), `StatusReport*`, `AgentUsageReport*` (`days`), `RoleManage*` (+ `RoleManageAction`), `CveSubscription*` (+ `CveSubscriptionAction`), `CveLatest*`, `CveOps*` (+ `CveOpsAction`), `AgentConverse*`, `RecordStandupAnswer*`, `RecordStandupSkip*` (`sessionUid`, `userId`, `confirmation`), `CreateStandupRoutine*`, `StandupOps*` (+ `StandupOpsAction` `LIST` / `STOP`; `routineName` is set for `STOP` only). Plain `data class`es that are **not** `CommandEvent`s: `StandupCutoffEvent`, `DeclineModalOpenFailedEvent`, `StandupModalOpenFailedEvent`; `enum CalendarConnectionAction { CONNECT, DISCONNECT, STATUS }`, `CalendarConnectionPayload(action, userId, responseBasicInfo)` + `CalendarConnectionRequestEvent` (`type` defaults to `CALENDAR_CONNECTION`) |
 | `EventPublisher.kt` | `EventPublisher.publishEvent(EventQueue<CommandEvent<EventPayload>>)` and the `publishOne(event)` extension that wraps a single event in a one-shot `DefaultEventQueue` |
 
 ## For AI Agents
@@ -32,7 +32,7 @@ implements to deliver them.
   their context again; it must match what the emitting context declared.
 - `name` defaults to the event's simple class name and `timestamp` to `System.currentTimeMillis()` at
   construction; `isInternal` defaults to `true` for everything here. `DefaultEventQueue`
-  (`command/EventQueue.kt`) counts `isInternal = false` events for `containsExternalEvent()`.
+  (`command/EventQueue.kt`) is an `offer` / iterate / `size` / `isEmpty` queue; it does not track `isInternal`.
 - The three plain data classes are published directly as Spring application events, not through the
   resolver: `StandupCutoffEvent` by `application/service/standup/StandupSchedulingService.kt`, the two
   `*ModalOpenFailedEvent`s by `infrastructure/impl/command/ApplicationMessageDispatcher.kt` when

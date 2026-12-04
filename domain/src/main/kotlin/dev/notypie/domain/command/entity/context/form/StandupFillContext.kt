@@ -17,7 +17,6 @@ import dev.notypie.domain.command.outbound.MessageRef
 import dev.notypie.domain.command.outbound.ModalForm
 import dev.notypie.domain.command.outbound.ModalOpenHandle
 import dev.notypie.domain.command.outbound.OutboundMessage
-import java.util.UUID
 
 internal class StandupFillContext(
     commandBasicInfo: CommandBasicInfo,
@@ -36,7 +35,7 @@ internal class StandupFillContext(
         val sessionUid =
             interaction.routingExtras
                 .getOrNull(0)
-                ?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+                ?.toUuidOrNull()
                 ?: return CommandOutput.success(
                     basicInfo = commandBasicInfo,
                     commandType = commandType,
@@ -45,7 +44,7 @@ internal class StandupFillContext(
         val routineUid =
             interaction.routingExtras
                 .getOrNull(1)
-                ?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+                ?.toUuidOrNull()
                 ?: return CommandOutput.success(
                     basicInfo = commandBasicInfo,
                     commandType = commandType,

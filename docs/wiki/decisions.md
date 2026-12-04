@@ -31,6 +31,17 @@ _type: decision · updated: 2026-12-04_
    Slack 전용 제품의 자연키이고, enum은 두 번째 전송이 실제로 시작될 때 스테이저 안으로 내리는 것이 싸다.
    아웃박스 wire 포맷은 한때 이 목록에 있었으나 Phase 8b(V11)에서 중립 envelope로 해소됐다. 상태: 유지.
    근거: `Refactor.md` 잔여 항목·Phase 8b, `DomainLayeringGuardTest.kt` KDoc, `OutboundMessagePort.kt`.
+63. **검증 DSL은 프로덕션이 쓰는 연산자만 둔다 (2026-12-04).** `Validation.kt`에서 호출자가 없던 체이닝(`and`/`or`/
+    `shouldNotBeNullAnd`/`ifNotNull`), 테스트만 쓰던 `validateAndReturn`, `addError`/`hasErrors`, 시계를 읽는 `shouldBeInFuture`/`InPast`와
+    그 밖의 미사용 연산자(메시지 없는 `shouldSatisfy { }` 포함)를 지웠다(502줄에서 174줄). 남은 연산자는 각각
+    `ValidationBuilderTest`가 고정하고, `validateAndReturn`은 오류 목록을 던지지 않고 읽는 테스트 전용 헬퍼로 그 스펙 파일 안에 둔다.
+    새 연산자는 프로덕션 호출자와 함께 넣는다 — 호출자 없는 연산자는 문구 오류(`shouldBeNegative`가 "must be positive"라고 말하던
+    것)가 드러나지 않는다. 같은 정리에서 역할 명령의 `RoleManagementContext`를 같은 동작의 `IntentContext`로 합치고, 프로덕션
+    호출자가 없던 `EphemeralTextResponseContext`·`DetailErrorAlertContext`와 `MeetingPayload`, `EventQueue`의 미사용 연산,
+    `UrlVerificationRequest`를 지우고, 스탠드업 상태 enum 둘을 한 파일로 합쳤다.
+    미팅 폼의 시간 주입(`isFutureTime`, 리뷰 R-18)은 별도 작업이다. 상태: 유지. 근거: `domain/.../common/Validation.kt`,
+    `ValidationBuilderTest`, `AppMentionContextParserTest`, 2026-12-04 후속 triage(`.omc/handoffs/2026-12-04-followups/TRIAGE.md`
+    B-I1·B-I2·B-I3·A-10·P-15b·B-12, git-ignored).
 
 ## 이벤트와 전달
 
@@ -60,6 +71,13 @@ _type: decision · updated: 2026-12-04_
     말고 결과를 돌려주되(`createErrorResponse`), 이미 일어난 일을 다시 하라고 권하면 같은 중복을 부르므로 문구는 무엇이 됐고 무엇이
     안 됐는지를 말한다. 상태: 유지. 근거: `domain/.../command/entity/AGENTS.md`, `CommandTest`("a command whose context queues an
     intent and then throws").
+64. **회의 생성의 "Failed to send notice" 분기를 지운다 — 공지는 아웃박스에 쌓일 뿐 동기 전달이 아니다 (2026-12-04).**
+    `RequestMeetingContext.sendNotice`는 `ApprovalCallbackContext`의 결과가 SUCCESS인지를 봤지만, `ApprovalCallbackContext`는 참가자마다
+    Approval 아웃바운드를 쌓기만 하고 항상 `CommandOutput.success`를 돌려준다(참가자가 없어도 SUCCESS). 그래서 "다시 시도하라"는
+    그 분기는 도달할 수 없었고, 2026-10-26 리뷰 묶음 3이 남긴 열린 질문(그 문구가 회의 중복 생성을 부를 수 있다)도 함께 닫힌다.
+    전달 실패는 릴레이에서 비동기로 일어나 사용자는 이 문구를 보지 않는다. 이제 `sendNotice`는 `Unit`이다. 공지 전달이 동기가
+    되면 재시도와 멱등성을 그때 다시 정한다. 상태: 유지. 근거: `RequestMeetingContext.kt`, `ApprovalCallbackContext.kt`,
+    `ApprovalCallbackContextTest`, `MeetingFormSubmissionTest`(참가자마다 승인 요청 하나, `ok`), 2026-12-04 후속 triage §1.3(git-ignored).
 
 ## 권한과 AI
 
@@ -523,7 +541,8 @@ _type: decision · updated: 2026-12-04_
     `SlackEventCallBackRequest`). 읽는 곳이 없었음은 검색으로 확인했다(`CommandOutput.token`을 채우던 `ApprovalCallbackContext`·
     `RequestMeetingContextResult`도 읽지는 않았다). 들어오는 본문에는 `token`이 그대로 있다 — 슬래시 폼과 멘션 본문은 공용 `jsonMapper`
     (jackson-databind 3.2.3, `FAIL_ON_UNKNOWN_PROPERTIES` 기본 false)가 모르는 키로 버리고, 인터랙션은 Slack SDK가 파싱한 페이로드에서
-    우리 파서가 복사하지 않을 뿐이다. `UrlVerificationRequest.token`과 `AppConfig.api.appToken`(Socket Mode `xapp-` 토큰)은 다른 값이라 그대로다.
+    우리 파서가 복사하지 않을 뿐이다. `UrlVerificationRequest.token`과 `AppConfig.api.appToken`(Socket Mode `xapp-` 토큰)은 다른 값이라 그대로다
+    (2026-12-04: 쓰이지 않던 `UrlVerificationRequest` 자체를 지웠다 — #63).
     - **왜 V7인가(사용자 결정 A, 2026-10-20).** `CommandBasicInfo`는 모든 아웃박스 행의 `basicInfo`로 인코딩되고, 인바운드에서 온 행은
       `extractBasicInfo`가 복사한 verification token을 `outbox_message.payload`(DB)와 CDC를 거쳐 Kafka에까지 실어 왔다 — 필드를 지우면
       `toString`과 저장 노출이 함께 닫힌다. 그러나 V7 이전 바이너리는 `appToken`을 non-null 생성자 인자로 요구해 새 행을 하나도 디코드하지

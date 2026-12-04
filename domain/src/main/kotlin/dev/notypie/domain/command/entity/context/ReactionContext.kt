@@ -1,6 +1,5 @@
 package dev.notypie.domain.command.entity.context
 
-import dev.notypie.domain.command.NoSubCommands
 import dev.notypie.domain.command.SubCommand
 import dev.notypie.domain.command.SubCommandDefinition
 import dev.notypie.domain.command.dto.CommandBasicInfo
@@ -58,19 +57,4 @@ internal abstract class ReactionContext<T : SubCommandDefinition>(
 
     internal open fun handleInteraction(interaction: InboundInteraction): CommandOutput =
         interactionSuccessResponse(replyHandle = interaction.reply.raw)
-}
-
-internal abstract class ResponseContext(
-    commandBasicInfo: CommandBasicInfo,
-    subCommand: SubCommand<NoSubCommands> = SubCommand.empty(),
-    val isOk: Boolean = false,
-    intents: IntentQueue,
-) : CommandContext<NoSubCommands>(
-        commandBasicInfo = commandBasicInfo,
-        intents = intents,
-        subCommand = subCommand,
-    ) {
-    internal open fun runCommand(commandDetailType: CommandDetailType): CommandOutput = CommandOutput.empty()
-
-    final override fun runCommand(): CommandOutput = runCommand(commandDetailType = commandDetailType)
 }

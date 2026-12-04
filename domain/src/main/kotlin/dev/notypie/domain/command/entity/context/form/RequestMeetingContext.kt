@@ -149,16 +149,7 @@ internal class RequestMeetingContext(
                 return createErrorResponse(errMessage = meetingValidationMessage(exception = exception))
             }
 
-        if (formInput.noticeRequired && !sendNotice(meeting = meeting)) {
-            return createErrorResponse(
-                errMessage = "Failed to send notice. Please try again later",
-                results =
-                    interactionResults(
-                        status = Status.FAILED,
-                        meeting = meeting,
-                    ),
-            )
-        }
+        if (formInput.noticeRequired) sendNotice(meeting = meeting)
 
         return interactionSuccessResponse(
             replyHandle = interaction.reply.raw,
@@ -200,7 +191,7 @@ internal class RequestMeetingContext(
             meeting = meeting,
         )
 
-    private fun sendNotice(meeting: Meeting): Boolean =
+    private fun sendNotice(meeting: Meeting) {
         ApprovalCallbackContext(
             participants = meeting.memberIdSnapshot(),
             commandBasicInfo = commandBasicInfo,
@@ -216,5 +207,5 @@ internal class RequestMeetingContext(
             subCommand = SubCommand.empty(),
             intents = intents,
         ).runCommand(commandDetailType = CommandDetailType.MEETING_APPROVAL_REQUEST)
-            .status == Status.SUCCESS
+    }
 }
