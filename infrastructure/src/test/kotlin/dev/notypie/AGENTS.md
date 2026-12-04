@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-28 | Updated: 2026-10-27 -->
+<!-- Generated: 2026-08-28 | Updated: 2026-12-04 -->
 
 # infrastructure/src/test/kotlin/dev/notypie
 
@@ -20,7 +20,7 @@ testFixtures package of the same name.
 |-----------|---------|
 | `common/` | `ExceptionBoundary` unit specs (see `common/AGENTS.md`) |
 | `configurations/` | `HikariDataSourceBindingTest` — `spring.datasource.hikari.*` reaches the pool built by `JpaConfiguration` (see `configurations/AGENTS.md`) |
-| `exception/` | `DatabaseExceptionTest` — `throwIfSchemaNotFound` / `schemaNotFound` build a `DatabaseException` with table, error code and details (see `exception/AGENTS.md`) |
+| `exception/` | `DatabaseExceptionTest` — `throwIfSchemaNotFound` builds a `DatabaseException` with table, error code and details (see `exception/AGENTS.md`) |
 | `impl/` | Adapter specs: `agent/`, `command/` (+ `slack/`), `cve/`, `retry/` (see `impl/AGENTS.md`) |
 | `logging/` | `LogCaptureTest` — the shared `captureLogs` fixture (see `logging/AGENTS.md`) |
 | `repository/` | Persistence specs: `cve/`, `meeting/`, `outbox/` (+ `schema/`) (see `repository/AGENTS.md`) |

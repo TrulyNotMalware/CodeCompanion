@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-30 | Updated: 2026-10-27 -->
+<!-- Generated: 2026-08-30 | Updated: 2026-12-04 -->
 
 # test/kotlin/dev/notypie/application/service/meeting
 

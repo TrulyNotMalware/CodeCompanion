@@ -3,6 +3,7 @@ package dev.notypie.repository.outbox
 import dev.notypie.repository.outbox.schema.MessageStatus
 import dev.notypie.repository.outbox.schema.OutboxMessage
 import dev.notypie.schema.createOutboxMessage
+import dev.notypie.schema.setOutboxStatus
 import io.kotest.core.extensions.ApplyExtension
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.extensions.spring.SpringExtension
@@ -29,6 +30,11 @@ class MessageOutboxRepositoryTest
 
             fun ageRow(eventId: String, updatedAt: LocalDateTime) =
                 jdbcTemplate.update("UPDATE outbox_message SET updated_at = ? WHERE event_id = ?", updatedAt, eventId)
+
+            fun saveWithStatus(status: MessageStatus): OutboxMessage =
+                repository.save(createOutboxMessage()).also {
+                    jdbcTemplate.setOutboxStatus(eventId = it.eventId, status = status)
+                }
 
             fun ageCreatedAt(eventId: String, createdAt: LocalDateTime) =
                 jdbcTemplate.update("UPDATE outbox_message SET created_at = ? WHERE event_id = ?", createdAt, eventId)
@@ -83,7 +89,7 @@ class MessageOutboxRepositoryTest
                 `when`("an older PENDING row was inserted after a newer one, next to a SUCCESS row") {
                     val newer = repository.save(createOutboxMessage())
                     val older = repository.save(createOutboxMessage())
-                    val success = repository.save(createOutboxMessage(status = MessageStatus.SUCCESS))
+                    val success = saveWithStatus(status = MessageStatus.SUCCESS)
                     ageCreatedAt(eventId = newer.eventId, createdAt = LocalDateTime.of(2000, 1, 1, 0, 1))
                     ageCreatedAt(eventId = older.eventId, createdAt = LocalDateTime.of(2000, 1, 1, 0, 0))
                     ageCreatedAt(eventId = success.eventId, createdAt = LocalDateTime.of(1999, 1, 1, 0, 0))
@@ -403,10 +409,10 @@ class MessageOutboxRepositoryTest
 
             given("deleteTerminalOlderThan") {
                 `when`("old terminal rows sit next to a PENDING one and a fresh terminal one") {
-                    val oldSuccess = repository.save(createOutboxMessage(status = MessageStatus.SUCCESS))
-                    val oldFailure = repository.save(createOutboxMessage(status = MessageStatus.FAILURE))
-                    val oldPending = repository.save(createOutboxMessage(status = MessageStatus.PENDING))
-                    val freshSuccess = repository.save(createOutboxMessage(status = MessageStatus.SUCCESS))
+                    val oldSuccess = saveWithStatus(status = MessageStatus.SUCCESS)
+                    val oldFailure = saveWithStatus(status = MessageStatus.FAILURE)
+                    val oldPending = repository.save(createOutboxMessage())
+                    val freshSuccess = saveWithStatus(status = MessageStatus.SUCCESS)
                     listOf(oldSuccess, oldFailure, oldPending).forEach {
                         ageRow(eventId = it.eventId, updatedAt = LocalDateTime.of(1990, 1, 1, 0, 0))
                     }

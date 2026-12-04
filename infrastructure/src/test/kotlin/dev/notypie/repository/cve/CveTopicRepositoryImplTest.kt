@@ -184,10 +184,6 @@ class CveTopicRepositoryImplTest :
             val definition = createCveTopicDefinition(displayName = "Renamed")
             val raced = createCveTopicSchema(id = 9L, topicKey = definition.topicKey, active = false)
             val lockedReads = ArrayDeque(listOf(null, raced))
-            every { jpaCveTopicRepository.findByTopicKey(topicKey = definition.topicKey) } answers {
-                transactionManager.consistentRead()
-                null
-            }
             every { jpaCveTopicRepository.findLockedByTopicKey(topicKey = definition.topicKey) } answers {
                 transactionManager.lockingAccessToRowChangedConcurrently(table = "cve_topic")
                 lockedReads.removeFirst()
@@ -224,10 +220,6 @@ class CveTopicRepositoryImplTest :
                 )
             val definition = createCveTopicDefinition(displayName = "Renamed")
             val existing = createCveTopicSchema(id = 7L, topicKey = definition.topicKey, active = false)
-            every { jpaCveTopicRepository.findByTopicKey(topicKey = definition.topicKey) } answers {
-                transactionManager.consistentRead()
-                existing
-            }
             every { jpaCveTopicRepository.findLockedByTopicKey(topicKey = definition.topicKey) } answers {
                 transactionManager.lockingAccessToRowChangedConcurrently(table = "cve_topic")
                 existing

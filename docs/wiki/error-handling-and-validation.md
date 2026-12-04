@@ -16,8 +16,8 @@ _type: pattern · updated: 2026-12-04_
   어느 응답 경로도 `errorCode`로 상태 코드를 고르지 않는다 — 상태는 `ControllerAdvice`의 핸들러가 예외 타입별로 정한다.
 - `details`는 `exceptionDetails { "field" value actual because "reason" }` DSL로만 만든다.
   `ExceptionDetailsBuilder.details`가 `internal`이라 다른 모듈은 이 DSL 외에 채울 길이 없다. 리터럴
-  `ExceptionArgument(...)` 나열은 domain과 infrastructure의 `DatabaseException` 헬퍼(`throwIfSchemaNotFound`,
-  `NotFoundExceptionBuilder`)에서만 보인다.
+  `ExceptionArgument(...)` 나열은 domain과 infrastructure의 `DatabaseException` 헬퍼(`throwIfSchemaNotFound`)에서만
+  보인다.
 - **왜 문자열이 아니라 구조인가**: `RequestMeetingContext.meetingValidationMessage`가 `details`를
   `"fieldName: reason"` 줄로 이어 사용자 ephemeral로 렌더링하고, 핸들러는 `rawCommandType` 같은 원값을 로그에 남긴다.
   그래서 `reason`은 사용자가 읽는 문장이고 스펙이 문구를 단언한다(`ValidationBuilderTest`, `DatabaseExceptionTest` — 2026-10-26
@@ -48,14 +48,18 @@ _type: pattern · updated: 2026-12-04_
 |------|------|-----------|-------------|
 | domain | `ValidationException*`, `internal sealed CommandException` → `SubCommandParseException`, `UnSupportedCommandException` | 애그리거트 `init`; 커맨드 파싱(throw site 목록은 [`command/exceptions/AGENTS.md`](../../domain/src/main/kotlin/dev/notypie/domain/command/exceptions/AGENTS.md)) | 불변식과 커맨드 파싱은 전송과 무관한 규칙이다. `internal`이라 바깥에서는 타입으로 잡을 수 없고 베이스로만 잡는다 |
 | application | `AppIdNotFoundException`, `UnsupportedSlackCommandTypeException(rawCommandType)`, `InvalidEventPayloadException`(cause 보존) | `SlackMentionEventHandlerImpl.resolveAppId` / `resolveCommandType` / `convertBodyData` 세 곳뿐 | 오케스트레이션(페이로드 → 커맨드) 실패만 여기. 새 타입은 베이스 상속 + enum 값 + `ControllerAdvice` 핸들러를 **같은 변경**에 넣는다 |
-| infrastructure | `DatabaseException(tableName)` + `JpaErrorCode.TABLE_NOT_FOUND`, `throwIfSchemaNotFound`, `schemaNotFound {}` | `MeetingRepositoryImpl.getMeeting`, `StandupRepositoryImpl.getRoutine` | JPA 관심사라 여기 두되 `:application`의 `ControllerAdvice`가 import한다 |
+| infrastructure | `DatabaseException(tableName)` + `JpaErrorCode.TABLE_NOT_FOUND`, `throwIfSchemaNotFound` | `StandupRepositoryImpl.getRoutine`·`findLockedNudgeRecipients` | JPA 관심사라 여기 두되 `:application`의 `ControllerAdvice`가 import한다 |
 
 - `throwIfSchemaNotFound`는 `T?`에 대한 `inline reified` 확장이라 호출 뒤 값이 non-null로 남는다(null 경계 조기 해소
-  규칙과 맞물린다). 단 `tableName`은 **수신자의 정적 타입**이라 두 호출자 모두 매핑 뒤에 부르므로 `MeetingDto`/`RoutineDto`로
-  찍힌다. 엔티티 이름을 원하면 스키마 객체에서 불러야 한다. `schemaNotFound {}` DSL은 현재 호출자가 없다.
-- `ErrorBroadcaster` 포트의 구현은 `StdoutErrorBroadcaster`(`log.error`) 하나이고, `ConsumerConfig.kt`의
-  `ErrorBroadcasterConfig`가 모드와 무관하게 빈으로 등록하지만 **아무도 주입하지 않는다.** `TODO()` 스텁이던
-  `KafkaErrorBroadcaster`는 `f9971700`(#26)에서 삭제됐다. Kafka 구현을 다시 만들면 실제 에러 토픽이 필요하고, 에러 경로에서 불리므로 던지면 안 된다.
+  규칙과 맞물린다). 단 `tableName`은 **수신자의 정적 타입**이다. 호출처는 둘 다
+  `StandupRepositoryImpl`에 있다: `getRoutine`은 `toRoutineDto()` 뒤에 불러 `RoutineDto`로, `findLockedNudgeRecipients`는
+  잠근 `StandupSessionSchema`에 불러 그 이름으로 찍힌다(후자는 HTTP가 아니라 `StandupSchedulingService` 경로다). 엔티티 이름을
+  원하면 스키마 객체에서 불러야 한다. 호출자가 없던 `schemaNotFound {}` DSL과
+  `MeetingRepositoryImpl.getMeeting`은 2026-12-04에 지웠다.
+- 아무도 주입하지 않던 `ErrorBroadcaster` 포트와 구현 `StdoutErrorBroadcaster`, 그것을 모드와 무관하게 빈으로
+  등록하던 `ConsumerConfig.kt`의 `ErrorBroadcasterConfig`는 2026-12-04에 지웠다(`TODO()` 스텁이던
+  `KafkaErrorBroadcaster`는 그 전에 `f9971700`(#26)에서 삭제). 에러를 내보내는 경로를 다시 만들면 실제 소비자(에러
+  토픽 등)가 필요하고, 에러 경로에서 불리므로 던지면 안 된다.
 
 ## 에러가 사용자에게 닿는 길
 
@@ -168,7 +172,7 @@ _type: pattern · updated: 2026-12-04_
 
 - 새 예외 타입은 `ControllerAdvice`에 핸들러를 직접 추가해야 하고,
   없으면 `handleUnexpected`의 500 `internal_error`로 떨어진다.
-- `DatabaseException`은 500이고 `tableName`은 로그에만 쓰이며, 수신자의 정적 타입이라 매핑된 DTO(`MeetingDto`/`RoutineDto`) 이름이 찍힌다(위 절).
+- `DatabaseException`은 500이고 `tableName`은 로그에만 쓰이며, 수신자의 정적 타입(`RoutineDto` 또는 `StandupSessionSchema`) 이름이 찍힌다(위 절).
 - `Command.handleEvent`가 잡은 예외의 `errorReason`은 `CommandExecutor` WARN과, HTTP 멘션이면 `SlackEventController`의 WARN에만
   남는다(2026-10-11부터 둘 다 제어문자를 `?`로 치환, 2026-10-15부터는 C1 제어문자·서식 문자(bidi 등)·U+2028/U+2029까지
   `application/common/LogSanitizing.kt`의 `neutralizeControlCharacters` 하나로). 슬래시 요청자 ephemeral은 고정 문구(또는
@@ -177,7 +181,7 @@ _type: pattern · updated: 2026-12-04_
 - `MessageContent.ErrorNotice`는 렌더러와 코덱이 받지만 **보내는 프로덕션 코드가 없다**(그것을 쌓던 `DetailErrorAlertContext`는
   2026-12-04에 지웠다).
 - Socket Mode 실패는 로그로만 남는다(인터랙션은 ack하지 않아 Slack이 사용자에게 오류를 보인다). 로컬 프로파일 전용이라 감수하고 있는 상태다.
-- `ErrorBroadcaster`는 주입처가 없다(구현은 `StdoutErrorBroadcaster`뿐).
+- (해소, 2026-12-04) 주입처 없이 빈으로만 등록되던 `ErrorBroadcaster`는 지웠다(위 절).
 - (해소, 2026-10-15) 경계 곳곳의 `runCatching`이 `Error`까지 `Result.failure`로 바꾸던 공백과, `RetryTemplate`이 `Error`를
   `RetryException`으로 감싸 호출자에게 일반 예외처럼 보이던 공백은 닫혔다 — 위 6번과 결정 #48.
 
@@ -198,11 +202,9 @@ _type: pattern · updated: 2026-12-04_
   `controllers/SlackEventController.kt`, `socket/SocketModeReceiver.kt`, `common/TransactionTemplateExt.kt`,
   `service/standup/StandupSchedulingService.kt`, `service/meeting/MeetingReminderSchedulingService.kt`,
   `service/cve/collector/CveCollector.kt`), `application/src/test/.../exception/ControllerAdviceTest.kt`
-- `infrastructure/src/main/kotlin/dev/notypie/exception/` (`ErrorBroadcaster.kt`, `StdoutErrorBroadcaster.kt`,
-  `meeting/DatabaseException.kt`, `AGENTS.md`), `infrastructure/src/test/kotlin/dev/notypie/exception/DatabaseExceptionTest.kt`,
-  `application/.../configurations/ConsumerConfig.kt` (`ErrorBroadcasterConfig`),
-  `infrastructure/src/main/kotlin/dev/notypie/repository/meeting/MeetingRepositoryImpl.kt`,
-  `.../repository/standup/StandupRepositoryImpl.kt`
+- `infrastructure/src/main/kotlin/dev/notypie/exception/` (`meeting/DatabaseException.kt`, `AGENTS.md`),
+  `infrastructure/src/test/kotlin/dev/notypie/exception/DatabaseExceptionTest.kt`,
+  `infrastructure/src/main/kotlin/dev/notypie/repository/standup/StandupRepositoryImpl.kt`
 - `infrastructure/src/main/kotlin/dev/notypie/common/ExceptionBoundary.kt` (`containFailure`, `runCatchingExceptions`),
   `infrastructure/src/test/kotlin/dev/notypie/common/ExceptionBoundaryTest.kt`
 - `infrastructure/src/main/kotlin/dev/notypie/impl/retry/RetryService.kt`, `.../configurations/RetryConfiguration.kt`,

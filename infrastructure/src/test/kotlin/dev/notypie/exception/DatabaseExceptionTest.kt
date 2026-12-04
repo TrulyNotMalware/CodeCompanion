@@ -2,7 +2,6 @@ package dev.notypie.exception
 
 import dev.notypie.exception.meeting.DatabaseException
 import dev.notypie.exception.meeting.JpaErrorCode
-import dev.notypie.exception.meeting.schemaNotFound
 import dev.notypie.exception.meeting.throwIfSchemaNotFound
 import dev.notypie.repository.meeting.schema.MeetingSchema
 import io.kotest.assertions.throwables.shouldThrow
@@ -37,25 +36,6 @@ class DatabaseExceptionTest :
 
                 then("it is returned unchanged") {
                     present.throwIfSchemaNotFound(fieldName = "id", fieldValue = 1) shouldBe "row"
-                }
-            }
-        }
-
-        given("schemaNotFound builder DSL") {
-            `when`("a table, field and reason are supplied") {
-                val exception =
-                    shouldThrow<DatabaseException> {
-                        schemaNotFound {
-                            table(MeetingSchema::class)
-                            field("meetingUid") withValue "abc"
-                            reason("no such meeting")
-                        }
-                    }
-
-                then("the built exception reflects every builder call") {
-                    exception.tableName shouldBe "MeetingSchema"
-                    exception.details.single().reason shouldBe "no such meeting"
-                    exception.details.single().value shouldBe "abc"
                 }
             }
         }

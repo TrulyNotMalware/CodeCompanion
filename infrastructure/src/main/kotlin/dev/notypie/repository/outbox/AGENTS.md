@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-30 | Updated: 2026-10-27 -->
+<!-- Generated: 2026-08-30 | Updated: 2026-12-04 -->
 
 # infrastructure/repository/outbox
 
@@ -65,8 +65,8 @@ tag and the Spring Data repository carrying the claim / recovery / health querie
   unique) and gets its own `eventId`.
 - **`CodecOutboundMessagePort` persists nothing.** Callers save the returned row through their own
   repository inside their own `@Transactional` so the outbox insert shares the domain transaction.
-- `status` and `transport` on the row are plain `String` columns written via `updateMessageStatus(MessageStatus)`
-  and the native statements; the literals in the SQL must equal `MessageStatus.name`;
+- `status` and `transport` on the row are plain `String` columns; after the insert only the native statements
+  write `status`; the literals in the SQL must equal `MessageStatus.name`;
   `NativeQueryStatusLiteralTest` (test `repository/`) fails when a quoted name is not a constant of the column's enum.
 - Consumers in `:application`: `PollingMessageProcessor`, `SlackMessageRelayServiceImpl`,
   `OutboxPayloadRenderer` (codec + `OutboxSchemaVersion`), `DebeziumLogTailingProcessor`,
@@ -80,7 +80,7 @@ tag and the Spring Data repository carrying the claim / recovery / health querie
 ```
 `OutboundMessageCodecTest` (StringSpec) covers every registered subtype round-trip, the `Schedule`
 field-wise comparison (`DateTimeFormatter` has no `equals`) and the fail-fast cases; `schema/OutboxMessageTest`
-covers `toRow` and `updateMessageStatus`; `MessageOutboxRepositoryTest` (`@DataJpaTest`, H2) covers the
+covers `toRow` and the CDC conversion; `MessageOutboxRepositoryTest` (`@DataJpaTest`, H2) covers the
 native statements, including that `updated_at` is the caller's `now` and not the database clock. H2 runs in
 the test JVM, so it cannot reproduce a DB session zone that differs from the JVM; the caller-`now` design is
 what removes that dependency.

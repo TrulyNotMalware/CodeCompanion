@@ -77,54 +77,6 @@ class JpaMeetingRepositoryTest
                 }
             }
 
-            given("findAllMeetingByUserId") {
-                `when`("user is the publisher") {
-                    val meeting = createMeetingSchema(member = 1, startIterator = 100)
-                    repository.save(meeting)
-
-                    val result = repository.findAllMeetingByUserId(userId = meeting.publisherId)
-
-                    then("should return the meeting") {
-                        result.size shouldBe 1
-                        result.first().publisherId shouldBe meeting.publisherId
-                    }
-                }
-
-                `when`("user is a participant but not publisher") {
-                    val meeting = createMeetingSchema(member = 2, startIterator = 200)
-                    repository.save(meeting)
-                    val participantId = meeting.participants.last().userId
-
-                    val result = repository.findAllMeetingByUserId(userId = participantId)
-
-                    then("should return the meeting where user is participant") {
-                        result.size shouldBe 1
-                        result.first().participants.any { it.userId == participantId } shouldBe true
-                    }
-                }
-
-                `when`("user is one of five participants") {
-                    val meeting = createMeetingSchema(member = 5, startIterator = 300)
-                    repository.save(meeting)
-                    val participantId = meeting.participants.last().userId
-
-                    val result = repository.findAllMeetingByUserId(userId = participantId)
-
-                    then("the fetched participant collection is complete, not filtered down to the caller") {
-                        result.size shouldBe 1
-                        result.first().participants.size shouldBe 5
-                    }
-                }
-
-                `when`("user has no meetings") {
-                    val result = repository.findAllMeetingByUserId(userId = "U_NONEXISTENT_USER")
-
-                    then("should return empty list") {
-                        result shouldBe emptyList()
-                    }
-                }
-            }
-
             given("meetingUid persistence") {
                 `when`("meeting is saved with an explicit meetingUid") {
                     val explicitUid = UUID.randomUUID()
@@ -382,14 +334,6 @@ class JpaMeetingRepositoryTest
 
                     then("it is found with an empty participant list") {
                         result!!.participants shouldBe emptyList()
-                    }
-                }
-
-                `when`("the host lists all their meetings") {
-                    val result = repository.findAllMeetingByUserId(userId = "U_SOLO_HOST")
-
-                    then("the meeting is listed") {
-                        result.map { it.name } shouldBe listOf("solo")
                     }
                 }
 
