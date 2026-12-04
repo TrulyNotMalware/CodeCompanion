@@ -21,8 +21,8 @@ _type: guide · updated: 2026-12-04_
 
 | 모듈 | 위치 | 대표 팩토리 |
 |------|------|-------------|
-| domain | `domain/src/testFixtures/kotlin/dev/notypie/domain/` | `Constants.kt`의 `TEST_APP_ID`·`TEST_USER_ID`·`TEST_CHANNEL_ID`·`TEST_BOT_TOKEN`·`TEST_BASE_URL`; `command/InboundCommandCreator.kt`의 `createMentionInboundCommand`·`createInteractionInboundCommand`·`createSlashInboundCommand`; `createCommandBasicInfo`·`createIntentQueue`·`createInboundInteraction`; `meet/MeetingTestFixtures.kt`의 `createMeeting`·`createCancelMeetingEvent`·`createRescheduleMeetingEvent`; `standup/StandupTestFixtures.kt`의 `createRoutine`·`createStandupSession`·`createSessionDispatch` |
-| infrastructure | `infrastructure/src/testFixtures/kotlin/dev/notypie/` | `schema/`의 `createMeetingSchema`·`createCveTopicSchema`·`createCveTopicDefinition`·`CveEventCreator`; `impl/command/BlockActionPayloadCreator.kt`의 `createRoutingOnlyViewSubmissionJson`·`stateValuesJson`·`datepickerStateJson`; `impl/command/slack/`의 `createInteractionPayloadInput`·`SlackEventCallBackRequestCreator` |
+| domain | `domain/src/testFixtures/kotlin/dev/notypie/domain/` | `Constants.kt`의 `TEST_APP_ID`·`TEST_USER_ID`·`TEST_CHANNEL_ID`·`TEST_BOT_TOKEN`·`TEST_BASE_URL`·`TEST_NOW`; `command/InboundCommandCreator.kt`의 `createMentionInboundCommand`·`createInteractionInboundCommand`·`createSlashInboundCommand`; `createCommandBasicInfo`·`createIntentQueue`·`createInboundInteraction`; `meet/MeetingTestFixtures.kt`의 `createMeeting`·`createCancelMeetingEvent`·`createRescheduleMeetingEvent`; `standup/StandupTestFixtures.kt`의 `createRoutine`·`createStandupSession`·`createSessionDispatch` |
+| infrastructure | `infrastructure/src/testFixtures/kotlin/dev/notypie/` | `schema/`의 `createMeetingSchema`·`createCveTopicSchema`·`createCveTopicDefinition`·`CveEventCreator`; `impl/command/BlockActionPayloadCreator.kt`의 `createRoutingOnlyViewSubmissionJson`·`stateValuesJson`·`datepickerStateJson`; `impl/command/slack/`의 `createInteractionPayloadInput`·`meetingFormStates`·`SlackEventCallBackRequestCreator` |
 | application | `application/src/testFixtures/kotlin/dev/notypie/application/` | `outbox/OutboxTestFixtures.kt`의 `createFixedUtcClock`·`createOutboxRow`·`createPollingProcessorFixture`·`MessageOutboxRepository.stubOutboxStatus`; `service/mention/AppMentionPayloadCreator.kt`의 `createAppMentionPayload`; `CveTopicConfigCreator`·`SummaryRequestCreator`·`ScopedTurnTokenCreator`·`AgendaItemCreator` |
 
 `createPollingProcessorFixture`처럼 **SUT와 협력자를 묶은 data class**를 돌려주는 팩토리가 이 저장소의 상위 패턴이다.
@@ -58,7 +58,8 @@ _type: guide · updated: 2026-12-04_
   `JdbcTemplate`으로 프로브 행을 쓰게 한 뒤(같은 `DataSource`라 서비스 트랜잭션에 합류한다) 남은 행 수를 단언한다.
   예: `DailyAgendaSchedulingServiceTest`, `MeetingReminderSchedulingServiceTest`, `StandupSummaryServiceTest`,
   `StandupSchedulingServiceTest`(DM·넛지 claim 롤백), `CveNotificationDispatcherTest`(2026-10-02). 저장 호출을 `runInTx` 밖으로 옮기면 이 케이스들이 실패한다.
-- 시간은 항상 고정한다. `Clock.fixed` 또는 `createFixedUtcClock()`(기본 `2026-04-28T12:00`)을 주입하고,
+- 시간은 항상 고정한다. `Clock.fixed` 또는 `createFixedUtcClock()`(기본 `2026-04-28T12:00`)을 주입하고, 도메인 스펙은 같은 값인
+  `TEST_NOW`를 명령·컨텍스트·`Meeting.schedule`의 `now`로 넘기고(회의 시작 검증과 `/meetup list` 범위는 이 `now`만 쓴다 — 결정 #70),
   `IdempotencyCreatorTest`처럼 `currentTimeMillis`를 명시해 `999` vs `1000` ms 경계를 핀한다.
 - 서비스 스펙은 Slack 페이로드가 아니라 **효과**를 단언한다: `verify(exactly = 1) { repo.markDispatchSent(...) }`,
   `effects.filterIsInstance<CommandIntent.RescheduleMeeting>().single()`.

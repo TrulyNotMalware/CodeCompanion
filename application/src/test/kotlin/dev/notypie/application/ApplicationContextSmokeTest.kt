@@ -13,8 +13,12 @@ import dev.notypie.application.service.agent.AgentConverseService
 import dev.notypie.application.service.agent.AgentRetentionScheduler
 import dev.notypie.application.service.command.CommandRoleResolver
 import dev.notypie.application.service.cve.CveTopicBootstrap
+import dev.notypie.application.service.interaction.SlackInteractionHandlerImpl
 import dev.notypie.application.service.meeting.DailyAgendaSchedulingService
 import dev.notypie.application.service.meeting.MeetingReminderSchedulingService
+import dev.notypie.application.service.meeting.MeetingRescheduleService
+import dev.notypie.application.service.meeting.MeetingServiceImpl
+import dev.notypie.application.service.mention.SlackMentionEventHandlerImpl
 import dev.notypie.application.service.ops.OpsStatusService
 import dev.notypie.application.service.relay.SlackMessageRelayServiceImpl
 import dev.notypie.application.service.standup.StandupAnswerService
@@ -210,6 +214,10 @@ class ApplicationContextSmokeTest
                             SlackRetryDeduplicator::class.java,
                             CommandRoleResolver::class.java,
                             AgentConverseService::class.java,
+                            SlackInteractionHandlerImpl::class.java,
+                            SlackMentionEventHandlerImpl::class.java,
+                            MeetingServiceImpl::class.java,
+                            MeetingRescheduleService::class.java,
                             MeetingReminderSchedulingService::class.java,
                             DailyAgendaSchedulingService::class.java,
                             StandupSchedulingService::class.java,

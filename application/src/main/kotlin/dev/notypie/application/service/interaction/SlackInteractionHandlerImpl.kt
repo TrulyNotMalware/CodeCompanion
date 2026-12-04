@@ -27,6 +27,8 @@ import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.DefaultTransactionDefinition
 import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.util.MultiValueMap
+import java.time.Clock
+import java.time.LocalDateTime
 import java.util.UUID
 
 @Service
@@ -37,6 +39,7 @@ class SlackInteractionHandlerImpl(
     private val submissionParseObserver: SubmissionParseObserver,
     private val commandRoleResolver: CommandRoleResolver,
     private val transactionManager: PlatformTransactionManager,
+    private val clock: Clock,
 ) : InteractionHandler {
     companion object {
         internal val LEGACY_AUTO_REJECT_TYPES: Set<CommandDetailType> =
@@ -141,6 +144,7 @@ class SlackInteractionHandlerImpl(
             idempotencyKey = idempotencyKey,
             commandData = commandData,
             actorRole = commandRoleResolver.resolve(userId = commandData.actorId),
+            now = LocalDateTime.now(clock),
             parseObserver = submissionParseObserver,
         )
 

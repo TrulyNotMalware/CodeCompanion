@@ -39,9 +39,24 @@ _type: decision · updated: 2026-12-15_
     것)가 드러나지 않는다. 같은 정리에서 역할 명령의 `RoleManagementContext`를 같은 동작의 `IntentContext`로 합치고, 프로덕션
     호출자가 없던 `EphemeralTextResponseContext`·`DetailErrorAlertContext`와 `MeetingPayload`, `EventQueue`의 미사용 연산,
     `UrlVerificationRequest`를 지우고, 스탠드업 상태 enum 둘을 한 파일로 합쳤다.
-    미팅 폼의 시간 주입(`isFutureTime`, 리뷰 R-18)은 별도 작업이다. 상태: 유지. 근거: `domain/.../common/Validation.kt`,
+    미팅 폼의 시간 주입(`isFutureTime`, 리뷰 R-18)은 별도 작업이다(→ 2026-12-04 결정 #70에서 처리). 상태: 유지. 근거: `domain/.../common/Validation.kt`,
     `ValidationBuilderTest`, `AppMentionContextParserTest`, 2026-12-04 후속 triage(`.omc/handoffs/2026-12-04-followups/TRIAGE.md`
     B-I1·B-I2·B-I3·A-10·P-15b·B-12, git-ignored).
+
+70. **회의 시작 검증과 `/meetup list` 범위의 "지금"은 응용이 컨텍스트 `Clock`에서 읽어 명령으로 넘긴다. 미래 시작 규칙은 생성 팩토리
+    `Meeting.schedule`에만 두고 재수화(`toDomainEntity`)는 건너뛴다 (2026-12-04).** 전에는 `MeetingFormInput.isFutureTime`과
+    `Meeting.init`이 각자 `LocalDateTime.now()`를 읽어, 분 경계 직전에 다음 분을 고르면 앞 검사는 통과하고 수 ms 뒤 `init`이 실패해
+    시각 원문이 든 문구가 나갈 수 있었고(리뷰 B-07), `createNewMeeting`의 `BEFORE_COMMIT` 재수화도 같은 검사를 다시 돌렸다. 이제
+    `SlackInteractionHandlerImpl`·`SlackMentionEventHandlerImpl`·`MeetingServiceImpl`이 `LocalDateTime.now(clock)`을
+    `InteractionCommand`/`RequestMeetingCommand`의 `now`로 넘기고, 파서 → `createContext` → `RequestMeetingContext`가 그 값으로
+    `/meetup list` 범위와 폼 검사를 하며, `MeetingFormInput.toMeeting(now)`가 `Meeting.schedule(now = …)`을 부른다. 생성자는
+    `endAt > startAt` 검증은 유지하되 `startAt > now`는 보지 않으므로 시작이 지난 행도 다시 세워진다 — 시각 규칙을 `init`에 되돌리면 재수화가 다시 깨진다. 컨텍스트의 "*future*" 안내
+    검사는 같은 `now`를 읽어 `Meeting.schedule`과 어긋날 수 없고, 빼면 사용자에게 `meeting start time: must be after …`가 나가므로
+    문구를 위해 남긴다. 멘션 경로는 `now`를 읽지 않지만 `InteractionCommand`를 공유해 함께 받는다. 대안 (b) `Clock`을 명령·컨텍스트에
+    넘기기, (c) 그대로 두기 가운데 사용자가 (a)를 골랐다. 남은 벽시계 읽기: `ApprovalContents.time` 기본값(#85에서 삭제), 이벤트
+    `timestamp`, 폼 모달의 날짜·시간 초기값(`ModalElementBuilder`, 후속). 상태: 유지. 근거: `Meeting.kt`, `RequestMeetingContext.kt`, `MeetingFormInput.kt`, `InteractionCommand.kt`,
+    `MeetingTest`·`MeetingFormSubmissionTest`(고정 `TEST_NOW`의 같음·직후·직전), `MeetingRepositoryImplTest`(지난 시작 행 재수화),
+    `MeetingServiceImplTest`·`SlackInteractionHandlerImplTest`(고정 시계 배선), 2026-12-04 후속 triage R-18·§6-4(git-ignored).
 
 ## 이벤트와 전달
 

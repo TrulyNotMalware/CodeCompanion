@@ -6,6 +6,7 @@ import dev.notypie.application.service.relay.OutboxPayloadRenderer
 import dev.notypie.application.service.relay.PollingMessageProcessor
 import dev.notypie.application.service.relay.RenderedRow
 import dev.notypie.application.service.relay.SlackMessageRelayServiceImpl
+import dev.notypie.domain.TEST_NOW
 import dev.notypie.domain.command.dto.CommandBasicInfo
 import dev.notypie.domain.command.outbound.OutboundMessage
 import dev.notypie.impl.command.event.MessageDispatcher
@@ -30,7 +31,7 @@ import java.time.ZoneOffset
 import java.util.UUID
 import java.util.concurrent.Executor
 
-val DEFAULT_TEST_NOW: LocalDateTime = LocalDateTime.of(2026, 4, 28, 12, 0, 0)
+val DEFAULT_TEST_NOW: LocalDateTime = TEST_NOW
 
 fun createFixedUtcClock(now: LocalDateTime = DEFAULT_TEST_NOW): Clock =
     Clock.fixed(now.toInstant(ZoneOffset.UTC), ZoneId.of("UTC"))

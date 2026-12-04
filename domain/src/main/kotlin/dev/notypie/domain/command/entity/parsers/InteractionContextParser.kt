@@ -9,6 +9,7 @@ import dev.notypie.domain.command.inbound.InboundCommand
 import dev.notypie.domain.command.inbound.InboundInteraction
 import dev.notypie.domain.command.inbound.SubmissionParseObserver
 import dev.notypie.domain.command.intent.IntentQueue
+import java.time.LocalDateTime
 import java.util.UUID
 
 internal interface ContextParser {
@@ -20,6 +21,7 @@ internal class InteractionContextParser(
     private val interaction: InboundInteraction,
     val idempotencyKey: UUID,
     private val intents: IntentQueue,
+    private val now: LocalDateTime,
     private val observer: SubmissionParseObserver = SubmissionParseObserver.NONE,
 ) : ContextParser {
     private val subCommand = SubCommand.empty()
@@ -37,6 +39,7 @@ internal class InteractionContextParser(
                 commandBasicInfo = basicInfo,
                 subCommand = subCommand,
                 intents = intents,
+                now = now,
             )
     }
 }

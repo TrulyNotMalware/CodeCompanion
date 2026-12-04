@@ -1,5 +1,6 @@
 package dev.notypie.domain.command.context
 
+import dev.notypie.domain.TEST_NOW
 import dev.notypie.domain.command.SubCommand
 import dev.notypie.domain.command.approveAction
 import dev.notypie.domain.command.createCommandBasicInfo
@@ -29,10 +30,8 @@ import dev.notypie.domain.command.toggleField
 import dev.notypie.domain.command.unselectedTimePickerField
 import dev.notypie.domain.meet.entity.Meeting
 import io.kotest.core.spec.style.BehaviorSpec
-import io.kotest.matchers.longs.shouldBeLessThanOrEqual
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
-import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
@@ -51,6 +50,7 @@ class MeetingContextTest :
                     commandBasicInfo = testCommandBasicInfo,
                     subCommand = SubCommand.of(definition = MeetingSubCommandDefinition.NONE),
                     intents = intentQueue,
+                    now = TEST_NOW,
                 )
 
             `when`("runCommand with no sub command") {
@@ -82,12 +82,11 @@ class MeetingContextTest :
                     commandBasicInfo = testCommandBasicInfo,
                     subCommand = SubCommand(subCommandDefinition = MeetingSubCommandDefinition.LIST),
                     intents = intentQueue,
+                    now = TEST_NOW,
                 )
 
             `when`("run command with empty options") {
-                val nowBefore = LocalDateTime.now()
                 val result = listSubCommandContext.runCommand()
-                val nowAfter = LocalDateTime.now()
 
                 then("should emit MeetingListRequest intent with DEFAULT (WEEK) range") {
                     result.ok shouldBe true
@@ -99,11 +98,8 @@ class MeetingContextTest :
                     intents.size shouldBe 1
                     val listIntent = intents.first().shouldBeInstanceOf<CommandIntent.MeetingListRequest>()
                     listIntent.publisherId shouldBe testCommandBasicInfo.publisherId
-                    ChronoUnit.SECONDS
-                        .between(nowBefore, listIntent.startDate)
-                        .shouldBeLessThanOrEqual(ChronoUnit.SECONDS.between(nowBefore, nowAfter) + 1)
-                    ChronoUnit.DAYS
-                        .between(listIntent.startDate, listIntent.endDate) shouldBe 7L
+                    listIntent.startDate shouldBe TEST_NOW
+                    listIntent.endDate shouldBe TEST_NOW.plusDays(7L)
                 }
             }
         }
@@ -126,20 +122,16 @@ class MeetingContextTest :
                                     options = listOf(tokenValue),
                                 ),
                             intents = intentQueue,
+                            now = TEST_NOW,
                         )
-                    val before = LocalDateTime.now()
                     val result = context.runCommand()
-                    val after = LocalDateTime.now()
 
                     then("should emit MeetingListRequest with $expectedRange range") {
                         result.ok shouldBe true
                         val intents = intentQueue.snapshot()
                         intents.size shouldBe 1
                         val intent = intents.first().shouldBeInstanceOf<CommandIntent.MeetingListRequest>()
-                        val (expectedStart, expectedEnd) = expectedRange.dateRange(now = before)
-                        val (expectedStartAfter, expectedEndAfter) = expectedRange.dateRange(now = after)
-                        (intent.startDate in expectedStart..expectedStartAfter) shouldBe true
-                        (intent.endDate in expectedEnd..expectedEndAfter) shouldBe true
+                        (intent.startDate to intent.endDate) shouldBe expectedRange.dateRange(now = TEST_NOW)
                     }
                 }
             }
@@ -156,6 +148,7 @@ class MeetingContextTest :
                             options = listOf(""),
                         ),
                     intents = intentQueue,
+                    now = TEST_NOW,
                 )
 
             `when`("run command is called") {
@@ -182,6 +175,7 @@ class MeetingContextTest :
                             options = listOf("yesterday"),
                         ),
                     intents = intentQueue,
+                    now = TEST_NOW,
                 )
 
             `when`("run command is called") {
@@ -217,6 +211,7 @@ class MeetingContextTest :
                             options = listOf("today", "extra"),
                         ),
                     intents = intentQueue,
+                    now = TEST_NOW,
                 )
 
             `when`("run command is called") {
@@ -242,6 +237,7 @@ class MeetingContextTest :
                     commandBasicInfo = testCommandBasicInfo,
                     subCommand = SubCommand.of(definition = MeetingSubCommandDefinition.NONE),
                     intents = intentQueue,
+                    now = TEST_NOW,
                 )
 
             `when`("handleInteraction with successful data") {
@@ -255,11 +251,11 @@ class MeetingContextTest :
                                 plainTextField(text = VALID_TEST_TITLE),
                                 plainTextField(text = VALID_TEST_REASON),
                                 datePickerField(
-                                    date = LocalDate.now().plusDays(1),
+                                    date = TEST_NOW.toLocalDate().plusDays(1),
                                     format = MeetingFormInput.DATE_PATTERN,
                                 ),
                                 timePickerField(
-                                    time = LocalTime.now(),
+                                    time = TEST_NOW.toLocalTime(),
                                     format = MeetingFormInput.SIMPLE_TIME_PATTERN,
                                 ),
                                 multiUsersField(maximumSequence = 10),
@@ -287,8 +283,9 @@ class MeetingContextTest :
                         commandBasicInfo = testCommandBasicInfo,
                         subCommand = SubCommand.of(definition = MeetingSubCommandDefinition.NONE),
                         intents = intentQueue,
+                        now = TEST_NOW,
                     )
-                val meetingDate = LocalDate.now().plusDays(1)
+                val meetingDate = TEST_NOW.toLocalDate().plusDays(1)
                 val startTime = LocalTime.of(10, 0)
                 val endTime = LocalTime.of(11, 30)
                 val interactionPayload =
@@ -333,8 +330,9 @@ class MeetingContextTest :
                         commandBasicInfo = testCommandBasicInfo,
                         subCommand = SubCommand.of(definition = MeetingSubCommandDefinition.NONE),
                         intents = intentQueue,
+                        now = TEST_NOW,
                     )
-                val meetingDate = LocalDate.now().plusDays(1)
+                val meetingDate = TEST_NOW.toLocalDate().plusDays(1)
                 val sameTime = LocalTime.of(10, 0)
                 val interactionPayload =
                     createInboundInteraction(
@@ -380,8 +378,9 @@ class MeetingContextTest :
                         commandBasicInfo = testCommandBasicInfo,
                         subCommand = SubCommand.of(definition = MeetingSubCommandDefinition.NONE),
                         intents = intentQueue,
+                        now = TEST_NOW,
                     )
-                val meetingDate = LocalDate.now().plusDays(1)
+                val meetingDate = TEST_NOW.toLocalDate().plusDays(1)
                 val startTime = LocalTime.of(10, 0)
                 val interactionPayload =
                     createInboundInteraction(
@@ -420,8 +419,9 @@ class MeetingContextTest :
                         commandBasicInfo = testCommandBasicInfo,
                         subCommand = SubCommand.of(definition = MeetingSubCommandDefinition.NONE),
                         intents = intentQueue,
+                        now = TEST_NOW,
                     )
-                val meetingDate = LocalDate.now().plusDays(1)
+                val meetingDate = TEST_NOW.toLocalDate().plusDays(1)
                 val startTime = LocalTime.of(10, 0)
                 val interactionPayload =
                     createInboundInteraction(
@@ -465,6 +465,7 @@ class MeetingContextTest :
                         commandBasicInfo = testCommandBasicInfo,
                         subCommand = SubCommand.of(definition = MeetingSubCommandDefinition.NONE),
                         intents = intentQueue,
+                        now = TEST_NOW,
                     )
                 val interactionPayload =
                     createInboundInteraction(
@@ -478,7 +479,7 @@ class MeetingContextTest :
                                 toggleField(isSelected = false),
                                 multiUsersField(maximumSequence = 10),
                                 datePickerField(
-                                    date = LocalDate.now().plusDays(1),
+                                    date = TEST_NOW.toLocalDate().plusDays(1),
                                     format = MeetingFormInput.DATE_PATTERN,
                                 ),
                                 unselectedTimePickerField(),
@@ -508,6 +509,7 @@ class MeetingContextTest :
                     commandBasicInfo = testCommandBasicInfo,
                     subCommand = SubCommand.of(definition = MeetingSubCommandDefinition.NONE),
                     intents = intentQueue,
+                    now = TEST_NOW,
                 )
 
             `when`("handleInteraction is called with the reject button and no fields filled in") {
@@ -542,6 +544,7 @@ class MeetingContextTest :
                     commandBasicInfo = testCommandBasicInfo,
                     subCommand = SubCommand.of(definition = MeetingSubCommandDefinition.NONE),
                     intents = intentQueue,
+                    now = TEST_NOW,
                 )
 
             `when`("handleInteraction is called with no participants") {
@@ -555,11 +558,11 @@ class MeetingContextTest :
                                 plainTextField(text = VALID_TEST_TITLE),
                                 plainTextField(text = VALID_TEST_REASON),
                                 datePickerField(
-                                    date = LocalDate.now().plusDays(1),
+                                    date = TEST_NOW.toLocalDate().plusDays(1),
                                     format = MeetingFormInput.DATE_PATTERN,
                                 ),
                                 timePickerField(
-                                    time = LocalTime.now(),
+                                    time = TEST_NOW.toLocalTime(),
                                     format = MeetingFormInput.SIMPLE_TIME_PATTERN,
                                 ),
                             ),
@@ -583,6 +586,7 @@ class MeetingContextTest :
                     commandBasicInfo = testCommandBasicInfo,
                     subCommand = SubCommand.of(definition = MeetingSubCommandDefinition.NONE),
                     intents = intentQueue,
+                    now = TEST_NOW,
                 )
 
             `when`("handleInteraction is called with an over-long meeting name") {
@@ -597,11 +601,11 @@ class MeetingContextTest :
                                 plainTextField(text = tooLongTitle),
                                 plainTextField(text = VALID_TEST_REASON),
                                 datePickerField(
-                                    date = LocalDate.now().plusDays(1),
+                                    date = TEST_NOW.toLocalDate().plusDays(1),
                                     format = MeetingFormInput.DATE_PATTERN,
                                 ),
                                 timePickerField(
-                                    time = LocalTime.now(),
+                                    time = TEST_NOW.toLocalTime(),
                                     format = MeetingFormInput.SIMPLE_TIME_PATTERN,
                                 ),
                                 multiUsersField(maximumSequence = 10),

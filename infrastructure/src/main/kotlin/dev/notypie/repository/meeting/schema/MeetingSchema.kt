@@ -115,7 +115,7 @@ fun Meeting.toSchema(idempotencyKey: UUID, channel: String): MeetingSchema {
 fun MeetingSchema.toDomainEntity(): Meeting =
     Meeting(
         startAt = startAt,
-        endAt = endAt ?: startAt.plusHours(1),
+        endAt = endAt ?: startAt.plus(Meeting.DEFAULT_DURATION),
         isCanceled = isCanceled,
         publisher = publisherId,
         title = name,

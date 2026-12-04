@@ -31,6 +31,7 @@ internal class RequestMeetingContext(
     subCommand: SubCommand<MeetingSubCommandDefinition> =
         SubCommand.of(definition = MeetingSubCommandDefinition.NONE),
     intents: IntentQueue,
+    private val now: LocalDateTime,
 ) : ReactionContext<MeetingSubCommandDefinition>(
         commandBasicInfo = commandBasicInfo,
         subCommand = subCommand,
@@ -88,7 +89,7 @@ internal class RequestMeetingContext(
                                     "Usage: /meetup list [${MeetingListRange.usageTokens()}]",
                         )
             }
-        val (startAt, endAt) = range.dateRange(now = LocalDateTime.now())
+        val (startAt, endAt) = range.dateRange(now = now)
         addIntent(
             intent =
                 CommandIntent.MeetingListRequest(
@@ -144,7 +145,7 @@ internal class RequestMeetingContext(
 
         val meeting =
             try {
-                formInput.toMeeting()
+                formInput.toMeeting(now = now)
             } catch (exception: CodeCompanionRuntimeException) {
                 return createErrorResponse(errMessage = meetingValidationMessage(exception = exception))
             }
@@ -166,7 +167,9 @@ internal class RequestMeetingContext(
             when {
                 formInput.participants.isEmpty() -> "Select participants"
 
-                formInput.startAt == null -> "Make sure to choose a time in the *future* rather than now."
+                formInput.startAt == null || !formInput.startAt.isAfter(now) -> {
+                    "Make sure to choose a time in the *future* rather than now."
+                }
 
                 formInput.endAt != null && !formInput.endAt.isAfter(formInput.startAt) -> {
                     "End time must be after start time."

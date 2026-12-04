@@ -4,9 +4,7 @@ import dev.notypie.domain.command.inbound.InboundFieldKind
 import dev.notypie.domain.command.inbound.InboundForm
 import dev.notypie.domain.command.inbound.InboundInteraction
 import dev.notypie.domain.meet.entity.Meeting
-import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
 internal data class MeetingFormInput(
@@ -18,27 +16,18 @@ internal data class MeetingFormInput(
     val reason: String,
     val noticeRequired: Boolean,
 ) {
-    fun toMeeting(): Meeting {
+    fun toMeeting(now: LocalDateTime): Meeting {
         val start =
             requireNotNull(startAt) { "Meeting startAt must be validated before building Meeting entity" }
-        return if (endAt != null) {
-            Meeting(
-                publisher = publisher,
-                title = title,
-                reason = reason,
-                startAt = start,
-                endAt = endAt,
-                members = participants,
-            )
-        } else {
-            Meeting(
-                publisher = publisher,
-                title = title,
-                reason = reason,
-                startAt = start,
-                members = participants,
-            )
-        }
+        return Meeting.schedule(
+            now = now,
+            publisher = publisher,
+            title = title,
+            reason = reason,
+            startAt = start,
+            endAt = endAt ?: start.plus(Meeting.DEFAULT_DURATION),
+            members = participants,
+        )
     }
 
     companion object {
@@ -81,9 +70,7 @@ internal data class MeetingFormInput(
                     ?.rawValue
                     ?.takeIf { it.isNotBlank() }
             val dateString = form.first(kind = InboundFieldKind.DATE)?.rawValue
-            return if (timeString != null && dateString != null &&
-                isFutureTime(dateString = dateString, timeString = timeString)
-            ) {
+            return if (timeString != null && dateString != null) {
                 parseLocalDateTime(dateString = dateString, timeString = timeString)
             } else {
                 null
@@ -123,11 +110,5 @@ internal data class MeetingFormInput(
                 "$dateString $timeString",
                 DateTimeFormatter.ofPattern("$DATE_PATTERN $SIMPLE_TIME_PATTERN"),
             )
-
-        private fun isFutureTime(dateString: String, timeString: String): Boolean {
-            val date = LocalDate.parse(dateString, DateTimeFormatter.ofPattern(DATE_PATTERN))
-            val time = LocalTime.parse(timeString, DateTimeFormatter.ofPattern(SIMPLE_TIME_PATTERN))
-            return LocalDateTime.of(date, time).isAfter(LocalDateTime.now())
-        }
     }
 }

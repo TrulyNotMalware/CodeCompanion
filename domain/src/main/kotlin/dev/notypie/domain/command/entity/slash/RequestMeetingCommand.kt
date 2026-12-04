@@ -16,11 +16,13 @@ import dev.notypie.domain.command.findSubCommandByIdentifier
 import dev.notypie.domain.command.inbound.InboundCommand
 import dev.notypie.domain.common.error.exceptionDetails
 import dev.notypie.domain.meet.entity.Meeting
+import java.time.LocalDateTime
 import java.util.UUID
 
 class RequestMeetingCommand(
     idempotencyKey: UUID,
     commandData: InboundCommand,
+    private val now: LocalDateTime,
 ) : Command<MeetingSubCommandDefinition>(
         idempotencyKey = idempotencyKey,
         commandData = commandData,
@@ -36,6 +38,7 @@ class RequestMeetingCommand(
             commandBasicInfo = commandData.extractBasicInfo(idempotencyKey = idempotencyKey),
             subCommand = subCommand,
             intents = intents,
+            now = now,
         )
 
     override fun findSubCommandDefinition(): MeetingSubCommandDefinition {
