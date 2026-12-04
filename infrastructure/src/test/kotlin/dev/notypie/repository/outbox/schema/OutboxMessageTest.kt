@@ -76,7 +76,7 @@ class OutboxMessageTest :
                     logs.result.cause shouldBeSameInstanceAs thrown
                 }
 
-                then("exactly one ERROR carries the cause, the only log line of a poison CDC record (decision #69)") {
+                then("exactly one conversion ERROR carries the cause (decision #69)") {
                     val errors = logs.eventsAt(level = Level.ERROR)
                     errors shouldHaveSize 1
                     errors.single().throwableProxy.className shouldBe IllegalStateException::class.java.name

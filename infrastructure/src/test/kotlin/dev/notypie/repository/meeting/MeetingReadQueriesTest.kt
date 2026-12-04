@@ -65,7 +65,7 @@ class MeetingReadQueriesTest
                 val crowded =
                     persistMeeting(
                         name = "crowded",
-                        startAt = windowStart.plusHours(9L),
+                        startAt = windowStart,
                         attending = listOf("U_A", "U_B"),
                         declined = listOf("U_D"),
                     )
@@ -85,7 +85,7 @@ class MeetingReadQueriesTest
                         attending = listOf("U_X"),
                     )
                 persistMeeting(name = "early", startAt = windowStart.minusMinutes(1L), attending = listOf("U_A"))
-                persistMeeting(name = "later", startAt = windowStart.plusDays(2L), attending = listOf("U_A"))
+                persistMeeting(name = "later", startAt = windowStart.plusDays(1L), attending = listOf("U_A"))
 
                 `when`("the reminder scheduler reads the active meetings of the window outside a transaction") {
                     val candidates =

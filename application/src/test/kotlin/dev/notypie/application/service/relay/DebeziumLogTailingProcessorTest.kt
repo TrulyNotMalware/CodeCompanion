@@ -619,12 +619,20 @@ class DebeziumLogTailingProcessorTest :
                         sent
                     }
 
-                then("it is dead-lettered and the conversion's ERROR is the only ERROR logged (decision #69)") {
+                then("it is dead-lettered and the conversion's ERROR is its only INFO-or-higher line (decision #69)") {
                     logs.result shouldBe true
                     meterRegistry.get(DEAD_LETTER_HANDOFFS_METRIC).counter().count() shouldBe 1.0
                     val errors = logs.eventsAt(level = Level.ERROR)
                     errors shouldHaveSize 1
                     errors.single().loggerName shouldStartWith OutboxMessage::class.java.packageName
+                    val watched = listOf("dev.notypie.", "org.springframework.kafka.")
+                    val recordLines =
+                        logs.events.filter { event ->
+                            event.level.isGreaterOrEqual(Level.INFO) &&
+                                watched.any { event.loggerName.startsWith(it) } &&
+                                event.loggerName != KafkaMessageListenerContainer::class.java.name
+                        }
+                    recordLines.map { it.level } shouldBe listOf(Level.ERROR)
                 }
             }
         }
