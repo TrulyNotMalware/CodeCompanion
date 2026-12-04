@@ -1,8 +1,10 @@
 package dev.notypie.application.service.relay
 
 import io.kotest.core.spec.style.BehaviorSpec
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import org.springframework.kafka.annotation.KafkaListener
 import org.springframework.kafka.support.serializer.JacksonJsonDeserializer
 
 class CdcEnvelopeDeserializationTest :
@@ -49,6 +51,17 @@ class CdcEnvelopeDeserializationTest :
                     envelope.payload.op shouldBe "c"
                     envelope.payload.after?.get("event_id") shouldBe "evt-1"
                 }
+            }
+        }
+
+        given("the CDC listener method's @KafkaListener properties") {
+            val listener =
+                DebeziumLogTailingProcessor::class.java.methods
+                    .single { it.name == "consume" }
+                    .getAnnotation(KafkaListener::class.java)
+
+            then("they name the Envelope class that the deserializer binds to, by its current FQN") {
+                listener.properties.toList() shouldContain "spring.json.value.default.type=${Envelope::class.java.name}"
             }
         }
     })

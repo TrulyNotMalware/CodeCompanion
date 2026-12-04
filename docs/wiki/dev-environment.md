@@ -1,6 +1,6 @@
 # 개발 환경과 배포 파이프라인
 
-_type: guide · updated: 2026-12-03_
+_type: guide · updated: 2026-12-04_
 
 > JDK 25 · Gradle 9.9.3 툴체인, 프로파일 배선, 로컬 실행 레시피, 수동 마이그레이션·시크릿 관례, `main` 머지 → OKE 배포 경로.
 
@@ -357,7 +357,7 @@ could not be checked" 페이지로 끝난다(코드에서 추론, 미측정). 2�
   멈춰 큐에 남은 claim을 보내지 않고 `IN_PROGRESS`로 둔다 — 대기 없음) → Kafka
   producer 종료 세 번(앱 JSON producer와 DLT JSON·bytes producer, 각 5초, 단계 타임아웃 밖에서 동기로 닫힘) → executor 대기
   (릴레이 `RECORD_SHUTDOWN_WAIT`, AI 턴 20초, 큐에 남은 턴의 안내 예산 3초 + 예산 안에 시작해 넘긴 안내 하나의 `connection-timeout`
-  5초, 기본 10초) = 170초 ⊂ `terminationGracePeriodSeconds` 180초, 여유 10초
+  5초) = 160초 ⊂ `terminationGracePeriodSeconds` 180초, 여유 20초
   (`ShutdownBudgetTest`가 코드·매니페스트·prod 프로파일로 다시 더하고 여유가 10초 아래면 실패). 그래서 SIGTERM 때 진행 중이던 디스패치는 풀과 DB가
   정상이면 끝까지 보내고 상태를 기록한다(예산은 상태 기록의 SQL 시간을 0으로 센다). AI 턴은 닫기가 시작되면 새로 받지 않고(과부하 안내), 20초 대기가 끝날 때까지 시작하지
   못한 큐의 턴은 버리면서 같은 안내를 outbox에 남긴다(`AgentTurnExecutor`). 안내는 3초 예산(`AGENT_TURN_DISCARD_BUDGET`) 안에서만

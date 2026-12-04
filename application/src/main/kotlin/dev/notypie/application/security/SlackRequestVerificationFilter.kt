@@ -118,7 +118,7 @@ class SlackRequestVerificationFilter(
                 body = cachedRequest.body,
             )
         val retryNum = cachedRequest.getHeader(SlackHeaders.RETRY_NUM)
-        when (val admission = retryDeduplicator.admit(fingerprint = fingerprint, retryNum = retryNum)) {
+        when (val admission = retryDeduplicator.admit(fingerprint = fingerprint)) {
             SlackRetryAdmission.RetryOfCompleted -> {
                 log.info { "Acknowledged Slack retry of a completed request: retryNum=${retryNum ?: "none"}" }
                 response.status = HttpServletResponse.SC_OK

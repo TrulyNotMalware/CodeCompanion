@@ -1486,7 +1486,10 @@ class SlackMessageRelayServiceImplTest :
             }
 
             `when`("the production pool's threads already exist and sit idle between full reservations") {
-                val pool = AsyncConfig().relayTaskExecutor(appConfig = AppConfig()) as ThreadPoolTaskExecutor
+                val pool =
+                    (AsyncConfig().relayTaskExecutor(appConfig = AppConfig()) as ThreadPoolTaskExecutor).apply {
+                        initialize()
+                    }
                 pool.threadPoolExecutor.prestartAllCoreThreads()
                 val dispatched = AtomicInteger(0)
                 val messageDispatcher = mockk<MessageDispatcher>()
@@ -1526,7 +1529,10 @@ class SlackMessageRelayServiceImplTest :
             }
 
             `when`("a claim on the production pool throws an Error") {
-                val pool = AsyncConfig().relayTaskExecutor(appConfig = AppConfig()) as ThreadPoolTaskExecutor
+                val pool =
+                    (AsyncConfig().relayTaskExecutor(appConfig = AppConfig()) as ThreadPoolTaskExecutor).apply {
+                        initialize()
+                    }
                 val failingId = UUID.randomUUID().toString()
                 val failing = OutboxClaim(row = createOutboxRow(eventId = failingId), attempt = 1)
                 val next = newClaim()

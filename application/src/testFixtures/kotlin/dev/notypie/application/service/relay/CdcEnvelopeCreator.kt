@@ -28,7 +28,7 @@ fun createOutboxAfterImage(
     )
 
 fun createCdcEnvelope(after: Map<String, Any>? = createOutboxAfterImage(), op: String = "c"): Envelope =
-    Envelope(payload = Payload(op = op, after = after))
+    Envelope(payload = CdcPayload(op = op, after = after))
 
 fun createCdcConsumerRecord(
     value: Any? = createCdcEnvelope(),
