@@ -1,6 +1,6 @@
 # 코딩 스타일 가이드
 
-_type: guide · updated: 2026-10-29_
+_type: guide · updated: 2026-12-04_
 
 > Kotlin답게, non-null 우선으로, 주석 대신 코드가 설명하게, 파일은 적게 — 그리고 리팩토링에는 반드시
 > 테스트가 따라온다.
@@ -21,7 +21,8 @@ _type: guide · updated: 2026-10-29_
    유지하려면 "없을 수 있음"이 업무적으로 유효한 의미일 때만.
 4. **주석 최소화.** 코드로 표현할 수 없는 제약(외부 API의 숨은 규칙, 순서 의존성, 왜 이렇게밖에 못 하는지)만
    주석으로 남긴다. 무엇을 하는지 서술, 과정 나레이션, 변경 이력은 금지. 기존 코드를 고칠 때 주변의 장황한
-   주석을 보면 함께 줄인다.
+   주석을 보면 함께 줄인다. 의도를 설명하던 주석(왜 이 값·이 순서인지)을 지울 때는 그 의도가 테스트로 고정돼
+   있는지 보고, 아니면 [decisions.md](decisions.md)에 옮긴다 — 기록 없이 지워진 의도는 나중에 버그와 구별되지 않는다.
 5. **영어만.** 프로덕션·테스트 코드의 식별자·문자열·주석·로그 모두 영어. (설계 문서와 이 위키는 한국어.)
 6. **순수 도메인.** `domain`에 프레임워크·전송 결합을 두지 않는다 — [ddd-layering.md](ddd-layering.md).
 
@@ -101,6 +102,8 @@ _type: guide · updated: 2026-10-29_
   `application/src/main/kotlin/dev/notypie/application/service/relay/DebeziumOutboxMessage.kt`(`data class Payload`),
   `infrastructure/src/main/kotlin/dev/notypie/templates/SlackBlockLimits.kt`(구 `SlackMrkdwn.kt`). 2026-10-29 스크래치 worktree 에서 두 클래스를 옮기고
   `:application:compileKotlin`: `Unresolved reference 'after' on receiver of type 'Payload'`
+- 주석의 의도는 결정 기록으로(원칙 4): 리뷰 G-01(`.omc/handoffs/2026-10-23-full-review/REPORT.md`, git-ignored) — reschedule 모달의
+  기본 시각에 붙어 있던 최초 커밋의 의도 주석이 `90c747ab` 주석 정리에서 지워졌고, 결정 기록이 없어 버그인지 의도인지 코드로 가를 수 없었다
 
 ## 관련 페이지
 

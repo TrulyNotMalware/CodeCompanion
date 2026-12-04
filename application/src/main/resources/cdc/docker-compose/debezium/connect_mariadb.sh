@@ -15,7 +15,7 @@ read -r -d '' PAYLOAD << EOF
     "database.port": "3306",
     "database.user": "DATABASE_USER_ID",
     "database.password": "DATABASE_PASSWD",
-    "database.ssl.mode":"disabled",
+    "database.ssl.mode":"disable",
     "database.server.id": "DATABASE_SERVER_ID",
     "database.server.name": "mariadb",
     "database.include.list": "code_companion",
