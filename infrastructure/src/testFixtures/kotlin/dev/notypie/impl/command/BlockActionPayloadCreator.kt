@@ -285,11 +285,13 @@ fun createBlockActionPayloadJson(
     channelId: String = TEST_CHANNEL_ID,
     channelName: String = TEST_CHANNEL_NAME,
     botId: String = TEST_BOT_ID,
+    messageTs: String? = "1234567890.123",
 ): String {
     val resolvedButtonValue = buttonValue ?: "$idempotencyKey, ${commandDetailType.name}"
     val resolvedMessageText = messageText ?: "$idempotencyKey, ${commandDetailType.name}"
     val resolvedActions =
         actions ?: buttonActionJson(buttonType = buttonType, value = resolvedButtonValue)
+    val messageTsEntry = messageTs?.let { "\"message_ts\": \"$it\"," }.orEmpty()
 
     val messageSection =
         if (isEphemeral) {
@@ -329,7 +331,7 @@ fun createBlockActionPayloadJson(
             },
             "container": {
                 "type": "message",
-                "message_ts": "1234567890.123",
+                $messageTsEntry
                 "is_ephemeral": $isEphemeral
             },
             $messageSection

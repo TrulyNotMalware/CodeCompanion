@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-28 | Updated: 2026-10-27 -->
+<!-- Generated: 2026-08-28 | Updated: 2026-12-04 -->
 
 # infrastructure/src/testFixtures/kotlin/dev/notypie
 
@@ -17,5 +17,6 @@ from `domain/src/testFixtures/kotlin/dev/notypie/domain/Constants.kt`, not from 
 | `logging/` | `captureLogs` — Logback capture for specs in `:infrastructure` and `:application` (see `logging/AGENTS.md`) |
 | `repository/` | Snapshot-isolation transaction fake and a transactional proxy for `*Impl` unit specs (see `repository/AGENTS.md`) |
 | `schema/` | JPA schema-row and record creators for the meeting, calendar-mirror, calendar-connection (record plus a test `TokenCipher`) and CVE lanes (see `schema/AGENTS.md`) |
+| `templates/` | `createModalTemplateBuilder` — a real `ModalTemplateBuilder` over a `SlackUserProfileResolver` with the given `RestRequester` and `Clock` (see `templates/AGENTS.md`) |
 
 <!-- MANUAL: Any manually added notes below this line are preserved on regeneration -->

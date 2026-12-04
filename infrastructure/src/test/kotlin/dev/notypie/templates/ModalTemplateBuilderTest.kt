@@ -18,8 +18,6 @@ import com.slack.api.util.json.GsonFactory
 import dev.notypie.domain.TEST_BOT_TOKEN
 import dev.notypie.domain.TEST_USER_ID
 import dev.notypie.domain.command.createApprovalContents
-import dev.notypie.domain.command.dto.modals.TimeScheduleInfo
-import dev.notypie.domain.command.entity.CommandDetailType
 import dev.notypie.domain.command.outbound.TopicOption
 import dev.notypie.domain.meet.createMeetingDto
 import dev.notypie.domain.meet.createMeetingParticipantDto
@@ -31,7 +29,6 @@ import dev.notypie.impl.command.RestRequester
 import dev.notypie.impl.command.dto.SlackUserProfileDto
 import dev.notypie.impl.command.dto.createProfile
 import dev.notypie.impl.command.slack.ActionElementTypes
-import dev.notypie.templates.dto.TimeScheduleAlertContents
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainAll
@@ -55,12 +52,7 @@ class ModalTemplateBuilderTest :
     BehaviorSpec({
         val restRequester = mockk<RestRequester>()
 
-        val templateBuilder =
-            ModalTemplateBuilder(
-                modalBlockBuilder = ModalBlockBuilder(),
-                restRequester = restRequester,
-                slackApiToken = TEST_BOT_TOKEN,
-            )
+        val templateBuilder = createModalTemplateBuilder(restRequester = restRequester)
 
         val testIdempotencyKey = UUID.randomUUID()
         val testApprovalContents =
@@ -399,61 +391,6 @@ class ModalTemplateBuilderTest :
             }
         }
 
-        given("timeScheduleNoticeTemplate") {
-            `when`("called with valid parameters") {
-                val timeScheduleInfo =
-                    TimeScheduleAlertContents(
-                        startTime = LocalDateTime.of(2026, 3, 31, 10, 0),
-                        host = TEST_USER_ID,
-                        rejectReasons = setOf("Schedule conflict", "Not available"),
-                    )
-
-                val result =
-                    templateBuilder.timeScheduleNoticeTemplate(
-                        timeScheduleInfo = timeScheduleInfo,
-                        approvalContents = testApprovalContents,
-                    )
-
-                then("interactionStates should contain approval, reject, and radioButton states") {
-                    val stateTypes = result.interactionStates.map { it.type }
-                    stateTypes.shouldContainAll(
-                        ActionElementTypes.APPLY_BUTTON,
-                        ActionElementTypes.REJECT_BUTTON,
-                        ActionElementTypes.RADIO_BUTTONS,
-                    )
-                }
-
-                then("interactionStates size should be 3") {
-                    result.interactionStates.size shouldBe 3
-                }
-            }
-        }
-
-        given("simpleScheduleNoticeTemplate") {
-            `when`("called with valid parameters") {
-                val timeScheduleInfo =
-                    TimeScheduleInfo(
-                        scheduleName = "Team Standup",
-                        startTime = LocalDateTime.of(2026, 3, 31, 9, 0),
-                        endTime = LocalDateTime.of(2026, 3, 31, 9, 30),
-                    )
-
-                val result =
-                    templateBuilder.simpleScheduleNoticeTemplate(
-                        headLineText = "Schedule Notice",
-                        timeScheduleInfo = timeScheduleInfo,
-                    )
-
-                then("interactionStates should be empty") {
-                    result.interactionStates shouldBe emptyList()
-                }
-
-                then("template should contain header, divider, and timeSchedule blocks") {
-                    result.template.size shouldBe 3
-                }
-            }
-        }
-
         given("approvalTemplate") {
             `when`("called with valid parameters") {
                 val mockProfile = createProfile()
@@ -470,8 +407,6 @@ class ModalTemplateBuilderTest :
                     templateBuilder.approvalTemplate(
                         headLineText = "Approval Request",
                         approvalContents = testApprovalContents,
-                        idempotencyKey = testIdempotencyKey,
-                        commandDetailType = CommandDetailType.SIMPLE_TEXT,
                     )
 
                 then("interactionStates should contain approval and reject states") {
@@ -512,8 +447,6 @@ class ModalTemplateBuilderTest :
                     templateBuilder.approvalTemplate(
                         headLineText = "Approval Request",
                         approvalContents = testApprovalContents.copy(subTitle = "Sprint Planning"),
-                        idempotencyKey = testIdempotencyKey,
-                        commandDetailType = CommandDetailType.SIMPLE_TEXT,
                     )
 
                 then("the title section is rendered between the publisher and the buttons") {
@@ -542,15 +475,9 @@ class ModalTemplateBuilderTest :
                         ),
                     )
                 val result =
-                    ModalTemplateBuilder(
-                        modalBlockBuilder = ModalBlockBuilder(),
-                        restRequester = profileRequester,
-                        slackApiToken = TEST_BOT_TOKEN,
-                    ).approvalTemplate(
+                    createModalTemplateBuilder(restRequester = profileRequester).approvalTemplate(
                         headLineText = "Approval Request",
                         approvalContents = testApprovalContents.copy(subTitle = "<!channel> <https://evil.example|x>"),
-                        idempotencyKey = testIdempotencyKey,
-                        commandDetailType = CommandDetailType.SIMPLE_TEXT,
                     )
 
                 then("both are escaped") {
@@ -577,19 +504,12 @@ class ModalTemplateBuilderTest :
                         uriVariables = any(),
                     )
                 } returns Result.failure(RestClientException("429 Too Many Requests"))
-                val degradedBuilder =
-                    ModalTemplateBuilder(
-                        modalBlockBuilder = ModalBlockBuilder(),
-                        restRequester = failingRequester,
-                        slackApiToken = TEST_BOT_TOKEN,
-                    )
+                val degradedBuilder = createModalTemplateBuilder(restRequester = failingRequester)
 
                 val result =
                     degradedBuilder.approvalTemplate(
                         headLineText = "Approval Request",
                         approvalContents = testApprovalContents,
-                        idempotencyKey = testIdempotencyKey,
-                        commandDetailType = CommandDetailType.SIMPLE_TEXT,
                     )
 
                 then("the message still renders, naming the publisher by mention and without a thumbnail") {
