@@ -641,6 +641,22 @@ class AppMentionContextParserTest :
                         .markdown shouldBe AppMentionContextParser.ROLES_USAGE
                 }
             }
+
+            `when`("a well-formed role management command is parsed") {
+                fun contextOf(tokens: List<String>, userIds: List<String> = emptyList()) =
+                    createParser(
+                        mention = mentionOf(tokens = tokens, userIds = userIds),
+                        intentQueue = createIntentQueue(),
+                    ).parseContext(idempotencyKey = idempotencyKey)
+
+                then("grant, revoke and roles all route to IntentContext") {
+                    listOf(
+                        contextOf(tokens = listOf("grant", "developer"), userIds = listOf(TEST_USER_ID)),
+                        contextOf(tokens = listOf("revoke"), userIds = listOf(TEST_USER_ID)),
+                        contextOf(tokens = listOf("roles")),
+                    ).map { it::class } shouldBe List(size = 3) { IntentContext::class }
+                }
+            }
         }
 
         given("cve operations commands (as ADMIN)") {

@@ -37,7 +37,7 @@ class ApprovalCallbackContextTest :
                     result.commandDetailType shouldBe CommandDetailType.APPROVAL_CALLBACK
                 }
 
-                then("ok should be true (vacuously true for empty list)") {
+                then("ok should be true even with no participants") {
                     result.ok shouldBe true
                 }
 

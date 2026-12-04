@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-25 | Updated: 2026-10-27 -->
+<!-- Generated: 2026-08-25 | Updated: 2026-12-04 -->
 
 # domain/standup
 
@@ -15,8 +15,7 @@ dispatches, and the collected answers. Pure Kotlin; JPA schemas mirroring these 
 | `entity/StandupSession.kt` | One day's bucket, unique on `(routineUid, sessionDate)`; holds `cutoffAt`, dispatches, answers, `summaryMessageTs` |
 | `entity/SessionDispatch.kt` | Per-member DM record with `dmTriggerAt`; keyed by Slack `userId` |
 | `entity/StandupAnswer.kt` | A member's submitted answers for a session |
-| `entity/enums/SessionStatus.kt` | `COLLECTING` → `SUMMARIZED` (and terminal states) |
-| `entity/enums/DispatchStatus.kt` | Lifecycle of one member's DM dispatch |
+| `entity/enums/StandupStatuses.kt` | `SessionStatus` (`COLLECTING` → `SUMMARIZED` and terminal states) and `DispatchStatus` (lifecycle of one member's DM dispatch) |
 | `dto/RoutineDto.kt` | Routine read-model crossing the repository boundary |
 | `dto/StandupSessionDto.kt` | Session read-model used by the scheduler and summary service, plus `StandupAnswerCandidate` |
 

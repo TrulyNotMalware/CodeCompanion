@@ -15,7 +15,6 @@ import dev.notypie.domain.command.outbound.ModalOpenHandle
 import dev.notypie.domain.command.outbound.OutboundMessage
 import dev.notypie.domain.command.outbound.replaceHandleOrNull
 import java.time.LocalDateTime
-import java.util.UUID
 
 internal class RescheduleMeetingContext(
     commandBasicInfo: CommandBasicInfo,
@@ -34,7 +33,7 @@ internal class RescheduleMeetingContext(
         val meetingUid =
             interaction.routingExtras
                 .firstOrNull()
-                ?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+                ?.toUuidOrNull()
                 ?: return successOutput()
         val currentStartAt =
             interaction.routingExtras

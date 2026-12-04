@@ -24,22 +24,13 @@ interface CommandEvent<out T : EventPayload> {
     val timestamp: Long
 }
 
-abstract class MeetingPayload(
-    override val eventId: UUID = UUID.randomUUID(),
-    val meetingId: UUID,
-    val publisherId: String,
-) : EventPayload
-
 class GetMeetingEventPayload(
-    val startDate: LocalDateTime = LocalDateTime.now(),
-    val endDate: LocalDateTime = LocalDateTime.now().plusWeeks(1L),
-    publisherId: String,
+    override val eventId: UUID = UUID.randomUUID(),
+    val startDate: LocalDateTime,
+    val endDate: LocalDateTime,
+    val publisherId: String,
     val responseBasicInfo: CommandBasicInfo,
-) : MeetingPayload(
-        eventId = UUID.randomUUID(),
-        meetingId = UUID.randomUUID(),
-        publisherId = publisherId,
-    )
+) : EventPayload
 
 data class GetMeetingListEvent(
     override val idempotencyKey: UUID,
@@ -49,7 +40,7 @@ data class GetMeetingListEvent(
     override val destination: String = "",
     override val payload: GetMeetingEventPayload,
     override val type: CommandDetailType,
-) : CommandEvent<MeetingPayload>
+) : CommandEvent<GetMeetingEventPayload>
 
 class UpdateMeetingAttendancePayload(
     override val eventId: UUID = UUID.randomUUID(),

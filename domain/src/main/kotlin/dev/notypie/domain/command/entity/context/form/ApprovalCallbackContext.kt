@@ -5,7 +5,6 @@ import dev.notypie.domain.command.SubCommand
 import dev.notypie.domain.command.dto.CommandBasicInfo
 import dev.notypie.domain.command.dto.modals.ApprovalContents
 import dev.notypie.domain.command.dto.response.CommandOutput
-import dev.notypie.domain.command.dto.response.Status
 import dev.notypie.domain.command.entity.CommandDetailType
 import dev.notypie.domain.command.entity.CommandType
 import dev.notypie.domain.command.entity.context.ReactionContext
@@ -45,30 +44,7 @@ internal class ApprovalCallbackContext(
         handleCommand(commandDetailType = commandDetailType)
 
     private fun handleCommand(commandDetailType: CommandDetailType = this.commandDetailType): CommandOutput {
-        val results = sendNoticeToParticipants(commandDetailType = commandDetailType)
-        val isAllOk = results.all { it.ok }
-        val status =
-            if (results.map { it.status }.all { it == Status.SUCCESS || it == Status.IN_PROGRESSED }) {
-                Status.SUCCESS
-            } else {
-                Status.FAILED
-            }
-        return CommandOutput(
-            ok = isAllOk,
-            status = status,
-            apiAppId = commandBasicInfo.appId,
-            idempotencyKey = commandBasicInfo.idempotencyKey,
-            publisherId = commandBasicInfo.publisherId,
-            channel = commandBasicInfo.channel,
-            commandType = commandType,
-            commandDetailType = commandDetailType,
-        )
-    }
-
-    private fun sendNoticeToParticipants(
-        commandDetailType: CommandDetailType = this.commandDetailType,
-    ): List<CommandOutput> =
-        participants.map { participant ->
+        participants.forEach { participant ->
             addOutbound(
                 message =
                     OutboundMessage.Approval(
@@ -77,10 +53,11 @@ internal class ApprovalCallbackContext(
                         approval = approvalContents,
                     ),
             )
-            CommandOutput.success(
-                basicInfo = commandBasicInfo,
-                commandType = commandType,
-                commandDetailType = commandDetailType,
-            )
         }
+        return CommandOutput.success(
+            basicInfo = commandBasicInfo,
+            commandType = commandType,
+            commandDetailType = commandDetailType,
+        )
+    }
 }

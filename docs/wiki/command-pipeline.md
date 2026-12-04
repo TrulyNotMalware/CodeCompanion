@@ -224,8 +224,7 @@ CommandExecutor.drainIntents() ─┬─ CommandIntent ──▶ SlackIntentReso
   않는다.
 - `IdempotencyCreator.create(InboundCommand)` = 페이로드 JSON SHA-256 + **1초 창** 시드. 같은 초의 재전송만 같은 키다.
 - 죽었거나 반쯤 죽은 조각(본보기로 삼지 말 것): `OutboundMessage.DirectMessage`(생산자 없음, 렌더러는 `error()`),
-  `EphemeralTextResponseContext`/`DetailErrorAlertContext`(테스트에서만 생성),
-  `InteractionCommand.appName`, `InboundCommand.teamId`, `containsExternalEvent`(호출처 없음). `controllers/dto/*`는 2026-10-27(묶음 5)에 지웠다.
+  `InteractionCommand.appName`, `InboundCommand.teamId`. `controllers/dto/*`는 2026-10-27(묶음 5)에 지웠다.
 
 ## 근거
 

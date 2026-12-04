@@ -11,7 +11,6 @@ import dev.notypie.domain.command.inbound.InboundInteraction
 import dev.notypie.domain.command.intent.CommandIntent
 import dev.notypie.domain.command.intent.IntentQueue
 import dev.notypie.domain.command.outbound.replaceHandleOrNull
-import java.util.UUID
 
 internal class CancelMeetingContext(
     commandBasicInfo: CommandBasicInfo,
@@ -30,7 +29,7 @@ internal class CancelMeetingContext(
         val meetingUid =
             interaction.routingExtras
                 .firstOrNull()
-                ?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+                ?.toUuidOrNull()
                 ?: return CommandOutput.success(
                     basicInfo = commandBasicInfo,
                     commandType = commandType,

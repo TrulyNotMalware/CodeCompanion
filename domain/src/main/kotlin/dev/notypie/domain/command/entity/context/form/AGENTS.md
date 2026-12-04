@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-30 | Updated: 2026-10-27 -->
+<!-- Generated: 2026-08-30 | Updated: 2026-12-04 -->
 
 # domain/command/entity/context/form
 
@@ -19,7 +19,7 @@ paths. Button contexts extend `ReactionContext`; submission leaves extend `Submi
 | `CalendarSlashContext.kt` | `/calendar` (`CALENDAR_CONNECTION`, built by `slash/CalendarCommand` with the raw `subCommands` as `arguments`). `runCommand`: blank tokens dropped, then exactly one token matched case-insensitively (`lowercase()`, locale-invariant) against `connect` / `disconnect` / `status` → `CommandIntent.CalendarConnect` / `CalendarDisconnect` / `CalendarStatus` for `publisherId`; no token, an extra token or an unknown action → a requester-only ephemeral with `fallback = directFallbackOf(...)` (`Usage: /calendar connect \| disconnect \| status` or `Unknown action '…'. Usage: …`, the token echoed through `Command.kt`'s `asEchoedToken()`: clipped to 40 characters plus `…`, backticks turned into `'`, then `escapeMarkup`) and `CommandOutput.fail` |
 | `MeetingFormInput.kt` | `internal data class` decoded from the meeting modal: participants = `USERS` field minus publisher; `startAt` = `DATE` + first `TIME` (must be in the future); `endAt` = second `TIME`; title / reason = first two `TEXT` fields with defaults "New Meeting" / "request meeting"; `noticeRequired` = `TOGGLE`; `toMeeting()` |
 | `ParsedSubmissions.kt` | The Phase 11 parse seam: `toUuidOrNull()`, `sealed NoticeTarget` (`None`/`Update`), and one `*Parsed` model per submission variant with a `from(raw, actorId)` factory — the only place a submission may be rejected (`null`). `RescheduleMeetingParsed` / `AddParticipantParsed` pass the variant's `listHandle` (already a `ResponseReplaceHandle?`, built by the infrastructure mapper with the blank → `null` rule) through, never a rejection (2026-10-20, `docs/wiki/decisions.md` #50). Standup-setup and the CVE parsers never reject; blank routing tokens fall back to the actor; the blank-OTHER decline detail survives as `""` on purpose. `RescheduleMeetingParsed.from(raw, actorId)` rejects only an unusable uid/date/time: a past start parses on purpose, because a parse rejection closes the modal with no reply. `MeetingRescheduleService` (application) rejects a start that is not after the current minute with a "Pick a future time." ephemeral |
-| `ApprovalCallbackContext.kt` | Fans out one `OutboundMessage.Approval` per participant (`APPROVAL_CALLBACK`); aggregates a `CommandOutput` from the per-participant results |
+| `ApprovalCallbackContext.kt` | Fans out one `OutboundMessage.Approval` per participant (`APPROVAL_CALLBACK`); answers one `success` `CommandOutput` (even for an empty participant set) |
 | `MeetingApprovalResponseContext.kt` | Accept / Deny buttons on the notice (`MEETING_APPROVAL_REQUEST`). `APPROVE` → `MeetingAttendanceUpdate(isAttending = true)` + "You accepted" reply; `REJECT` → `OpenModal(DeclineReason)` first, then a provisional `MeetingAttendanceUpdate(OTHER)`, no reply |
 | `DeclineReasonSubmissionContext.kt` | Decline modal submit (`MEETING_DECLINE_REASON`): parses `RejectReason` (unknown / `ATTENDING` → `OTHER`), detail kept only for `OTHER`; a note longer than `RejectReason.MAX_DETAIL_LENGTH` code points is dropped (`DeclineReasonParsed.detailTooLong`) so the decline still records as `OTHER` instead of failing the column, and the notice appends "_Your note was longer than 255 characters and was not saved._"; the note goes into the notice mrkdwn through `escapeMarkup()` (the stored detail stays raw); queues the final `MeetingAttendanceUpdate` and an `UpdateMessage` on the original notice; an `Ephemeral` notice is treated like `None` (no message to update) |
 | `CancelMeetingContext.kt` | Cancel button on `/meetup list` (`CANCEL_MEETING`): `routingExtras[0]` → `CommandIntent.CancelMeeting`, with `listHandle = replaceHandleOrNull(interaction.reply.raw)` (the list message's reply handle, so the application can close the list once the cancel succeeds) |
@@ -64,9 +64,9 @@ paths. Button contexts extend `ReactionContext`; submission leaves extend `Submi
 - `MeetingFormInput` reads the meeting modal positionally by field kind (first / second `TIME`, first
   two `TEXT`), unlike the other flows which use `InboundFieldKeys`. Reordering blocks in that modal
   template breaks parsing silently.
-- `ApprovalCallbackContext.sendNoticeToParticipants` returns `success` per participant and `all {}`
-  over an empty list is `true`, so `RequestMeetingContext.sendNotice` cannot currently return `false`;
-  the "Failed to send notice" branch is unreachable until the fan-out reports real failures.
+- `ApprovalCallbackContext` only stages the per-participant outbox messages and always answers `success`;
+  `RequestMeetingContext` therefore has no "Failed to send notice" branch (deleted 2026-12-04). Delivery failures
+  happen later in the relay. If notice delivery ever becomes synchronous, decide retry and idempotency then.
 - Routing token layout (`<idempotencyKey>,<DETAIL_TYPE>,<extra...>`) is documented in
   `command/inbound/AGENTS.md`.
 

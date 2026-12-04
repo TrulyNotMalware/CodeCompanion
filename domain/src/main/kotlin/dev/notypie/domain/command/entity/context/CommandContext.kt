@@ -14,7 +14,6 @@ import dev.notypie.domain.command.outbound.OutboundMessage
 
 internal abstract class CommandContext<T : SubCommandDefinition>(
     val commandBasicInfo: CommandBasicInfo,
-    val tracking: Boolean = true,
     val subCommand: SubCommand<T>,
     val intents: IntentQueue,
 ) {
@@ -34,11 +33,6 @@ internal abstract class CommandContext<T : SubCommandDefinition>(
             commandDetailType = commandDetailType,
             reason = errMessage,
         )
-    }
-
-    protected fun createErrorResponse(errMessage: String, results: CommandOutput): CommandOutput {
-        addOutbound(message = errorEphemeral(errMessage = errMessage))
-        return results
     }
 
     private fun errorEphemeral(errMessage: String): OutboundMessage.Ephemeral =

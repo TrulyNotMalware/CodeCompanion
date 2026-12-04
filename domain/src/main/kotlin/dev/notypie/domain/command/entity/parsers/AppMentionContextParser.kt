@@ -8,7 +8,6 @@ import dev.notypie.domain.command.entity.context.AgentChatContext
 import dev.notypie.domain.command.entity.context.CommandContext
 import dev.notypie.domain.command.entity.context.IntentContext
 import dev.notypie.domain.command.entity.context.NoticeContext
-import dev.notypie.domain.command.entity.context.RoleManagementContext
 import dev.notypie.domain.command.entity.context.StatusContext
 import dev.notypie.domain.command.entity.context.TextResponseContext
 import dev.notypie.domain.command.inbound.InboundCommand
@@ -136,7 +135,7 @@ internal class AppMentionContextParser(
 
             CommandSet.ROLES ->
                 if (mention.commandTokens.size == 1) {
-                    roleManagementContext(intent = CommandIntent.ListRoles)
+                    intentContext(intent = CommandIntent.ListRoles)
                 } else {
                     usageContext(usage = ROLES_USAGE)
                 }
@@ -194,21 +193,14 @@ internal class AppMentionContextParser(
         val role =
             runCatching { UserRole.valueOf(mention.commandTokens[1].uppercase()) }.getOrNull()
                 ?: return usageContext(usage = GRANT_USAGE)
-        return roleManagementContext(intent = CommandIntent.GrantRole(targetUserId = targetUserId, role = role))
+        return intentContext(intent = CommandIntent.GrantRole(targetUserId = targetUserId, role = role))
     }
 
     private fun revokeRoleContext(): CommandContext<NoSubCommands> {
         val targetUserId = mention.mentionedUserIds.singleOrNull() ?: return usageContext(usage = REVOKE_USAGE)
         if (mention.commandTokens.size != 1) return usageContext(usage = REVOKE_USAGE)
-        return roleManagementContext(intent = CommandIntent.RevokeRole(targetUserId = targetUserId))
+        return intentContext(intent = CommandIntent.RevokeRole(targetUserId = targetUserId))
     }
-
-    private fun roleManagementContext(intent: CommandIntent): RoleManagementContext =
-        RoleManagementContext(
-            intent = intent,
-            commandBasicInfo = commandData.extractBasicInfo(idempotencyKey = idempotencyKey),
-            intents = intents,
-        )
 
     private fun usageContext(usage: String): TextResponseContext =
         TextResponseContext(

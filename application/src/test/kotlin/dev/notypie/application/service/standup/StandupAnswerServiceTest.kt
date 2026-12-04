@@ -22,7 +22,6 @@ import dev.notypie.repository.standup.AnswerRecordResult
 import dev.notypie.repository.standup.StandupRepository
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
-import io.kotest.matchers.shouldNotBe
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
@@ -405,7 +404,7 @@ class StandupAnswerServiceTest :
                         )
                     }
                     queueSlot.isCaptured shouldBe true
-                    queueSlot.captured.poll() shouldNotBe null
+                    queueSlot.captured.isEmpty() shouldBe false
                 }
             }
         }

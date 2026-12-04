@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-25 | Updated: 2026-10-26 -->
+<!-- Generated: 2026-08-25 | Updated: 2026-12-04 -->
 
 # domain/command
 
@@ -32,7 +32,7 @@ queue and hands the effects to the infrastructure resolver/stager.
 | `entity/slash/` | Slash-command definitions: `RequestMeetingCommand`, `StandupCommand`, `CalendarCommand`, `CveLatestSlashCommand`, `CveSubscriptionCommands`, `MeetingListRange` (see `entity/slash/AGENTS.md`) |
 | `entity/event/` | `Event`, `EventPublisher` contracts implemented by infrastructure (see `entity/event/AGENTS.md`) |
 | `exceptions/` | `CommandException` hierarchy and `CommandErrorCode` (see `exceptions/AGENTS.md`) |
-| `dto/` | `CommandBasicInfo`, `UrlVerificationRequest` (see `dto/AGENTS.md`) |
+| `dto/` | `CommandBasicInfo` (see `dto/AGENTS.md`) |
 | `dto/modals/` | Modal payload DTOs: `ApprovalContents`, `MultiUserSelectContents`, `TextInputContents`, `TimeScheduleInfo` (see `dto/modals/AGENTS.md`) |
 | `dto/response/` | `CommandOutput` (`empty` / `fail`) and `Status` (see `dto/response/AGENTS.md`) |
 
