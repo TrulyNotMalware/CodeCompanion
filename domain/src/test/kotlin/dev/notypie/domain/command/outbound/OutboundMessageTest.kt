@@ -2,7 +2,6 @@ package dev.notypie.domain.command.outbound
 
 import dev.notypie.domain.TEST_SLACK_RESPONSE_URL
 import dev.notypie.domain.command.dto.modals.ApprovalContents
-import dev.notypie.domain.command.dto.modals.TimeScheduleInfo
 import dev.notypie.domain.command.entity.CommandDetailType
 import dev.notypie.domain.command.entity.context.form.AddParticipantParsed
 import dev.notypie.domain.command.entity.context.form.RescheduleMeetingParsed
@@ -125,16 +124,6 @@ class OutboundMessageTest :
                     error.className shouldBe "IllegalStateException"
                     error.message shouldBe "boom"
                     error.details shouldBe "stack"
-
-                    val info =
-                        TimeScheduleInfo(
-                            scheduleName = "Sync",
-                            startTime = LocalDateTime.of(2026, 1, 1, 9, 0),
-                            endTime = LocalDateTime.of(2026, 1, 1, 10, 0),
-                        )
-                    val schedule = MessageContent.Schedule(headline = "Meeting", info = info)
-                    schedule.headline shouldBe "Meeting"
-                    schedule.info shouldBe info
 
                     val approval = approvalContents()
                     val meetingRequest = MessageContent.MeetingRequest(approval = approval)

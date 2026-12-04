@@ -130,7 +130,12 @@ class SlackUserProfileResolverTest :
                         ),
                     ),
                 )
-            val resolver = SlackUserProfileResolver(restRequester = requester, slackApiToken = TEST_BOT_TOKEN)
+            val resolver =
+                SlackUserProfileResolver(
+                    restRequester = requester,
+                    slackApiToken = TEST_BOT_TOKEN,
+                    clock = MutableClock(now = start),
+                )
 
             `when`("resolved") {
                 then("it falls back to the real name and omits the empty thumbnail") {
@@ -150,6 +155,7 @@ class SlackUserProfileResolverTest :
                 SlackUserProfileResolver(
                     restRequester = requesterReturning(Result.success(ResponseEntity.ok(dto))),
                     slackApiToken = TEST_BOT_TOKEN,
+                    clock = MutableClock(now = start),
                 )
 
             then("the body still decodes, so the publisher is named instead of the bare mention") {
@@ -248,6 +254,7 @@ class SlackUserProfileResolverTest :
                 SlackUserProfileResolver(
                     restRequester = requesterReturning(Result.success(ResponseEntity.ok(dto))),
                     slackApiToken = TEST_BOT_TOKEN,
+                    clock = MutableClock(now = start),
                 )
 
             then("it decodes and names the publisher without a thumbnail") {
@@ -369,7 +376,12 @@ class SlackUserProfileResolverTest :
                         profileOk()
                     }
                 }
-            val resolver = SlackUserProfileResolver(restRequester = requester, slackApiToken = TEST_BOT_TOKEN)
+            val resolver =
+                SlackUserProfileResolver(
+                    restRequester = requester,
+                    slackApiToken = TEST_BOT_TOKEN,
+                    clock = MutableClock(now = start),
+                )
 
             `when`("three more threads resolve the user before the first lookup returns") {
                 val views = ConcurrentLinkedQueue<PublisherView>()
@@ -401,7 +413,12 @@ class SlackUserProfileResolverTest :
                         )
                     } throws IllegalStateException("boom") andThen profileOk()
                 }
-            val resolver = SlackUserProfileResolver(restRequester = requester, slackApiToken = TEST_BOT_TOKEN)
+            val resolver =
+                SlackUserProfileResolver(
+                    restRequester = requester,
+                    slackApiToken = TEST_BOT_TOKEN,
+                    clock = MutableClock(now = start),
+                )
 
             `when`("the user is resolved twice") {
                 val thrown = shouldThrow<IllegalStateException> { resolver.resolve(userId = TEST_USER_ID) }

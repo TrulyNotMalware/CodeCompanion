@@ -11,7 +11,6 @@ import dev.notypie.impl.command.slack.*
 import dev.notypie.templates.ButtonType
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
-import java.time.Instant
 
 class SlackInteractionRequestParser : InteractionPayloadParser {
     override fun parseStringPayload(payload: String): InteractionPayload {
@@ -90,7 +89,6 @@ class SlackInteractionRequestParser : InteractionPayloadParser {
         val container =
             Container(
                 type = InteractionTypes.VIEW_SUBMISSION,
-                messageTime = Instant.now(),
                 isEphemeral = false,
                 viewId = viewSubmission.view?.id,
             )
@@ -115,8 +113,6 @@ class SlackInteractionRequestParser : InteractionPayloadParser {
 
     private fun toInteractionPayloads(blockActionPayload: BlockActionPayload): InteractionPayload {
         val channel = Channel(id = blockActionPayload.channel.id, name = blockActionPayload.channel.name)
-        val unixTimeStamp = blockActionPayload.container.messageTs
-        val timestampDouble = unixTimeStamp.toDouble()
         val team = Team(domain = blockActionPayload.team.domain, id = blockActionPayload.team.id)
         val user =
             User(
@@ -125,16 +121,11 @@ class SlackInteractionRequestParser : InteractionPayloadParser {
                 teamId = blockActionPayload.user.teamId,
                 userName = blockActionPayload.user.username,
             )
-
-        val seconds = timestampDouble.toLong()
-        val nanos = ((timestampDouble - seconds) * 1_000_000_000).toInt()
-        val messageTime: Instant = Instant.ofEpochSecond(seconds, nanos.toLong())
         val container =
             Container(
                 isEphemeral = blockActionPayload.container.isEphemeral,
-                messageTime = messageTime,
                 type = blockActionPayload.container.type,
-                messageTs = unixTimeStamp,
+                messageTs = blockActionPayload.container.messageTs,
             )
 
         val currentAction = parseCurrentAction(blockActionPayload.actions)

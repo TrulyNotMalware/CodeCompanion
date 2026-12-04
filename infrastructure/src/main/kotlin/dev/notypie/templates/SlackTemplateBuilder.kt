@@ -1,13 +1,11 @@
 package dev.notypie.templates
 
 import dev.notypie.domain.command.dto.modals.*
-import dev.notypie.domain.command.entity.CommandDetailType
 import dev.notypie.domain.command.outbound.TopicOption
 import dev.notypie.domain.meet.dto.MeetingDto
 import dev.notypie.domain.standup.dto.RoutineMemberDto
 import dev.notypie.domain.standup.dto.StandupAnswerDto
 import dev.notypie.templates.dto.LayoutBlocks
-import dev.notypie.templates.dto.TimeScheduleAlertContents
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
@@ -17,14 +15,7 @@ interface SlackTemplateBuilder {
 
     fun simpleTextResponseTemplate(headLineText: String, body: String, isMarkDown: Boolean): LayoutBlocks
 
-    fun simpleScheduleNoticeTemplate(headLineText: String, timeScheduleInfo: TimeScheduleInfo): LayoutBlocks
-
-    fun approvalTemplate(
-        headLineText: String,
-        approvalContents: ApprovalContents,
-        idempotencyKey: UUID,
-        commandDetailType: CommandDetailType,
-    ): LayoutBlocks
+    fun approvalTemplate(headLineText: String, approvalContents: ApprovalContents): LayoutBlocks
 
     fun errorNoticeTemplate(headLineText: String, errorMessage: String, details: String?): LayoutBlocks
 
@@ -35,11 +26,6 @@ interface SlackTemplateBuilder {
     ): LayoutBlocks
 
     fun requestMeetingFormTemplate(approvalContents: ApprovalContents): LayoutBlocks
-
-    fun timeScheduleNoticeTemplate(
-        timeScheduleInfo: TimeScheduleAlertContents,
-        approvalContents: ApprovalContents,
-    ): LayoutBlocks
 
     fun declineReasonModalViewJson(
         meetingTitle: String,

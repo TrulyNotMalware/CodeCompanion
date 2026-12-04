@@ -21,7 +21,7 @@ data class PublisherView(
 class SlackUserProfileResolver(
     private val restRequester: RestRequester,
     private val slackApiToken: String,
-    private val clock: Clock = Clock.systemUTC(),
+    private val clock: Clock,
     private val ttl: Duration = Duration.ofMinutes(30L),
     private val failureTtl: Duration = Duration.ofSeconds(60L),
     private val maxEntries: Int = 5_000,

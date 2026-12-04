@@ -1,6 +1,6 @@
 # 명령 파이프라인
 
-_type: architecture · updated: 2026-10-27_
+_type: architecture · updated: 2026-12-04_
 
 > Slack 요청은 인프라 경계에서 중립 `InboundCommand`가 되고, 도메인 `Command`/`CommandContext`가 이를 `CommandIntent`와
 > `OutboundMessage`로 바꾸며, 응답은 스테이저 → 아웃박스 → 렌더러를 거쳐 배달 시점에 한 번만 렌더되어 나간다.
@@ -81,7 +81,7 @@ CommandExecutor.drainIntents() ─┬─ CommandIntent ──▶ SlackIntentReso
   `RecordStandupAnswer`, `GrantRole`, `AgentConverse` 등).
 - **`OutboundMessage`**(`outbound/OutboundMessage.kt`, sealed): 사용자에게 보이는 결과. `ChannelMessage`, `Ephemeral`,
   `UpdateMessage`, `ReplaceMessage`, `OpenModal`, `Approval`, `Notice`(그리고 `DirectMessage`, §8 참고). 내용은
-  `MessageContent`(Text/ErrorNotice/Schedule/MeetingRequest/MeetingList/StandupSummary), 모달은 `ModalForm`.
+  `MessageContent`(Text/ErrorNotice/MeetingRequest/MeetingList/StandupSummary/AgentQuestion), 모달은 `ModalForm`.
 - **의도 → 이벤트**: `SlackIntentResolver.resolveAll`이 변종별로 `CommandEvent`와 라우팅용 `CommandDetailType`을
   붙인다(`MeetingListRequest` → `GetMeetingListEvent`). 이벤트는 `isInternal = true`라 Spring 버스로 가고, 리스너
   (`MeetingServiceImpl`, `RoleManagementService`, `OpsStatusService`, `AgentConverseService`, `CveOpsService`)

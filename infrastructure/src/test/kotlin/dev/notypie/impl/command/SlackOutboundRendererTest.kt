@@ -3,7 +3,6 @@ package dev.notypie.impl.command
 import dev.notypie.domain.command.createAgentQuestionMessage
 import dev.notypie.domain.command.createCommandBasicInfo
 import dev.notypie.domain.command.dto.modals.ApprovalContents
-import dev.notypie.domain.command.dto.modals.TimeScheduleInfo
 import dev.notypie.domain.command.entity.CommandDetailType
 import dev.notypie.domain.command.outbound.ConversationTarget
 import dev.notypie.domain.command.outbound.DirectReply
@@ -31,7 +30,6 @@ import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
 import java.time.LocalDate
-import java.time.LocalDateTime
 import java.util.UUID
 
 class SlackOutboundRendererTest :
@@ -213,45 +211,6 @@ class SlackOutboundRendererTest :
                             errorMessage = "something broke",
                             details = "stack trace",
                             commandBasicInfo = basicInfo,
-                        )
-                    }
-                }
-            }
-        }
-
-        given("a ChannelMessage with Schedule content") {
-            val scheduleInfo =
-                TimeScheduleInfo(
-                    scheduleName = "standup",
-                    startTime = LocalDateTime.now(),
-                    endTime = LocalDateTime.now().plusHours(1),
-                )
-            val message =
-                OutboundMessage.ChannelMessage(
-                    target = target,
-                    content = MessageContent.Schedule(headline = "daily", info = scheduleInfo),
-                )
-
-            `when`("render is called") {
-                every {
-                    slackEventBuilder.simpleTimeScheduleRequest(
-                        commandDetailType = any(),
-                        headLineText = any(),
-                        commandBasicInfo = any(),
-                        timeScheduleInfo = any(),
-                    )
-                } returns stubEvent
-
-                val payload = renderer.render(message = message, basicInfo = basicInfo)
-
-                then("delegates to simpleTimeScheduleRequest with SIMPLE_TEXT") {
-                    payload shouldBe stubEvent.payload
-                    verify(exactly = 1) {
-                        slackEventBuilder.simpleTimeScheduleRequest(
-                            commandDetailType = CommandDetailType.SIMPLE_TEXT,
-                            headLineText = "daily",
-                            commandBasicInfo = basicInfo,
-                            timeScheduleInfo = scheduleInfo,
                         )
                     }
                 }

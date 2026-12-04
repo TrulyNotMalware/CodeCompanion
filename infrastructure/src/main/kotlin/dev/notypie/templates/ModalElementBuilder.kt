@@ -125,19 +125,6 @@ class ModalElementBuilder {
                 if (style != ButtonType.DEFAULT) style(style.toString().lowercase())
             }.build()
 
-    fun confirmationDialogObject(
-        title: String,
-        text: String,
-        confirmText: String,
-        denyText: String,
-    ): ConfirmationDialogObject =
-        confirmationDialog {
-            it.title(plainTextObject(text = title))
-            it.text(plainTextObject(text = text))
-            it.confirm(plainTextObject(text = confirmText))
-            it.deny(plainTextObject(text = denyText))
-        }
-
     fun multiUserSelectionElement(contents: MultiUserSelectContents): InteractiveObject =
         toInteractiveObject(
             state = States(type = ActionElementTypes.MULTI_USERS_SELECT),
@@ -199,23 +186,6 @@ class ModalElementBuilder {
                                 text = it.text,
                                 description = it.description,
                                 isMarkDown = isMarkDown,
-                            )
-                        },
-                    ).build(),
-        )
-
-    fun radioButtonElements(vararg options: CheckBoxOptions, description: String): InteractiveObject =
-        toInteractiveObject(
-            state = States(type = ActionElementTypes.RADIO_BUTTONS),
-            element =
-                RadioButtonsElement
-                    .builder()
-                    .options(
-                        options.map {
-                            optionElement(
-                                text = it.text,
-                                description = it.description,
-                                isMarkDown = true,
                             )
                         },
                     ).build(),

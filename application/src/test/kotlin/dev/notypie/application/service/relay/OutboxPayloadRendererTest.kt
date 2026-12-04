@@ -1,6 +1,5 @@
 package dev.notypie.application.service.relay
 
-import dev.notypie.domain.TEST_BOT_TOKEN
 import dev.notypie.domain.command.createAgentQuestionMessage
 import dev.notypie.domain.command.createCommandBasicInfo
 import dev.notypie.domain.command.entity.CommandDetailType
@@ -177,7 +176,7 @@ class OutboxPayloadRendererTest :
                 val realRenderer =
                     SlackOutboundRenderer(
                         slackEventBuilder =
-                            SlackApiEventConstructor(botToken = TEST_BOT_TOKEN, templateBuilder = templateBuilder),
+                            SlackApiEventConstructor(templateBuilder = templateBuilder),
                     )
                 val slackRows = OutboxPayloadRenderer(renderers = mapOf(Transport.SLACK to realRenderer))
                 val question = createAgentQuestionMessage(prompt = ASK_PROMPT, fallback = notice)

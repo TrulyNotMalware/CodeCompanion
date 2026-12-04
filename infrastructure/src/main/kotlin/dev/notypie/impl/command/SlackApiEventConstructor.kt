@@ -10,7 +10,6 @@ import com.slack.api.model.block.LayoutBlock
 import com.slack.api.util.json.GsonFactory
 import dev.notypie.domain.command.dto.CommandBasicInfo
 import dev.notypie.domain.command.dto.modals.ApprovalContents
-import dev.notypie.domain.command.dto.modals.TimeScheduleInfo
 import dev.notypie.domain.command.entity.CommandDetailType
 import dev.notypie.domain.command.outbound.TopicOption
 import dev.notypie.domain.meet.dto.MeetingDto
@@ -32,7 +31,6 @@ import java.time.LocalDateTime
 import java.util.UUID
 
 class SlackApiEventConstructor(
-    private val botToken: String,
     private val templateBuilder: SlackTemplateBuilder,
 ) {
     private val slackConfig = Slack.getInstance().config
@@ -107,25 +105,6 @@ class SlackApiEventConstructor(
         )
     }
 
-    fun simpleTimeScheduleRequest(
-        commandDetailType: CommandDetailType,
-        headLineText: String,
-        commandBasicInfo: CommandBasicInfo,
-        timeScheduleInfo: TimeScheduleInfo,
-    ): SendSlackMessageEvent {
-        val layout =
-            templateBuilder.simpleScheduleNoticeTemplate(
-                headLineText = headLineText,
-                timeScheduleInfo = timeScheduleInfo,
-            )
-        return buildMessage(
-            commandBasicInfo = commandBasicInfo,
-            commandDetailType = commandDetailType,
-            layout = layout,
-            replaceOriginal = false,
-        )
-    }
-
     fun simpleApplyRejectRequest(
         commandDetailType: CommandDetailType,
         commandBasicInfo: CommandBasicInfo,
@@ -137,8 +116,6 @@ class SlackApiEventConstructor(
             templateBuilder.approvalTemplate(
                 headLineText = approvalContents.headLineText,
                 approvalContents = approvalContents,
-                idempotencyKey = commandBasicInfo.idempotencyKey,
-                commandDetailType = commandDetailType,
             )
         return buildMessage(
             commandBasicInfo = commandBasicInfo,
@@ -686,8 +663,7 @@ class SlackApiEventConstructor(
                 commandDetailType = commandDetailType,
                 routingExtras = routingExtras,
             ),
-        ).token(botToken)
-        .blocks(blocks)
+        ).blocks(blocks)
         .threadTs(threadTs)
         .build()
 
@@ -716,7 +692,6 @@ class SlackApiEventConstructor(
         .builder()
         .channel(channel)
         .text("$idempotencyKey, ${commandDetailType.name}")
-        .token(botToken)
         .blocks(blocks)
         .user(userId)
         .build()
@@ -731,7 +706,6 @@ class SlackApiEventConstructor(
         .channel(channel)
         .ts(ts)
         .text(fallbackText)
-        .token(botToken)
         .blocks(blocks)
         .build()
 }

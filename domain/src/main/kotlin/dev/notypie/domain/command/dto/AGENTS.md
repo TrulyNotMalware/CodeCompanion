@@ -16,7 +16,7 @@ two sub-packages: the Block Kit-neutral modal content DTOs (`modals/`) and the c
 ## Subdirectories
 | Directory | Purpose |
 |-----------|---------|
-| `modals/` | `ApprovalContents`, `MultiUserSelectContents`, `TextInputContents`, `TimeScheduleInfo` (see `modals/AGENTS.md`) |
+| `modals/` | `ApprovalContents`, `MultiUserSelectContents`, `TextInputContents` (see `modals/AGENTS.md`) |
 | `response/` | `CommandOutput` (`empty` / `fail` / `success`) and `Status` (see `response/AGENTS.md`) |
 
 ## For AI Agents

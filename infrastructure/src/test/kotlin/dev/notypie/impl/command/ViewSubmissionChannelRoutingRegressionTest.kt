@@ -13,7 +13,6 @@ import com.slack.api.model.block.element.StaticSelectElement
 import com.slack.api.model.block.element.TimePickerElement
 import com.slack.api.model.view.View
 import com.slack.api.util.json.GsonFactory
-import dev.notypie.domain.TEST_BOT_TOKEN
 import dev.notypie.domain.TEST_USER_ID
 import dev.notypie.domain.command.authorization.UserRole
 import dev.notypie.domain.command.createCommandBasicInfo
@@ -29,18 +28,19 @@ import dev.notypie.domain.command.outbound.ConversationTarget
 import dev.notypie.domain.command.outbound.ModalForm
 import dev.notypie.domain.command.outbound.OutboundMessage
 import dev.notypie.domain.command.outbound.ResponseReplaceHandle
+import dev.notypie.domain.command.outbound.TopicOption
 import dev.notypie.domain.meet.createMeetingDto
 import dev.notypie.impl.command.event.OpenViewEvent
 import dev.notypie.impl.command.event.createOpenViewEvent
 import dev.notypie.templates.AddParticipantModalIds
 import dev.notypie.templates.ButtonType
+import dev.notypie.templates.CveSubscriptionModalIds
 import dev.notypie.templates.DeclineReasonModalIds
 import dev.notypie.templates.MeetingActionIds
-import dev.notypie.templates.ModalBlockBuilder
-import dev.notypie.templates.ModalTemplateBuilder
 import dev.notypie.templates.RescheduleMeetingModalIds
 import dev.notypie.templates.StandupModalIds
 import dev.notypie.templates.StandupSetupModalIds
+import dev.notypie.templates.createModalTemplateBuilder
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
@@ -53,19 +53,13 @@ import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.string.shouldStartWith
 import io.kotest.matchers.types.shouldBeInstanceOf
-import io.mockk.mockk
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
 
 class ViewSubmissionChannelRoutingRegressionTest :
     BehaviorSpec({
-        val templateBuilder =
-            ModalTemplateBuilder(
-                modalBlockBuilder = ModalBlockBuilder(),
-                restRequester = mockk(),
-                slackApiToken = TEST_BOT_TOKEN,
-            )
+        val templateBuilder = createModalTemplateBuilder()
         val parser = SlackInteractionRequestParser()
 
         fun extractPrivateMetadata(modalViewJson: String): String =
@@ -469,7 +463,7 @@ class ViewSubmissionChannelRoutingRegressionTest :
             val stager =
                 createSlackOutboundStager(
                     slackEventBuilder =
-                        SlackApiEventConstructor(botToken = TEST_BOT_TOKEN, templateBuilder = templateBuilder),
+                        SlackApiEventConstructor(templateBuilder = templateBuilder),
                 )
 
             `when`("the click runs through the real parser, domain command and stager") {
@@ -744,6 +738,52 @@ class ViewSubmissionChannelRoutingRegressionTest :
                             time = "15:45",
                             listHandle = null,
                         )
+                }
+            }
+        }
+
+        val cveTopics =
+            listOf(
+                TopicOption(key = "kotlin", label = "Kotlin"),
+                TopicOption(key = "spring-boot", label = "Spring Boot"),
+                TopicOption(key = "kafka", label = "Apache Kafka"),
+            )
+
+        given("the CVE subscribe modal's emitted topic picker is filled and read back") {
+            val modalJson =
+                templateBuilder.cveSubscribeModalViewJson(idempotencyKey = UUID.randomUUID(), topics = cveTopics)
+
+            `when`("two of the offered topics are picked") {
+                val inbound =
+                    submitEmittedModal(
+                        modalJson = modalJson,
+                        callbackId = CveSubscriptionModalIds.SUBSCRIBE_CALLBACK_ID,
+                        answers = mapOf("cve_subscribe_topics" to "kotlin,spring-boot"),
+                    )
+
+                then("the submission is a CVE subscribe carrying exactly the picked topic keys") {
+                    inbound.detailType shouldBe CommandDetailType.CVE_SUBSCRIBE_SUBMIT
+                    inbound.submission shouldBe
+                        InboundSubmission.CveSubscribe(topicKeys = listOf("kotlin", "spring-boot"))
+                }
+            }
+        }
+
+        given("the CVE unsubscribe modal's emitted topic picker is filled and read back") {
+            val modalJson =
+                templateBuilder.cveUnsubscribeModalViewJson(idempotencyKey = UUID.randomUUID(), topics = cveTopics)
+
+            `when`("one of the subscribed topics is picked") {
+                val inbound =
+                    submitEmittedModal(
+                        modalJson = modalJson,
+                        callbackId = CveSubscriptionModalIds.UNSUBSCRIBE_CALLBACK_ID,
+                        answers = mapOf("cve_unsubscribe_topics" to "kafka"),
+                    )
+
+                then("the submission is a CVE unsubscribe carrying exactly the picked topic key") {
+                    inbound.detailType shouldBe CommandDetailType.CVE_UNSUBSCRIBE_SUBMIT
+                    inbound.submission shouldBe InboundSubmission.CveUnsubscribe(topicKeys = listOf("kafka"))
                 }
             }
         }

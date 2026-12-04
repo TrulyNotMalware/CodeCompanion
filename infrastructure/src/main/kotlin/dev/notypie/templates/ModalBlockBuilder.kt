@@ -29,21 +29,6 @@ class ModalBlockBuilder(
             it.text(modalElementBuilder.plainTextObject(text = text))
         }
 
-    fun timeScheduleBlock(timeScheduleInfo: TimeScheduleInfo, isMarkDown: Boolean = false): SectionBlock =
-        section {
-            if (isMarkDown) {
-                it.text(modalElementBuilder.markdownTextObject(markdownText = timeScheduleInfo.toString()))
-            } else {
-                it.text(modalElementBuilder.plainTextObject(text = timeScheduleInfo.toString()))
-            }
-            it.accessory(
-                modalElementBuilder.imageBlockElement(
-                    imageUrl = DEFAULT_CALENDAR_IMAGE_URLS,
-                    altText = "calendar thumbnail",
-                ),
-            )
-        }
-
     fun approvalBlock(approvalContents: ApprovalContents): InteractionLayoutBlock {
         val interactionPayload = "${approvalContents.idempotencyKey}, ${approvalContents.commandDetailType.name}"
         val approvalButton: InteractiveObject =
@@ -67,21 +52,6 @@ class ModalBlockBuilder(
                 )
             }
         return toInteractionLayout(approvalButton.state, rejectButton.state, layout = layout)
-    }
-
-    fun cancelMeetingActionsBlock(meetingUid: UUID, listIdempotencyKey: UUID): InteractionLayoutBlock {
-        val routingValue = "$listIdempotencyKey,${CommandDetailType.CANCEL_MEETING.name},$meetingUid"
-        val cancelButton: InteractiveObject =
-            modalElementBuilder.cancelMeetingButtonElement(
-                buttonName = "Cancel",
-                interactionPayload = routingValue,
-            )
-        val layout =
-            actions {
-                it.blockId(MeetingActionIds.CANCEL_BLOCK_ID)
-                it.elements(listOf(cancelButton.element))
-            }
-        return toInteractionLayout(cancelButton.state, layout = layout)
     }
 
     fun hostMeetingActionsBlock(
@@ -248,33 +218,6 @@ class ModalBlockBuilder(
             layout = layout,
         )
     }
-
-    fun radioButtonBlock(
-        vararg options: String,
-        description: String,
-        isMarkDown: Boolean = true,
-    ): InteractionLayoutBlock {
-        val radioButtonElements =
-            modalElementBuilder.radioButtonElements(
-                options = toCheckBoxOptions(stringOption = options),
-                description = description,
-            )
-        val layout =
-            section {
-                it.text(modalElementBuilder.textObject(text = description, isMarkDown = isMarkDown))
-                it.accessory(radioButtonElements.element)
-            }
-        return toInteractionLayout(
-            radioButtonElements.state,
-            layout = layout,
-        )
-    }
-
-    private fun toCheckBoxOptions(vararg stringOption: String) =
-        stringOption
-            .map {
-                CheckBoxOptions(text = it)
-            }.toTypedArray()
 
     private fun toInteractionLayout(vararg states: States, layout: LayoutBlock): InteractionLayoutBlock =
         InteractionLayoutBlock(

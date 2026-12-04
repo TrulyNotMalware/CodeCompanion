@@ -14,7 +14,6 @@ enum class ActionElementTypes(
     DATE_PICKER("datepicker", false),
     TIME_PICKER("timepicker", false),
     CHECKBOX("checkboxes", false),
-    RADIO_BUTTONS("radio_buttons", false),
     PLAIN_TEXT_INPUT("plain_text_input", false),
     UNKNOWN("unknown", false),
 }
