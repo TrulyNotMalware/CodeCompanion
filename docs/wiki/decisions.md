@@ -863,6 +863,20 @@ _type: decision · updated: 2026-12-04_
     범주 판정이라 양쪽으로 어긋난다: 글자를 그리는 `Cf`(U+0600–U+0605, U+06DD 등)는 빈 것으로, 공백도 `Cc`·`Cf`도 아닌 보이지 않는 문자(이체
     선택자 U+FE0F, 한글 채움 문자 U+3164, U+2800)는 텍스트로 본다 — 어느 쪽도 혼자서는 질문이 되지 않아 받아들인다.
 
+68. **쓰이지 않던 기본 `@Async` 풀과 `@EnableAsync`를 지우고, 실행기 팩토리 메서드는 `initialize()`를 부르지 않는다 (2026-12-04).**
+    `@EnableAsync` + `AsyncConfigurer` + `@Primary threadPoolTaskExecutor`(10스레드, 큐 10000)를 지웠다. `@Async` 메서드도, 한정자 없는
+    `Executor` 주입도 없었다. 묶음 5가 제거를 미룬 이유("지우면 `applicationTaskExecutor`가 돌아온다")는 틀렸다 — Boot 4.2의
+    `TaskExecutorConfigurations`는 `Executor` 빈이 하나라도 있으면 물러나고(`spring.task.execution.mode=force`가 아니면), 항상 있는
+    `relayTaskExecutor`·`agentTurnExecutor`·`taskScheduler`가 모두 `Executor` 빈이다. 전체 웹 컨텍스트에서 실행기는 이 셋뿐임을
+    확인했고(캘린더를 켜면 `googleTokenRevocationExecutor`가 더해진다), 이름 집합을 스펙이 고정한다. 효과는 놀던 풀 하나와 그 메트릭
+    계열, 10초 종료 대기가 사라진 것이고, 종료 예산 합계는 170초에서 160초(여유 20초)가 됐다. 앞으로 실행기는 `@Qualifier`로 주입한다.
+    실행기 팩토리 메서드(`relayTaskExecutor`, `googleTokenRevocationExecutor`)는 `initialize()`를 부르지 않는다 — 컨테이너가
+    `afterPropertiesSet()`에서 `initialize()`를 부르므로, 팩토리 안에서도 부르면 `ThreadPoolExecutor`가 두 번 만들어지고 첫 번째(스레드
+    없이 생성만 된 것)는 버려졌다. 팩토리를 직접 부르는 스펙은 풀을 쓸 때 `initialize()`를 스스로 부른다.
+    상태: 유지. 근거: `ShutdownBudgetTest`(실행기 이름 집합·미초기화 단언), `ApplicationContextSmokeTest`의 "the executors are the relay,
+    agent-turn and scheduler beans, no default pool" 케이스, `SlackRequestVerificationServletChainTest`(전체 웹 컨텍스트
+    기동), `configurations/AsyncConfig.kt`, 2026-12-04 후속 triage(`.omc/handoffs/2026-12-04-followups/TRIAGE.md` §6-5, git-ignored).
+
 ## CI/CD와 공급망
 
 27. **문서만 바뀐 변경은 프로덕션에 절대 배포되지 않는다.** deploy 트리거와 lint·test의 push 트리거는 `!**/*.md`로 경로

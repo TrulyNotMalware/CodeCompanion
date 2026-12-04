@@ -40,7 +40,7 @@ sealed interface SlackRetryAdmission {
 }
 
 interface SlackRetryDeduplicator {
-    fun admit(fingerprint: SlackRequestFingerprint, retryNum: String?): SlackRetryAdmission
+    fun admit(fingerprint: SlackRequestFingerprint): SlackRetryAdmission
 
     fun markCompleted(ticket: SlackRetryTicket)
 
@@ -71,7 +71,7 @@ class InMemorySlackRetryDeduplicator(
         trimTarget = maxEntries * 9 / 10
     }
 
-    override fun admit(fingerprint: SlackRequestFingerprint, retryNum: String?): SlackRetryAdmission {
+    override fun admit(fingerprint: SlackRequestFingerprint): SlackRetryAdmission {
         val now = clock.millis()
         sweepIfDue(now = now)
         if (entries.size >= maxEntries) trimCompleted()

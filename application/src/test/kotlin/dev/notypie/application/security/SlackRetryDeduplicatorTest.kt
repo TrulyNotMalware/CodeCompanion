@@ -54,7 +54,7 @@ class SlackRetryDeduplicatorTest :
 
                 then("the retry is deferred so Slack keeps retrying") {
                     deduplicator.firstAttempt(fingerprint = fingerprint)
-                    deduplicator.admit(fingerprint = fingerprint, retryNum = "1") shouldBe
+                    deduplicator.admit(fingerprint = fingerprint) shouldBe
                         SlackRetryAdmission.RetryOfInFlight
                 }
             }
@@ -64,7 +64,7 @@ class SlackRetryDeduplicatorTest :
 
                 then("the retry is absorbed") {
                     deduplicator.markCompleted(ticket = deduplicator.firstAttempt(fingerprint = fingerprint))
-                    deduplicator.admit(fingerprint = fingerprint, retryNum = "1") shouldBe
+                    deduplicator.admit(fingerprint = fingerprint) shouldBe
                         SlackRetryAdmission.RetryOfCompleted
                 }
             }
@@ -74,40 +74,18 @@ class SlackRetryDeduplicatorTest :
 
                 then("the retry is processed as a new attempt") {
                     deduplicator.markFailed(ticket = deduplicator.firstAttempt(fingerprint = fingerprint))
-                    deduplicator.firstAttempt(fingerprint = fingerprint, retryNum = "1")
-                }
-            }
-
-            `when`("a retry arrives without a previously seen original request") {
-                val deduplicator = InMemorySlackRetryDeduplicator(clock = Clock.fixed(start, ZoneOffset.UTC))
-
-                then("it is processed and tracked, so the next retry is recognised") {
-                    val ticket = deduplicator.firstAttempt(fingerprint = fingerprint, retryNum = "1")
-                    deduplicator.markCompleted(ticket = ticket)
-                    deduplicator.admit(fingerprint = fingerprint, retryNum = "2") shouldBe
-                        SlackRetryAdmission.RetryOfCompleted
-                }
-            }
-
-            `when`("an identical body arrives again without a retry number after the original completed") {
-                val deduplicator = InMemorySlackRetryDeduplicator(clock = Clock.fixed(start, ZoneOffset.UTC))
-
-                then("it is a replay and is absorbed like a retry of the completed request") {
-                    deduplicator.markCompleted(ticket = deduplicator.firstAttempt(fingerprint = fingerprint))
-                    deduplicator.admit(fingerprint = fingerprint, retryNum = null) shouldBe
-                        SlackRetryAdmission.RetryOfCompleted
-                    deduplicator.admit(fingerprint = fingerprint, retryNum = "1") shouldBe
-                        SlackRetryAdmission.RetryOfCompleted
-                }
-            }
-
-            `when`("an identical body arrives again without a retry number while the original is running") {
-                val deduplicator = InMemorySlackRetryDeduplicator(clock = Clock.fixed(start, ZoneOffset.UTC))
-
-                then("it is deferred like a retry of the in-flight request instead of running twice") {
                     deduplicator.firstAttempt(fingerprint = fingerprint)
-                    deduplicator.admit(fingerprint = fingerprint, retryNum = null) shouldBe
-                        SlackRetryAdmission.RetryOfInFlight
+                }
+            }
+
+            `when`("an unseen body arrives") {
+                val deduplicator = InMemorySlackRetryDeduplicator(clock = Clock.fixed(start, ZoneOffset.UTC))
+
+                then("it is tracked as a first attempt, so the next admit is recognised") {
+                    val ticket = deduplicator.firstAttempt(fingerprint = fingerprint)
+                    deduplicator.markCompleted(ticket = ticket)
+                    deduplicator.admit(fingerprint = fingerprint) shouldBe
+                        SlackRetryAdmission.RetryOfCompleted
                 }
             }
 
@@ -118,7 +96,7 @@ class SlackRetryDeduplicatorTest :
                 then("it has expired and the retry is treated as a new attempt") {
                     deduplicator.markCompleted(ticket = deduplicator.firstAttempt(fingerprint = fingerprint))
                     clock.instant = start.plus(Duration.ofMinutes(11))
-                    deduplicator.firstAttempt(fingerprint = fingerprint, retryNum = "1")
+                    deduplicator.firstAttempt(fingerprint = fingerprint)
                 }
             }
 
@@ -129,19 +107,18 @@ class SlackRetryDeduplicatorTest :
                 val go = CountDownLatch(1)
                 val admissions =
                     try {
-                        listOf("1", "2")
-                            .map { retryNum ->
-                                executor.submit(
-                                    Callable {
-                                        ready.countDown()
-                                        check(go.await(5L, TimeUnit.SECONDS)) { "start signal not given" }
-                                        deduplicator.admit(fingerprint = fingerprint, retryNum = retryNum)
-                                    },
-                                )
-                            }.also {
-                                check(ready.await(5L, TimeUnit.SECONDS)) { "workers did not start" }
-                                go.countDown()
-                            }.map { it.get(5L, TimeUnit.SECONDS) }
+                        List(size = 2) {
+                            executor.submit(
+                                Callable {
+                                    ready.countDown()
+                                    check(go.await(5L, TimeUnit.SECONDS)) { "start signal not given" }
+                                    deduplicator.admit(fingerprint = fingerprint)
+                                },
+                            )
+                        }.also {
+                            check(ready.await(5L, TimeUnit.SECONDS)) { "workers did not start" }
+                            go.countDown()
+                        }.map { it.get(5L, TimeUnit.SECONDS) }
                     } finally {
                         executor.shutdownNow()
                     }
@@ -162,12 +139,12 @@ class SlackRetryDeduplicatorTest :
                     val ticket = deduplicator.firstAttempt(fingerprint = fingerprintOf(index = index))
                     deduplicator.markCompleted(ticket = ticket)
                 }
-                val newest = deduplicator.admit(fingerprint = fingerprintOf(index = 10), retryNum = null)
+                val newest = deduplicator.admit(fingerprint = fingerprintOf(index = 10))
 
                 then("completed entries are trimmed to 90% of the cap in one pass and the new request is tracked") {
                     newest.shouldBeInstanceOf<SlackRetryAdmission.FirstAttempt>()
                     deduplicator.trackedEntries() shouldBe 10
-                    deduplicator.admit(fingerprint = fingerprintOf(index = 10), retryNum = "1") shouldBe
+                    deduplicator.admit(fingerprint = fingerprintOf(index = 10)) shouldBe
                         SlackRetryAdmission.RetryOfInFlight
                 }
             }
@@ -180,7 +157,7 @@ class SlackRetryDeduplicatorTest :
                     )
                 val admissions =
                     (0 until 5).map { index ->
-                        deduplicator.admit(fingerprint = fingerprintOf(index = index), retryNum = null)
+                        deduplicator.admit(fingerprint = fingerprintOf(index = index))
                     }
 
                 then("new requests run untracked, the map stays at the cap and no in-flight entry is evicted") {
@@ -188,7 +165,7 @@ class SlackRetryDeduplicatorTest :
                     admissions.drop(3) shouldBe List(2) { SlackRetryAdmission.Untracked }
                     deduplicator.trackedEntries() shouldBe 3
                     repeat(3) { index ->
-                        deduplicator.admit(fingerprint = fingerprintOf(index = index), retryNum = "1") shouldBe
+                        deduplicator.admit(fingerprint = fingerprintOf(index = index)) shouldBe
                             SlackRetryAdmission.RetryOfInFlight
                     }
                 }
@@ -200,7 +177,7 @@ class SlackRetryDeduplicatorTest :
                         clock = Clock.fixed(start, ZoneOffset.UTC),
                         maxEntries = 1,
                     )
-                repeat(5) { index -> deduplicator.admit(fingerprint = fingerprintOf(index = index), retryNum = null) }
+                repeat(5) { index -> deduplicator.admit(fingerprint = fingerprintOf(index = index)) }
 
                 then("only the first is recorded") {
                     deduplicator.trackedEntries() shouldBe 1
@@ -212,14 +189,14 @@ class SlackRetryDeduplicatorTest :
                 val deduplicator = InMemorySlackRetryDeduplicator(clock = clock, ttl = Duration.ofMinutes(10))
                 val staleTicket = deduplicator.firstAttempt(fingerprint = fingerprint)
                 clock.instant = start.plus(Duration.ofMinutes(11))
-                val currentTicket = deduplicator.firstAttempt(fingerprint = fingerprint, retryNum = "1")
+                val currentTicket = deduplicator.firstAttempt(fingerprint = fingerprint)
 
                 deduplicator.markFailed(ticket = staleTicket)
-                val afterStaleFailure = deduplicator.admit(fingerprint = fingerprint, retryNum = "2")
+                val afterStaleFailure = deduplicator.admit(fingerprint = fingerprint)
                 deduplicator.markCompleted(ticket = staleTicket)
-                val afterStaleCompletion = deduplicator.admit(fingerprint = fingerprint, retryNum = "3")
+                val afterStaleCompletion = deduplicator.admit(fingerprint = fingerprint)
                 deduplicator.markCompleted(ticket = currentTicket)
-                val afterCurrentCompletion = deduplicator.admit(fingerprint = fingerprint, retryNum = "4")
+                val afterCurrentCompletion = deduplicator.admit(fingerprint = fingerprint)
 
                 then("only the mark of the current generation changes the entry") {
                     staleTicket.generation shouldNotBe currentTicket.generation
@@ -252,10 +229,7 @@ private class MutableClock(
     override fun withZone(zone: ZoneId): Clock = this
 }
 
-private fun SlackRetryDeduplicator.firstAttempt(
-    fingerprint: SlackRequestFingerprint,
-    retryNum: String? = null,
-): SlackRetryTicket =
-    admit(fingerprint = fingerprint, retryNum = retryNum)
+private fun SlackRetryDeduplicator.firstAttempt(fingerprint: SlackRequestFingerprint): SlackRetryTicket =
+    admit(fingerprint = fingerprint)
         .shouldBeInstanceOf<SlackRetryAdmission.FirstAttempt>()
         .ticket

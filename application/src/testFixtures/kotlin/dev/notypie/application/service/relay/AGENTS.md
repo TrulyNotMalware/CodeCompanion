@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-09-22 | Updated: 2026-10-02 -->
+<!-- Generated: 2026-09-22 | Updated: 2026-12-04 -->
 
 # application/src/testFixtures/kotlin/dev/notypie/application/service/relay
 
@@ -29,7 +29,7 @@ Sole consumer: `application/src/test/kotlin/dev/notypie/application/service/rela
 ## Dependencies
 
 ### Internal
-- `dev.notypie.application.service.relay.Envelope` and friends (`DebeziumOutboxMessage.kt`)
+- `dev.notypie.application.service.relay.Envelope` and `CdcPayload` (`DebeziumLogTailingProcessor.kt`)
 - `MessageStatus` from `:infrastructure`; Spring Kafka `SerializationUtils`, Kafka clients `ConsumerRecord`
 
 ### External
