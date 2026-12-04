@@ -696,7 +696,8 @@ class CveNotificationDispatcherTest :
                 }
             every { deliveryRepository.claim(eventId = capture(claimed), userId = "U1") } returns true
             val chains = mutableListOf<List<OutboundMessage>>()
-            outboundMessagePort.captureChains(chains = chains)
+            val heads = mutableListOf<CommandBasicInfo>()
+            outboundMessagePort.captureChains(chains = chains, heads = heads)
             val outboxRepository = stubOutbox()
             val dispatcher =
                 dispatcherWith(
@@ -712,6 +713,10 @@ class CveNotificationDispatcherTest :
                 then("only the first part is staged, carrying the rest in order behind it") {
                     chains.size shouldBe 1
                     verify(exactly = 1) { outboxRepository.save(any()) }
+                }
+
+                then("the chain head carries the subscriber id as its channel") {
+                    heads.single().channel shouldBe "U1"
                 }
 
                 then("every claimed event's identifier reaches a sent body") {
@@ -764,7 +769,8 @@ class CveNotificationDispatcherTest :
                 )
             every { deliveryRepository.claim(eventId = any(), userId = any()) } returns true
             val chains = mutableListOf<List<OutboundMessage>>()
-            outboundMessagePort.captureChains(chains = chains)
+            val heads = mutableListOf<CommandBasicInfo>()
+            outboundMessagePort.captureChains(chains = chains, heads = heads)
             val dispatcher =
                 dispatcherWith(
                     deliveryRepository = deliveryRepository,
@@ -784,6 +790,10 @@ class CveNotificationDispatcherTest :
                     first shouldStartWith "*Alpha*\n• *t1*\n"
                     first shouldEndWith SlackBlockLimits.TRUNCATION_MARKER
                     messages[1].channelText().markdown shouldBe "*Alpha*\n• *t2*\ns2"
+                }
+
+                then("the chain head carries the subscriber id as its channel") {
+                    heads.single().channel shouldBe "U1"
                 }
             }
         }
@@ -916,7 +926,8 @@ class CveNotificationDispatcherTest :
             val claimed = mutableListOf<Long>()
             every { deliveryRepository.claim(eventId = capture(claimed), userId = "U1") } returns true
             val chains = mutableListOf<List<OutboundMessage>>()
-            outboundMessagePort.captureChains(chains = chains)
+            val heads = mutableListOf<CommandBasicInfo>()
+            outboundMessagePort.captureChains(chains = chains, heads = heads)
             val outboxRepository = stubOutbox()
             val dispatcher =
                 dispatcherWith(
@@ -939,6 +950,10 @@ class CveNotificationDispatcherTest :
                 then("every claimed event still reaches a sent body") {
                     val sent = bodies.joinToString(separator = "\n")
                     claimed.forEach { eventId -> sent shouldContain "*CVE-2026-$eventId*" }
+                }
+
+                then("the chain head carries the subscriber id as its channel") {
+                    heads.single().channel shouldBe "U1"
                 }
             }
         }

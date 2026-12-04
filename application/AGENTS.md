@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-25 | Updated: 2026-12-03 -->
+<!-- Generated: 2026-08-25 | Updated: 2026-12-04 -->
 
 # application
 
@@ -62,8 +62,8 @@ This is the only module that produces a runnable `bootJar`. It depends on both `
 ```bash
 ./gradlew :application:test
 ```
-Specs mirror the package layout under `src/test/kotlin/`. Most are plain Kotest + MockK unit specs. The one
-`@SpringBootTest` is `ApplicationContextSmokeTest`, which boots the whole application on H2 (polling relay,
+Specs mirror the package layout under `src/test/kotlin/`. Most are plain Kotest + MockK unit specs.
+`ApplicationContextSmokeTest` is a `@SpringBootTest` that boots the whole application on H2 (polling relay,
 in-process events, `MessageDispatcher` replaced by `@MockkBean`) and pins the wiring that unit specs cannot see:
 the Hikari pool size, the `ThreadPoolTaskScheduler`, the `relayTaskExecutor` qualifier, the single `Clock`, the
 outbox gauges in the Prometheus scrape, the AI turn running only after commit (or with no transaction at all) on the
@@ -71,12 +71,16 @@ bounded `agent-turn-` executor, the `/ask` ledger row written before the deliver
 `/ask` resume sweep and the agent retention purge (hourly, first run 10–20 min after start) registered as
 fixed-delay tasks, and the BEFORE_COMMIT outbox write. `AgentTurnShutdownContextTest`
 boots the same application through `SpringApplicationBuilder` to read what a closing context leaves in the database.
+`security/SlackRequestVerificationServletChainTest` boots it on a random port (`RANDOM_PORT`) and sends real HTTP
+requests through the servlet filter chain: an unsigned `/api/slack/events` request gets 401, a signed one reaches
+the controller.
 There is no `src/test/resources`.
 Some other specs run against an in-memory H2 with a real
 transaction manager, built from testFixtures: `outbox/OutboxJpaTestContext.kt` (`createOutboxJpaContext()`, a
 small `AnnotationConfigApplicationContext` with `JpaTransactionManager`) and
 `service/meeting/MeetingTransactionFixtures.kt` (`createH2DataSource`, `createH2TransactionManager`,
-`createBoundedH2DataSource`). The `@DataJpaTest` / `EmbeddedKafka` slices live in `:infrastructure`. Shared builders live in
+`createBoundedH2DataSource`) and `service/standup/StandupOutboxJpaTestContext.kt` (`createStandupOutboxJpaContext()`,
+the standup and outbox repositories behind `@EnableTransactionManagement`). The `@DataJpaTest` / `EmbeddedKafka` slices live in `:infrastructure`. Shared builders live in
 `src/testFixtures/kotlin/` (`OutboxTestFixtures`, `AppMentionPayloadCreator`, `AgendaItemCreator`,
 `ScopedTurnTokenCreator`, `CveTopicConfigCreator`, ...) and `dev/notypie/docs/` holds the REST Docs DSL.
 This module also consumes `testFixtures(project(":domain"))` and `testFixtures(project(":infrastructure"))`.

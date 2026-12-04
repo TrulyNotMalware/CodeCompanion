@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-25 | Updated: 2026-10-27 -->
+<!-- Generated: 2026-08-25 | Updated: 2026-12-04 -->
 
 # application/security
 
@@ -129,7 +129,8 @@ Everything that decides whether a request is allowed to reach a handler. Two ind
 ```
 Specs: `SlackSignatureVerifierTest`, `SlackRequestVerificationFilterTest`, `SlackRetryDeduplicatorTest`,
 `CachedBodyHttpServletRequestTest`, `mcp/ScopedTurnTokenCodecTest`, `mcp/McpTurnTokenFilterTest` (address gate, and the token gate on loopback requests:
-missing, `Basic`, tampered, expired). Deduplicator and codec specs pin a
+missing, `Basic`, tampered, expired), `SlackRequestVerificationServletChainTest` (`@SpringBootTest(RANDOM_PORT)`: the filter in the real
+servlet chain; `'*Slack*Verif*'` selects it, so that pattern now starts the application). Deduplicator and codec specs pin a
 `Clock` — do so for any new time-bounded behaviour (freshness window, TTL, token expiry) and add a
 negative case (expired / tampered signature), not just the happy path.
 End-to-end MCP auth can be probed against a running app with `./scripts/mcp-smoke.sh`.
