@@ -86,7 +86,7 @@ services:
       - local-infra
 
   debezium:
-    image: debezium/connect:3.0.0.Final
+    image: quay.io/debezium/connect:3.7.1.Final
     ports:
       - "8083:8083"
     depends_on:

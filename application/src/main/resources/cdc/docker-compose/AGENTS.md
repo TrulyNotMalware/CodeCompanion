@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-28 | Updated: 2026-12-03 -->
+<!-- Generated: 2026-08-28 | Updated: 2026-12-04 -->
 
 # cdc/docker-compose
 
@@ -14,7 +14,7 @@ records what the compose file actually wires and where it bites.
 | File | Description |
 |------|-------------|
 | `README.md` | Placeholder list, start/verify/cleanup commands, port table, how to point `application-local.yaml` at this stack, time-zone caveat (MariaDB runs UTC), troubleshooting |
-| `docker-compose.yml` | Services `mariadb` (untagged `mariadb` image, database `code_companion`, `my.cnf` bind-mounted into `/etc/mysql/conf.d/`), `kafka-00/01/02` (`apache/kafka:4.4.0`, combined broker+controller, listeners `PLAINTEXT` 1909x in-network, `CONTROLLER` 2909x, `EXTERNAL` 909x published to the host), `kafka-ui` (`provectuslabs/kafka-ui:latest` on 9090, login form), `debezium` (`debezium/connect:3.0.0.Final` on 8083, JSON converters, group `debezium-00`, `DEBEZIUM_CONNECT_*` storage topics), `debezium-ui` (`debezium/debezium-ui:2.5` on 9091); all on the `local-infra` bridge network |
+| `docker-compose.yml` | Services `mariadb` (untagged `mariadb` image, database `code_companion`, `my.cnf` bind-mounted into `/etc/mysql/conf.d/`), `kafka-00/01/02` (`apache/kafka:4.4.0`, combined broker+controller, listeners `PLAINTEXT` 1909x in-network, `CONTROLLER` 2909x, `EXTERNAL` 909x published to the host), `kafka-ui` (`provectuslabs/kafka-ui:latest` on 9090, login form), `debezium` (`quay.io/debezium/connect:3.7.1.Final` on 8083, JSON converters, group `debezium-00`, `DEBEZIUM_CONNECT_*` storage topics), `debezium-ui` (`debezium/debezium-ui:2.5` on 9091); all on the `local-infra` bridge network |
 
 ## Subdirectories
 | Directory | Purpose |
@@ -45,7 +45,14 @@ records what the compose file actually wires and where it bites.
   editing every broker block.
 - Image pinning is inconsistent: Kafka and Debezium are pinned, `mariadb` and `kafka-ui` float on `latest`.
   The in-cluster manifests under `../k8s/yamls/mariadb/` pin `mariadb:12.0.2`; match that when a MariaDB
-  behaviour difference shows up.
+  behaviour difference shows up. On 2026-12-04 `mariadb` resolved to 13.1.2, outside Debezium 3.7's tested
+  list (11.4, 11.8, 12.3; the k8s pin 12.0.2 is not on that list either); CDC still worked on it.
+- **Check `debezium/connect_mariadb.sh` whenever the Debezium image changes.** Debezium 3.7 accepts
+  `database.ssl.mode: disable` and rejects `disabled` with HTTP 400; 3.0 was the reverse (decision #62). After a
+  tag change, register the connector once and read the REST response before anything else. Images come from
+  `quay.io/debezium/connect`; Docker Hub `debezium/connect` stopped at 3.0.0.Final. A Dependabot
+  `docker-compose` PR changes the image line alone and its CI never registers the connector, so check it out
+  and register once before merging.
 - Debezium Connect stores connector config, offsets and status in Kafka (`DEBEZIUM_CONNECT_*` topics), so
   re-registering after a `down` is required — the topics were discarded with the brokers.
 - **CI treats every non-`.md` file here as application source.** A push touching `docker-compose.yml` runs
@@ -55,7 +62,7 @@ records what the compose file actually wires and where it bites.
 
 ### Testing Requirements
 - No automated tests. Smoke-check with `docker compose config` (placeholder syntax), `docker compose ps`
-  (all six services up), `curl localhost:8083/connectors/mariadb-event-connector/status` (`RUNNING`), then an
+  (all seven services up), `curl localhost:8083/connectors/mariadb-event-connector/status` (`RUNNING`), then an
   insert into `outbox_message` followed by a console consumer on `cdc.code_companion.outbox_message`.
 - `SHOW VARIABLES LIKE 'log_bin'` on the MariaDB container must report `ON`; if not, the `my.cnf` bind mount
   path is wrong and the connector will fail at snapshot.
@@ -74,7 +81,7 @@ records what the compose file actually wires and where it bites.
 - `../k8s/yamls/mariadb/` — the in-cluster counterpart of the `mariadb` service and `my.cnf`
 
 ### External
-Docker Engine 20.10+ / Compose 2.0+, `apache/kafka:4.4.0`, `debezium/connect:3.0.0.Final`,
+Docker Engine 20.10+ / Compose 2.0+, `apache/kafka:4.4.0`, `quay.io/debezium/connect:3.7.1.Final`,
 `debezium/debezium-ui:2.5`, `provectuslabs/kafka-ui`, `mariadb`.
 
 <!-- MANUAL: Any manually added notes below this line are preserved on regeneration -->

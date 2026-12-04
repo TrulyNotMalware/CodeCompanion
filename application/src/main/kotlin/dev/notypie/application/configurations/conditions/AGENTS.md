@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-28 | Updated: 2026-10-26 -->
+<!-- Generated: 2026-08-28 | Updated: 2026-12-04 -->
 
 # application/configurations/conditions
 
@@ -7,8 +7,10 @@
 The custom Spring `Condition`s that pick a deployment mode at context-refresh time, plus the
 `Environment.extractAppConfig()` helper they share. Each condition binds `slack.app` itself (via
 `Binder`) because conditions are evaluated before any `@ConfigurationProperties` bean exists, then
-compares one enum field of `AppConfig.Mode`. They are consumed only by the `@Conditional` configuration
-classes in `../ConsumerConfig.kt`.
+reads one field of the bound `AppConfig`: a `Mode` enum (consumed by `../ConsumerConfig.kt` and
+`../KafkaConsumerConfiguration.kt`) or an on/off Boolean (`OnCveEnabled` → `../CveConfiguration.kt`;
+`OnGoogleCalendarEnabled`/`Disabled` → `../CalendarConfiguration.kt`, the calendar schedulers and
+`GoogleOAuthCallbackController`).
 
 ## Key Files
 | File | Description |
@@ -22,6 +24,14 @@ classes in `../ConsumerConfig.kt`.
   choose the `MessageProcessor`; `KafkaEventPublisherConfig` (`OnKafkaEventPublisher`) and
   `ApplicationEventPublisherConfig` (`OnApplicationEventPublisher`) choose the `EventPublisher`; the
   `ErrorBroadcaster` is registered regardless of mode. The two pairs are independent axes — CDC + application events is a valid combo.
+- Gate an on/off flag of our own beans with a `Condition` here that reads the bound Boolean (as `OnCveEnabled`
+  does), not with `@ConditionalOnProperty(havingValue = "true")` or `@ConditionalOnBooleanProperty`: both compare
+  the raw string (`equalsIgnoreCase("true")` in Boot 4.2.0 `OnPropertyCondition`), so `yes` / `on` / `1`, which the
+  `Binder` turns into `true` for `AppConfig`, leave the beans out while the services see the flag as on. A flag that
+  must agree with a third-party condition of that kind keeps the string compare on our side and a startup check
+  that both match (`McpSwitchesCheck` in `../McpServerConfiguration.kt` for `spring.ai.mcp.server.enabled`).
+  This applies to flags under `slack.app` bound into `AppConfig`. Dropping `havingValue` is no fix: Boot then
+  treats every value except `false` as on, so `no` / `off` / `0` load the beans.
 - Keep the `orElseGet { AppConfig() }` fallback: a profile with no `slack.app.mode` block must evaluate
   to the defaults (`POLLING`, `APPLICATION_EVENT`), not throw during condition evaluation.
 - Every `matches` call re-binds the whole `AppConfig` tree. That is fine at startup (a handful of

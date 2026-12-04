@@ -1,6 +1,6 @@
 # 기술 결정 기록
 
-_type: decision · updated: 2026-12-03_
+_type: decision · updated: 2026-12-04_
 
 > 근거가 있는 결정과 2024-06부터의 연혁(마일스톤·설계 전환점)·폐기 목록을 남기며, 결정이 뒤집히면 항목을 지우지
 > 말고 상태를 바꾸고 이력을 덧붙인다.
@@ -990,7 +990,8 @@ _type: decision · updated: 2026-12-03_
     권고는 알림이 잡는다. 켠 직후 `main` 기준으로 14건이 열렸다(2026-12-03 조회): snappy-java 3건(#59로 해소), mariadb-java-client
     3.5.10의 4건(Boot 4.2.0이 관리하는 3.5.11이 수정판 — #58로 해소), logback-core 1.3.14의 6건과 commons-lang3 3.16.0의 1건. 뒤의
     7건은 세 모듈의 `ktlint` configuration(ktlint 도구 classpath)과 buildscript classpath(Spring Boot Gradle 플러그인의 전이)에만 있고
-    runtime·test classpath와 boot jar에는 없다(`dependencies`·`buildEnvironment` 실측). 손대지 않았다.
+    runtime·test classpath와 boot jar에는 없다(`dependencies`·`buildEnvironment` 실측). 의존성은 그대로 두고, 소유자 승인으로
+    알림 7건을 `not_used` 사유와 위 근거 한 문장을 달아 닫았다(2026-12-03 14:40 KST; 2026-12-04 조회 결과 `dismissed` 7건·`fixed` 7건·열린 알림 0).
     보안 업데이트 PR(자동 수정)도 켰다(`PUT /repos/{owner}/{repo}/automated-security-fixes`, 2026-12-03 13:45 KST, 이후 `GET`이
     `enabled: true` — 소유자 결정). 문서상 그 PR의 한도는 버전 PR과 별개(고정 10개)라 열린 버전 PR이 쌓여도 막히지 않는다. 다만
     알림이 있어야 생기므로 이번 9건 같은 `unreviewed` 권고에는 소용이 없고, 오늘 열린 14건은 모두 전이 의존성이거나 도구
@@ -1025,7 +1026,7 @@ _type: decision · updated: 2026-12-03_
     CDC 샘플 compose의 `apache/kafka`는 3.8.1 → 4.4.0이다(#14는 2026-09-21부터 4.3.1을 제안한 채 보류돼 있었다 — 메이저를 넘는 인프라
     이미지라 띄워 보기 전에는 올리지 않았다). 그 compose의 브로커 셋을 4.4.0 이미지로, 환경 변수는 그대로, 호스트 포트·볼륨 없이
     띄웠다: KRaft 쿼럼이 세 voter로 서고, 복제 3 토픽을 만들어 snappy로 쓰고 다른 브로커에서 읽었다. `debezium/connect:3.0.0.Final`을
-    그 브로커에 붙여 보지는 않았다(미확인).
+    그 브로커에 붙여 보지는 않았다(당시 미확인. 2026-12-04에 붙여 커넥터·태스크 `RUNNING`과 CDC를 확인했고 3.7.1로 옮겼다 — #62).
     확인(2026-12-03): 전체 빌드 3,017개 통과(Kotlin 경고 0), 운영 프로파일 jar를 호스트와 새 이미지(arm64) 안에서 띄워
     `/actuator/health` 200, `scripts/mcp-smoke.sh` 통과, 새 이미지의 arm64·amd64에서 Kafka 코덱 프로브(#59) 통과. 상태: 유지.
     근거: `build.gradle.kts`, `gradle/wrapper/gradle-wrapper.properties`, `application/Dockerfile`,
@@ -1033,6 +1034,24 @@ _type: decision · updated: 2026-12-03_
     github.com/slackapi/java-slack-sdk 릴리스 노트(v1.53.0~v1.56.0)와 PR #1676, github.com/FasterXML/jackson 위키 「Jackson Release 3.3」,
     github.com/adoptium/temurin25-binaries 릴리스 목록, Dependabot PR #70의 테스트 로그,
     `application/src/main/resources/cdc/docker-compose/docker-compose.yml`.
+62. **CDC 샘플 compose의 Debezium Connect를 `quay.io/debezium/connect:3.7.1.Final`로 옮기고, 커넥터 스크립트의
+    `database.ssl.mode`를 `disable`로 바꾼다 (2026-12-04).** Docker Hub의 `debezium/connect`는 2024-10-17의 3.0.0.Final에서 멈췄고
+    (저장소 개요가 quay.io로 옮겼다고 적는다), debezium.io 릴리스 페이지는 최신 안정판을 3.7.1.Final로 적고, 보관(archived) 목록 위에 남은 안정 계열은 3.7·3.6·2.7이다(2026-12-04 조회).
+    Connect 런타임은 3.0.0이 Kafka 3.8.0, 3.7.1이 4.3.1이다(`GET /`). 두 이미지를 #61의 4.4.0 브로커 셋(KRaft 3 voter)과 같은
+    `mariadb` 이미지에 붙여 띄웠다(linux/arm64, 호스트 포트 없이). 3.0.0은 스크립트 그대로 등록돼 커넥터·태스크가 `RUNNING`이었고,
+    3.7.1은 `"disabled"`를 HTTP 400("must be one of trust, disable, verify-ca, verify-full")으로 거부한 뒤 `"disable"`로 `RUNNING`이
+    됐다. 3.0.0은 거꾸로 `"disable"`을 거부한다("must be one of verify_identity, disabled, preferred, required, verify_ca") — 두
+    버전에 함께 통하는 값이 없으니 이미지와 스크립트는 같이 바꾼다. outbox 행의 insert·update가 두 버전 모두 CDC 토픽에 나왔고,
+    두 메시지는 `source.version`, `source.snapshot`의 허용값 목록, source 스키마의 `version: 1`만 다르다. 앱 모델(`Envelope`·`Payload`)이 담는
+    `payload.op`·`payload.after`(알 수 없는 필드는 무시)와 after 이미지의 키·타입(`created_at`은 epoch 마이크로초, insert 때
+    `updated_at` null)은 같다. 커넥터가 처음 뜰 때 이미 있던 행은 op `r`(스냅숏)로 오는데 프로세서는 `op`를 보지 않는다. 무태그
+    `mariadb`는 이날 13.1.2로 풀려 3.7의 시험 목록(11.4·11.8·12.3) 밖이지만 두 실행 모두 CDC가 돌았다 — 태그는 그대로 둔다. 앱을
+    띄워 릴레이까지 돌리지는 않았고(파서 계약은 코드·픽스처 대조), 실행한 compose에는 `kafka-ui`·`debezium-ui:2.5`가 없어 두 UI는
+    3.7.1과 함께 띄워 보지 않았다. 3.7.1의 하트비트 토픽(`__debezium-heartbeat.cdc`)도 등록 성공 뒤 토픽 목록을 다시 보지 않아
+    미확인이다. 상태: 유지.
+    근거: `application/src/main/resources/cdc/docker-compose/{docker-compose.yml,debezium/connect_mariadb.sh}`,
+    debezium.io/releases/3.7(Tested versions·Versions), hub.docker.com/r/debezium/connect, quay.io `debezium/connect` 태그 API와
+    매니페스트(linux/amd64·arm64, 2026-12-04 조회), 실측 출력(`.omc/handoffs/2026-12-04-followups/dbz/`, git-ignored).
 
 ## 연혁 — 마일스톤과 전환점
 
@@ -1269,6 +1288,8 @@ git-ignored 계획 문서 `Handoff.md`·`Refactor.md`·`CveBotPlan.md`·`review.
   `BOOT-INF/lib/lz4-java-1.11.4.jar`(2026-11-05)
 - snappy-java 하한(#59)·Dependabot 한도와 보안 알림(#60): `build.gradle.kts`(`snappyJavaVersion`), `infrastructure/build.gradle.kts`(`constraints`),
   `.github/dependabot.yml`, boot jar의 `BOOT-INF/lib/snappy-java-1.1.10.12.jar`(2026-12-03), `Dependabot Updates` 실행 목록(2026-12-03 조회)
+- Debezium Connect 3.7.1(#62): `application/src/main/resources/cdc/docker-compose/{docker-compose.yml,debezium/connect_mariadb.sh}`,
+  두 이미지의 등록 응답·CDC 메시지(`.omc/handoffs/2026-12-04-followups/dbz/`, git-ignored, 2026-12-04)
 - 작업 트리: `.github/workflows/security_check.yaml`, `.github/dependabot.yml`, `.gitleaks.toml`,
   `build.gradle.kts` diff
 

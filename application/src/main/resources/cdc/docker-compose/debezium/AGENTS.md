@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-28 | Updated: 2026-10-01 -->
+<!-- Generated: 2026-08-28 | Updated: 2026-12-04 -->
 
 # cdc/docker-compose/debezium
 
@@ -11,7 +11,7 @@ equivalent manifest for the Kubernetes side.
 ## Key Files
 | File | Description |
 |------|-------------|
-| `connect_mariadb.sh` | `curl -X POST` of a connector JSON to the Connect REST `URL`. Connector `mariadb-event-connector`, class `io.debezium.connector.mariadb.MariaDbConnector`, `database.hostname: mariadb` (compose service name), `database.include.list: code_companion`, `table.include.list: code_companion.outbox_message`, `topic.prefix: cdc`, `heartbeat.interval.ms: 10000`, schema-history topic `schema-history.code_companion.outbox_message`, `database.ssl.mode: disabled`, `column.propagate.source.type: true`, `schema.history.internal.store.only.captured.tables.ddl: true` |
+| `connect_mariadb.sh` | `curl -X POST` of a connector JSON to the Connect REST `URL`. Connector `mariadb-event-connector`, class `io.debezium.connector.mariadb.MariaDbConnector`, `database.hostname: mariadb` (compose service name), `database.include.list: code_companion`, `table.include.list: code_companion.outbox_message`, `topic.prefix: cdc`, `heartbeat.interval.ms: 10000`, schema-history topic `schema-history.code_companion.outbox_message`, `database.ssl.mode: disable` (the Debezium 3.7 value; 3.0 rejected `disable` and needed `disabled` — decision #62), `column.propagate.source.type: true`, `schema.history.internal.store.only.captured.tables.ddl: true` |
 
 ## For AI Agents
 
@@ -28,8 +28,8 @@ equivalent manifest for the Kubernetes side.
   `cdc.code_companion.outbox_message`, which is what `slack.app.mode.cdc.topic` expects in the `local`,
   `dev` and `prod` profiles. Changing `topic.prefix` or capturing a second table changes topic names and
   requires a matching profile change.
-- `database.server.name` is a pre-Debezium-2.0 key kept alongside `topic.prefix`; the 3.0 connector ignores
-  it, so `topic.prefix` is the one that matters.
+- `database.server.name` is a pre-Debezium-2.0 key kept alongside `topic.prefix`; the 3.x connector (3.0.0 and
+  3.7.1 measured 2026-12-04, decision #62) ignores it, so `topic.prefix` is the one that matters.
 - **POST is create-only.** Re-running the script against an existing connector returns HTTP 409; to change a
   running connector use `PUT /connectors/mariadb-event-connector/config` with the `config` object, or delete
   it first. Because the connector config lives in the `DEBEZIUM_CONNECT_CONFIGS` topic, it disappears with
@@ -81,6 +81,6 @@ equivalent manifest for the Kubernetes side.
 - `../../../application-local.yaml` — `slack.app.mode.cdc.topic` must equal the derived topic name
 
 ### External
-Debezium Connect 3.0 REST API, Debezium MariaDB connector, `curl`.
+Debezium Connect 3.7 REST API (`quay.io/debezium/connect:3.7.1.Final`), Debezium MariaDB connector, `curl`.
 
 <!-- MANUAL: Any manually added notes below this line are preserved on regeneration -->
