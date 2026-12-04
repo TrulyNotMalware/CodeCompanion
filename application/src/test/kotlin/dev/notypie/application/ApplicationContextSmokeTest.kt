@@ -54,6 +54,7 @@ import dev.notypie.repository.outbox.dto.MessageDeliveredEvent
 import dev.notypie.repository.outbox.schema.MessageStatus
 import dev.notypie.repository.standup.StandupRepository
 import dev.notypie.schema.createMeetingSchemaWithParticipant
+import dev.notypie.schema.setOutboxStatus
 import io.kotest.assertions.nondeterministic.eventually
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.extensions.ApplyExtension
@@ -80,6 +81,7 @@ import org.springframework.context.ApplicationContext
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.dao.support.PersistenceExceptionTranslator
 import org.springframework.data.repository.findByIdOrNull
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.scheduling.TaskScheduler
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.scheduling.annotation.ScheduledAnnotationBeanPostProcessor
@@ -119,6 +121,7 @@ class ApplicationContextSmokeTest
         private val context: ApplicationContext,
         private val eventPublisher: ApplicationEventPublisher,
         private val transactionTemplate: TransactionTemplate,
+        private val jdbcTemplate: JdbcTemplate,
         private val outboxRepository: MessageOutboxRepository,
         private val askTurnRepository: AgentAskTurnRepository,
         @MockkBean(relaxed = true) private val messageDispatcher: MessageDispatcher,
@@ -422,11 +425,11 @@ class ApplicationContextSmokeTest
                             AgentTurnResult.Failed(code = "smoke", message = "smoke")
                         }
                         val question = createAgentQuestionMessage(channel = basicInfo.channel)
-                        val row =
-                            CodecOutboundMessagePort()
-                                .toRow(message = question, basicInfo = basicInfo)
-                                .apply { updateMessageStatus(status = MessageStatus.SUCCESS) }
-                        outboxRepository.save(row)
+                        val row = CodecOutboundMessagePort().toRow(message = question, basicInfo = basicInfo)
+                        transactionTemplate.executeWithoutResult {
+                            outboxRepository.saveAndFlush(row)
+                            jdbcTemplate.setOutboxStatus(eventId = row.eventId, status = MessageStatus.SUCCESS)
+                        }
 
                         TransactionSynchronizationManager.isActualTransactionActive() shouldBe false
                         eventPublisher.publishEvent(

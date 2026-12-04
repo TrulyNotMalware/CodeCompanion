@@ -1,6 +1,6 @@
 # 이벤트와 아웃박스
 
-_type: architecture · updated: 2026-10-27_
+_type: architecture · updated: 2026-12-04_
 
 > Slack API 호출과 DB 쓰기는 한 트랜잭션으로 묶을 수 없으므로, 아웃바운드 효과는 중립 봉투로 `outbox_message`에
 > 먼저 커밋되고 릴레이(폴링 또는 Debezium CDC)가 배송 시점에 렌더·전송한다. 보장은 at-least-once + 멱등 소비자다.
@@ -109,8 +109,8 @@ _type: architecture · updated: 2026-10-27_
   돌아오지 않으면 24시간 상한에서 `FAILURE`가 된다; 이미 `SUCCESS`인 V7 질문 행에 매달린 미완료 `/ask` 턴은 그 바이너리의 재개 스윕이
   읽지 못해 1시간 뒤 `ABANDONED`가 된다 — V7을 넘는 롤백은 하지 않거나, 하려면 먼저 아웃박스와 미완료 `/ask` 턴을 모두 비운다(결정 #50).
 - 상태(`MessageStatus`): 새 행은 `PENDING`. 폴링·CDC·복구 스윕 모두 `claimPending`/`reclaimStuck`으로
-  `IN_PROGRESS`를 잡고, dispatch 결과를 `completeClaim`으로 `SUCCESS`/`FAILURE`에 기록한다. `INIT`은 어디서도
-  쓰이지 않는다. `FAILURE` 행을 다시 읽는 코드는 없다(재구동은 수동).
+  `IN_PROGRESS`를 잡고, dispatch 결과를 `completeClaim`으로 `SUCCESS`/`FAILURE`에 기록한다. 상태를 바꾸는
+  쓰기는 네이티브 CAS 문뿐이다(엔티티의 `updateMessageStatus`와 쓰이지 않던 `INIT`은 2026-12-04에 지웠다). `FAILURE` 행을 다시 읽는 코드는 없다(재구동은 수동).
 - `attempt_count`(V20)가 **소유권 토큰**이다. claim(`PENDING` → `IN_PROGRESS`)과 reclaim(stuck 행 회수)만
   `attempt_count + 1`을 하며, 둘 다 호출자가 읽은 값을 `WHERE attempt_count = :attemptCount`로 검사하므로
   이긴 쪽은 자기 차례가 `읽은 값 + 1`임을 안다(`OutboxClaim.attempt`). 그 뒤의 모든 쓰기 —
@@ -183,8 +183,8 @@ _type: architecture · updated: 2026-10-27_
 - `SchedulingConfig`가 `@EnableScheduling`을 무조건 켠다. 과거엔 `PoolingPublisherConfig`에만 있어 CDC 모드에서
   `StandupScheduler` 등 모든 `@Scheduled`가 조용히 no-op이었다.
 - `KafkaEventPublisher`는 `isInternal == false`인 이벤트만 Kafka(`event.destination` 토픽, key = `idempotencyKey`,
-  5초 동기 대기)로 보내는데, 현재 모든 `CommandEvent`가 `isInternal = true`라 이 경로는 휴면이다. `ErrorBroadcaster`는
-  모드와 무관하게 `StdoutErrorBroadcaster` 하나뿐이다(`TODO()` 스텁이던 Kafka 구현은 삭제됨).
+  5초 동기 대기)로 보내는데, 현재 모든 `CommandEvent`가 `isInternal = true`라 이 경로는 휴면이다. 주입처가 없던
+  `ErrorBroadcaster`/`StdoutErrorBroadcaster`는 2026-12-04에 지웠다(`TODO()` 스텁이던 Kafka 구현은 그 전에 삭제됨).
 
 ## 멱등성
 
@@ -385,7 +385,7 @@ _type: architecture · updated: 2026-10-27_
 - `infrastructure/src/main/kotlin/dev/notypie/repository/outbox/` 전체 (repository, codec, port, `schema/*`)
 - `infrastructure/src/main/kotlin/dev/notypie/impl/command/` (`SlackOutboundStager`, `OutboundRenderer`,
   `SlackViewOpenDispatcher`, `ApplicationMessageDispatcher`, `KafkaEventPublisher`, `AppEventPublisher`, `event/*`),
-  `impl/retry/RetryService.kt`, `exception/StdoutErrorBroadcaster.kt`
+  `impl/retry/RetryService.kt`
 - `infrastructure/src/main/kotlin/dev/notypie/repository/{standup,meeting,cve}/Jpa*Repository.kt` (CAS·ledger·stamp)
 - `domain/src/main/kotlin/dev/notypie/domain/command/` — `outbound/{OutboundMessage,OutboundMessageStager}.kt`,
   `entity/event/{EventPublisher,Event}.kt`, `dto/CommandBasicInfo.kt`

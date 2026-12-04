@@ -16,6 +16,7 @@ import dev.notypie.repository.outbox.MessageOutboxRepository
 import dev.notypie.repository.outbox.dto.MessageDeliveredEvent
 import dev.notypie.repository.outbox.schema.MessageStatus
 import dev.notypie.repository.outbox.schema.OutboxMessage
+import dev.notypie.schema.setOutboxStatus
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldHaveSize
@@ -26,6 +27,8 @@ import org.springframework.boot.WebApplicationType
 import org.springframework.boot.builder.SpringApplicationBuilder
 import org.springframework.context.ApplicationContextInitializer
 import org.springframework.context.ConfigurableApplicationContext
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.transaction.support.TransactionTemplate
 import java.sql.DriverManager
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
@@ -61,13 +64,18 @@ class AgentTurnShutdownContextTest :
             val service = context.getBean(AgentConverseService::class.java)
             val queued = createAgentConverseRequestEvent()
             val outboxRepository = context.getBean(MessageOutboxRepository::class.java)
+            val transactionTemplate = context.getBean(TransactionTemplate::class.java)
+            val jdbcTemplate = context.getBean(JdbcTemplate::class.java)
 
             fun deliveredQuestion(): OutboxMessage =
-                outboxRepository.save(
-                    CodecOutboundMessagePort()
-                        .toRow(message = createAgentQuestionMessage(), basicInfo = createCommandBasicInfo())
-                        .apply { updateMessageStatus(status = MessageStatus.SUCCESS) },
-                )
+                CodecOutboundMessagePort()
+                    .toRow(message = createAgentQuestionMessage(), basicInfo = createCommandBasicInfo())
+                    .also { row ->
+                        transactionTemplate.executeWithoutResult {
+                            outboxRepository.saveAndFlush(row)
+                            jdbcTemplate.setOutboxStatus(eventId = row.eventId, status = MessageStatus.SUCCESS)
+                        }
+                    }
 
             fun announce(question: OutboxMessage) =
                 context.publishEvent(

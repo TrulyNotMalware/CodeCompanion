@@ -22,8 +22,7 @@ reads one field of the bound `AppConfig`: a `Mode` enum (consumed by `../Consume
 ### Working In This Directory
 - Consumers: `PoolingPublisherConfig` (`OnPollingConsumer`) and `CdcPublisherConfig` (`OnCdcConsumer`)
   choose the `MessageProcessor`; `KafkaEventPublisherConfig` (`OnKafkaEventPublisher`) and
-  `ApplicationEventPublisherConfig` (`OnApplicationEventPublisher`) choose the `EventPublisher`; the
-  `ErrorBroadcaster` is registered regardless of mode. The two pairs are independent axes — CDC + application events is a valid combo.
+  `ApplicationEventPublisherConfig` (`OnApplicationEventPublisher`) choose the `EventPublisher`. The two pairs are independent axes — CDC + application events is a valid combo.
 - Gate an on/off flag of our own beans with a `Condition` here that reads the bound Boolean (as `OnCveEnabled`
   does), not with `@ConditionalOnProperty(havingValue = "true")` or `@ConditionalOnBooleanProperty`: both compare
   the raw string (`equalsIgnoreCase("true")` in Boot 4.2.0 `OnPropertyCondition`), so `yes` / `on` / `1`, which the

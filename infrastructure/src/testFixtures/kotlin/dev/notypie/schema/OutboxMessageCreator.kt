@@ -5,6 +5,7 @@ import dev.notypie.repository.outbox.Transport
 import dev.notypie.repository.outbox.schema.MessageStatus
 import dev.notypie.repository.outbox.schema.OutboxMessage
 import dev.notypie.repository.outbox.schema.OutboxSchemaVersion
+import org.springframework.jdbc.core.JdbcTemplate
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -14,7 +15,6 @@ fun createOutboxMessage(
     publisherId: String = TEST_USER_ID,
     payload: String = "{}",
     createdAt: LocalDateTime = LocalDateTime.now(),
-    status: MessageStatus = MessageStatus.PENDING,
     schemaVersion: Int = OutboxSchemaVersion.V7,
 ): OutboxMessage =
     OutboxMessage(
@@ -25,7 +25,13 @@ fun createOutboxMessage(
         payload = payload,
         createdAt = createdAt,
         schemaVersion = schemaVersion,
-    ).apply { updateMessageStatus(status = status) }
+    )
+
+fun JdbcTemplate.setOutboxStatus(eventId: String, status: MessageStatus) {
+    check(update("UPDATE outbox_message SET status = ? WHERE event_id = ?", status.name, eventId) == 1) {
+        "no outbox row $eventId"
+    }
+}
 
 fun createOutboxColumnMap(
     eventId: String = UUID.randomUUID().toString(),

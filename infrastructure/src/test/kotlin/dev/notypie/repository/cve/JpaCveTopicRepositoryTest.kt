@@ -12,6 +12,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest
+import org.springframework.data.repository.findByIdOrNull
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.TransactionDefinition
@@ -47,7 +48,7 @@ class JpaCveTopicRepositoryTest
                     val failure =
                         shouldThrow<IllegalStateException> {
                             TransactionTemplate(transactionManager).executeWithoutResult {
-                                repository.findByTopicKey(topicKey = "joined-topic")
+                                repository.findByIdOrNull(id = original.id)
                                 CveTopicRepositoryImpl(
                                     jpaCveTopicRepository = repository,
                                     transactionManager = transactionManager,

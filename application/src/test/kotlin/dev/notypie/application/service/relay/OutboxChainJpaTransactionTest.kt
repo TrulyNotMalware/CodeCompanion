@@ -32,6 +32,7 @@ import dev.notypie.repository.outbox.schema.MessageStatus
 import dev.notypie.repository.outbox.schema.OutboxSchemaVersion
 import dev.notypie.repository.outbox.toChainHead
 import dev.notypie.schema.createOutboxMessage
+import dev.notypie.schema.setOutboxStatus
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
 import io.mockk.every
@@ -275,7 +276,8 @@ class OutboxChainJpaTransactionTest :
 
         given("a chain whose next row cannot be inserted") {
             jdbc.update("DELETE FROM outbox_message")
-            val occupiedId = repository.save(createOutboxMessage(status = MessageStatus.SUCCESS)).eventId
+            val occupiedId = repository.save(createOutboxMessage()).eventId
+            jdbc.setOutboxStatus(eventId = occupiedId, status = MessageStatus.SUCCESS)
             val collidingPort =
                 mockk<OutboundMessagePort> {
                     every { toRow(message = any(), basicInfo = any(), transport = any(), continuation = any()) } answers

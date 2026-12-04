@@ -91,10 +91,6 @@ class OutboxMessage(
     @field:Column(name = "status", nullable = false)
     var status: String = MessageStatus.PENDING.name
         protected set
-
-    fun updateMessageStatus(status: MessageStatus) {
-        this.status = status.name
-    }
 }
 
 fun MutableMap<String, Any>.toOutboxMessage(): OutboxMessage =
@@ -122,7 +118,6 @@ internal fun Long.debeziumDateTime(): LocalDateTime {
 }
 
 enum class MessageStatus {
-    INIT,
     FAILURE,
     SUCCESS,
     PENDING,

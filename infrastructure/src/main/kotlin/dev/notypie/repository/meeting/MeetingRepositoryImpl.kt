@@ -3,7 +3,6 @@ package dev.notypie.repository.meeting
 import dev.notypie.domain.meet.dto.MeetingDto
 import dev.notypie.domain.meet.entity.Meeting
 import dev.notypie.domain.meet.entity.RejectReason
-import dev.notypie.exception.meeting.throwIfSchemaNotFound
 import dev.notypie.repository.meeting.schema.MeetingSchema
 import dev.notypie.repository.meeting.schema.toDomainEntity
 import dev.notypie.repository.meeting.schema.toMeetingDto
@@ -25,22 +24,8 @@ open class MeetingRepositoryImpl(
             ).toDomainEntity()
 
     @Transactional(readOnly = true)
-    override fun getMeeting(meetingId: Long): MeetingDto =
-        jpaMeetingRepository
-            .findMeetingWithParticipants(meetingId)
-            ?.toMeetingDto()
-            .throwIfSchemaNotFound(fieldName = "id", fieldValue = meetingId)
-
-    @Transactional(readOnly = true)
     override fun findMeetingId(idempotencyKey: UUID): Long? =
         jpaMeetingRepository.findIdByIdempotencyKey(idempotencyKey = idempotencyKey)
-
-    @Transactional(readOnly = true)
-    override fun getAllMeetingByUserId(userId: String): List<MeetingDto> =
-        jpaMeetingRepository
-            .findAllMeetingByUserId(userId = userId)
-            .map { it.toMeetingDto() }
-            .toList()
 
     @Transactional(readOnly = true)
     override fun getMeetingsByUserIdInRange(
@@ -51,12 +36,6 @@ open class MeetingRepositoryImpl(
         jpaMeetingRepository
             .findMeetingsByUserIdAndDateRange(userId = userId, startAt = startAt, endAt = endAt)
             .map { it.toMeetingDto() }
-            .toList()
-
-    // FIXME direct select from participant table
-    @Transactional(readOnly = true)
-    override fun getParticipants(meetingId: Long): List<String> =
-        getMeeting(meetingId = meetingId).participants.map { it.userId }
 
     @Transactional
     override fun updateParticipantAttendance(
