@@ -28,7 +28,7 @@ tree. `CodeCompanion.kt` is the only file at this level. Its package placement i
 - `@ConfigurationPropertiesScan` is the only thing that registers `AppConfig` (`slack.app`); there is
   no `@EnableConfigurationProperties` anywhere. A new `@ConfigurationProperties` class just needs to
   sit under `dev.notypie`.
-- Keep the class body empty. Cross-cutting enablers (`@EnableAsync`, `@EnableScheduling`,
+- Keep the class body empty. Cross-cutting enablers (`@EnableScheduling`,
   `@EnableKafka`) live on dedicated classes in `application/configurations/` so they can be reasoned
   about and conditionally loaded; do not stack them here.
 - The Docker entrypoint runs the boot jar with `-Dspring.profiles.active=$PROFILE

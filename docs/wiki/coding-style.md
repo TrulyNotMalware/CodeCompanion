@@ -9,9 +9,9 @@ _type: guide · updated: 2026-12-04_
 
 1. **파일 최소화 · 응집성 우선.** 파일을 여럿 만들지 않는다. 쓸데없이 쪼개졌거나 너무 작은 파일은 합친다. 합치기 전에
    두 가지를 본다 — 받는 파일이 같은 이름의 어노테이션을 import하고 있지 않은지(명시적 import가 같은 파일의 선언보다
-   먼저 풀린다. `@Payload`를 import하는 `DebeziumLogTailingProcessor.kt`에 `DebeziumOutboxMessage.kt`의 `data class Payload`를
-   옮기면 `Envelope.payload`가 어노테이션 타입이 되어 `.after`에서 컴파일이 깨진다 — 2026-10-29 실측. 필드를 읽지 않는
-   파일이었다면 조용히 어노테이션 타입으로 컴파일된다), 톱레벨 함수·프로퍼티를 옮기면 그것들이 들어가는 JVM 파일 클래스
+   먼저 풀린다. `@Payload`를 import하는 `DebeziumLogTailingProcessor.kt`에 옛 `DebeziumOutboxMessage.kt`의 `data class Payload`를
+   그대로 옮기면 `Envelope.payload`가 어노테이션 타입이 되어 `.after`에서 컴파일이 깨진다 — 2026-10-29 실측. 필드를 읽지 않는
+   파일이었다면 조용히 어노테이션 타입으로 컴파일된다. 2026-12-04에는 데이터 클래스를 `CdcPayload`로 바꿔 합쳤다), 톱레벨 함수·프로퍼티를 옮기면 그것들이 들어가는 JVM 파일 클래스
    (`XxxKt`)가 달라지므로(클래스 선언은 이름이 그대로다. `SlackMrkdwn.kt`를 `SlackBlockLimits.kt`에 합치면 `SlackMrkdwnKt`가
    사라지고 그 멤버가 `SlackBlockLimitsKt`로 옮겨진다) `@file:JvmName`·`@JvmMultifileClass`·리플렉션·Java 호출자가 없는지.
 2. **Kotlin다운 코드.** 스코프 함수(`let`/`run`/`apply`/`also`/`with`), 고차 함수, DSL을 적극 쓴다. 자체
@@ -37,7 +37,7 @@ _type: guide · updated: 2026-12-04_
 | 리포지토리 3종 | `XxxRepository`(인터페이스 + DTO) / `JpaXxxRepository` / `XxxRepositoryImpl`(`open class`, 변이 메서드 `@Transactional`, 엔티티를 매핑하는 읽기 메서드 `@Transactional(readOnly = true)` — open-in-view를 껐으므로 매핑은 트랜잭션 안에서), 스키마는 `schema/XxxSchema`. 스키마의 변경 가능한 컬럼은 `var ... protected set`이고 바꾸는 길은 행위 메서드(`redefine`, `changeRole`, `cancel` 등)나 CAS 문뿐이다(2026-10-01) |
 | 빈 등록 | 유스케이스 서비스·스케줄러·리스너는 컴포넌트 스캔(`@Service`/`@Component`)으로 등록한다. 모드·기능 플래그로 갈리는 빈(릴레이 처리기·이벤트 발행기, CVE·캘린더·MCP 레인, `@ConditionalOnMissingBean`을 단 에이전트 레인 — 유스케이스 서비스 `AgentConverseService`도 여기)과 인프라 어댑터(저장소 어댑터 팩토리, Slack 파이프라인 어댑터와 `CommandExecutor`, 클라이언트, 실행기)는 `configurations/`(두 모듈)의 명시적 `@Bean`(named argument)으로 등록한다 — `@ConditionalOnBean`과 스캔의 순서 의존을 피하기 위해(예외: 캘린더 스케줄러 둘과 `GoogleOAuthCallbackController`는 스캔 대상에 `@Conditional`을, `SocketModeReceiver`는 `@Profile("local")`을 단다). 2026-10-26 기준 `application`은 스캔 대상 39개 파일, `@Bean` 59개(`configurations/` 56, `security/` 3)다(2026-10-26 정정) |
 | 설정 바인딩 | `@ConfigurationProperties` 클래스는 `application/.../configurations/`에, 메인 클래스의 `@ConfigurationPropertiesScan`이 잡는다 |
-| 시간 | 시간에 의존하는 서비스는 `Clock`을 기본값 없이 생성자로 받고, `@Bean` 팩토리는 컨텍스트의 `Clock` 빈을 넘긴다(2026-10-01). 생성자 기본값은 빈이 있으면 무시되고, 팩토리가 인자를 빼먹으면 조용히 다른 시계를 쓴다. 테스트가 시각을 고정할 수 있어야 한다 |
+| 시간 | 시간에 의존하는 서비스는 `Clock`을 기본값 없이 생성자로 받고, `@Bean` 팩토리는 컨텍스트의 `Clock` 빈을 넘긴다(2026-10-01). 생성자 기본값은 빈이 있으면 무시되고, 팩토리가 인자를 빼먹으면 조용히 다른 시계를 쓴다. 테스트가 시각을 고정할 수 있어야 한다. 예외: `@CreationTimestamp`가 저장 때 덮어쓰는 `createdAt = LocalDateTime.now()` 기본값(`OutboundMessagePort`의 `OutboxMessage` 생성 포함)은 영속되는 값이 아니므로 `Clock`을 주입하지 않는다 |
 | 로깅 | 파일 수준 `private val log = KotlinLogging.logger {}`, 호출은 람다 형태 `log.info { ... }`. `logger`라는 이름은 쓰지 않는다 — `OncePerRequestFilter`·`ResponseEntityExceptionHandler`처럼 `protected logger`(commons-logging)를 가진 Spring 기반 클래스 안에서는 상속 멤버가 파일 수준 `logger`를 가려 `Log.warn(Object)`에 람다 객체가 넘어가고, 로그에는 사유 대신 `…$$Lambda@hash`가 찍힌다(2026-10-01 Slack 서명 필터에서 실제 발생) |
 | Jackson | 모듈 공용 `dev.notypie.common.jsonMapper` 하나를 import한다. 별도 인스턴스는 다른 설정이 꼭 필요한 곳(MCP 전송, 스코프 토큰 코덱)에만 |
 | 트랜잭션 | 경계는 명령 진입점이 연다 — 슬래시 서비스 메서드의 `@Transactional`, 멘션 핸들러의 `TransactionTemplate`, 인터랙션 핸들러의 `PlatformTransactionManager.getTransaction`. 답장 행을 쓰는 `SlackMessageRelayServiceImpl.saveOutboxMessage`는 `@TransactionalEventListener(phase = BEFORE_COMMIT)`(`fallbackExecution` 기본 false)라 그 트랜잭션에 묶이고, 트랜잭션 없이 발행된 답장은 행 없이 조용히 버려진다. DB를 쓰고 답장을 스테이징하는 이벤트 리스너도 서비스 메서드에 `@Transactional`을 건다 — REQUIRED라 진입점 트랜잭션에 합류하고, 경계가 커밋된 뒤 발행되는 모달 열기 실패 이벤트처럼 트랜잭션이 없으면 스스로 연다(2026-10-26 기준 리스너 7곳이 명시했고, 붙이지 않은 리스너는 진입점 트랜잭션에 합류하거나 `StandupSummaryService`처럼 `runInTx`로 스스로 경계를 연다). 그 밖의 DB 접근은 Repository `Impl`(`open class`)의 `@Transactional`이 경계이고, 앰비언트 트랜잭션이 없는 스케줄러·비동기 경로는 `TransactionTemplate.runInTx`로 경계를 명시한다(2026-10-26 정정, 결정 #24) |
@@ -98,8 +98,8 @@ _type: guide · updated: 2026-12-04_
   `service/relay/SlackMessageRelayServiceImpl.kt`(`saveOutboxMessage`), `service/{mention,interaction}/*HandlerImpl.kt`,
   `infrastructure/src/main/kotlin/dev/notypie/impl/command/SlackViewOpenDispatcher.kt`(`ViewOpenDeferral`)
 - `.github/dependabot.yml`
-- 파일 병합 함정(원칙 1, PR #65): `application/src/main/kotlin/dev/notypie/application/service/relay/DebeziumLogTailingProcessor.kt`(`@Payload` import)·
-  `application/src/main/kotlin/dev/notypie/application/service/relay/DebeziumOutboxMessage.kt`(`data class Payload`),
+- 파일 병합 함정(원칙 1, PR #65): `application/src/main/kotlin/dev/notypie/application/service/relay/DebeziumLogTailingProcessor.kt`(`@Payload` import)와
+  옛 `DebeziumOutboxMessage.kt`(`data class Payload`, 2026-12-04 `CdcPayload`로 바꿔 합침),
   `infrastructure/src/main/kotlin/dev/notypie/templates/SlackBlockLimits.kt`(구 `SlackMrkdwn.kt`). 2026-10-29 스크래치 worktree 에서 두 클래스를 옮기고
   `:application:compileKotlin`: `Unresolved reference 'after' on receiver of type 'Payload'`
 - 주석의 의도는 결정 기록으로(원칙 4): 리뷰 G-01(`.omc/handoffs/2026-10-23-full-review/REPORT.md`, git-ignored) — reschedule 모달의

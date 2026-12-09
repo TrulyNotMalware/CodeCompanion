@@ -86,7 +86,6 @@ class CalendarConfiguration(
             setRejectedExecutionHandler(ThreadPoolExecutor.AbortPolicy())
             setWaitForTasksToCompleteOnShutdown(false)
             setAwaitTerminationSeconds(0)
-            initialize()
         }
 
     @Bean

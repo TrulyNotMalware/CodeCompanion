@@ -232,6 +232,7 @@ class CalendarConfigurationTest :
         given("the Google token revoke executor") {
             `when`("two revokes are submitted and neither has finished") {
                 val executor = CalendarConfiguration(appConfig = AppConfig()).googleTokenRevocationExecutor()
+                executor.initialize()
                 val started = CountDownLatch(2)
                 val release = CountDownLatch(1)
                 repeat(2) {

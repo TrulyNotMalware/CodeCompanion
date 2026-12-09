@@ -2,7 +2,6 @@ package dev.notypie.application.common
 
 import dev.notypie.common.jsonMapper
 import dev.notypie.domain.common.IdempotencyData
-import tools.jackson.databind.json.JsonMapper
 import java.security.MessageDigest
 import java.util.UUID
 
@@ -17,16 +16,10 @@ object IdempotencyCreator {
     }
 
     fun create(data: IdempotencyData, currentTimeMillis: Long = System.currentTimeMillis()): UUID =
-        create(data = DefaultIdempotencyDataSerializer.serialize(data = data), currentTimeMillis = currentTimeMillis)
-}
+        create(data = fingerprint(data = data), currentTimeMillis = currentTimeMillis)
 
-object DefaultIdempotencyDataSerializer {
-    private val mapper: JsonMapper = jsonMapper
-
-    fun serialize(data: IdempotencyData): String {
-        val bytes = mapper.writeValueAsBytes(data)
-        val digest = MessageDigest.getInstance("SHA-256")
-        val hashBytes = digest.digest(bytes)
-        return hashBytes.joinToString(separator = "") { "%02x".format(it) }
+    private fun fingerprint(data: IdempotencyData): String {
+        val bytes = jsonMapper.writeValueAsBytes(data)
+        return MessageDigest.getInstance("SHA-256").digest(bytes).toHexString()
     }
 }
