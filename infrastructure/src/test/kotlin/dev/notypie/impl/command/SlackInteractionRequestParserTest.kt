@@ -57,7 +57,7 @@ class SlackInteractionRequestParserTest :
                     printed shouldNotContain TEST_TOKEN
                 }
 
-                then("should parse command detail type from message text") {
+                then("should parse command detail type from the pressed button's value") {
                     result.type shouldBe CommandDetailType.APPROVAL_REQUEST
                     result.idempotencyKey shouldBe idempotencyKey.toString()
                 }
@@ -449,12 +449,13 @@ class SlackInteractionRequestParserTest :
                 }
             }
 
-            `when`("message text contains invalid CommandDetailType") {
+            `when`("the button value contains an invalid CommandDetailType") {
                 val idempotencyKey = UUID.randomUUID()
                 val payload =
                     createBlockActionPayloadJson(
                         idempotencyKey = idempotencyKey,
-                        messageText = "$idempotencyKey, INVALID_TYPE",
+                        buttonValue = "$idempotencyKey, INVALID_TYPE",
+                        messageText = "Approval Requests",
                     )
 
                 then("fails fast on the unknown routing token") {
@@ -464,18 +465,86 @@ class SlackInteractionRequestParserTest :
                 }
             }
 
-            `when`("message text contains routing extras (3rd token meetingId)") {
+            `when`("a message button carries the extras and the message text is a readable fallback") {
+                val idempotencyKey = UUID.randomUUID()
+                val sessionUid = UUID.randomUUID()
+                val routineUid = UUID.randomUUID()
+                val payload =
+                    createBlockActionPayloadJson(
+                        idempotencyKey = idempotencyKey,
+                        buttonValue = "$idempotencyKey,STANDUP_PROMPT,$sessionUid,$routineUid",
+                        messageText = "Daily Standup, 2026-12-09, please fill in",
+                    )
+
+                then("key, type and extras come from the button, and the commas in the text are not tokens") {
+                    val result = parser.parseStringPayload(payload = payload)
+                    result.idempotencyKey shouldBe idempotencyKey.toString()
+                    result.type shouldBe CommandDetailType.STANDUP_PROMPT
+                    result.routingExtras shouldBe listOf(sessionUid.toString(), routineUid.toString())
+                }
+            }
+
+            `when`("a URL-encoded extra arrives in a message button's value") {
                 val idempotencyKey = UUID.randomUUID()
                 val payload =
                     createBlockActionPayloadJson(
                         idempotencyKey = idempotencyKey,
-                        messageText = "$idempotencyKey,${CommandDetailType.SIMPLE_TEXT.name},42",
+                        buttonValue = "$idempotencyKey,MEETING_APPROVAL_REQUEST,%ED%9A%8C%EC%9D%98%2C+1%EC%B0%A8",
+                        messageText = "Approval Requests",
                     )
 
-                then("routingExtras should expose the meetingId token") {
+                then("the extra is decoded back, comma and space included") {
+                    parser.parseStringPayload(payload = payload).routingExtras shouldBe listOf("회의, 1차")
+                }
+            }
+
+            `when`("a notice posted before the token moved keeps its extras in the message text") {
+                val idempotencyKey = UUID.randomUUID()
+                val sessionUid = UUID.randomUUID()
+                val routineUid = UUID.randomUUID()
+                val payload =
+                    createBlockActionPayloadJson(
+                        idempotencyKey = idempotencyKey,
+                        buttonValue = "$idempotencyKey, STANDUP_PROMPT",
+                        messageText = "$idempotencyKey,STANDUP_PROMPT,$sessionUid,$routineUid",
+                    )
+
+                then("the text extends the button's own key and type, so its extras are used") {
                     val result = parser.parseStringPayload(payload = payload)
-                    result.type shouldBe CommandDetailType.SIMPLE_TEXT
-                    result.routingExtras shouldBe listOf("42")
+                    result.type shouldBe CommandDetailType.STANDUP_PROMPT
+                    result.routingExtras shouldBe listOf(sessionUid.toString(), routineUid.toString())
+                }
+            }
+
+            `when`("the message text looks like a token for another key and type") {
+                val idempotencyKey = UUID.randomUUID()
+                val payload =
+                    createBlockActionPayloadJson(
+                        idempotencyKey = idempotencyKey,
+                        buttonValue = "$idempotencyKey, MEETING_APPROVAL_REQUEST",
+                        messageText = "${UUID.randomUUID()},CANCEL_MEETING,${UUID.randomUUID()}",
+                    )
+
+                then("the text is ignored: the pressed button alone decides the route") {
+                    val result = parser.parseStringPayload(payload = payload)
+                    result.idempotencyKey shouldBe idempotencyKey.toString()
+                    result.type shouldBe CommandDetailType.MEETING_APPROVAL_REQUEST
+                    result.routingExtras shouldBe emptyList()
+                }
+            }
+
+            `when`("a non-button action arrives on a message whose text looks like a token") {
+                val payload =
+                    createBlockActionPayloadJson(
+                        actions = multiStaticSelectActionJson(selectedValues = listOf("opt1")),
+                        messageText = "${UUID.randomUUID()},CANCEL_MEETING,${UUID.randomUUID()}",
+                    )
+
+                then("nothing is routed from the text") {
+                    val result = parser.parseStringPayload(payload = payload)
+                    result.idempotencyKey shouldBe ""
+                    result.type shouldBe CommandDetailType.NOTHING
+                    result.routingExtras shouldBe emptyList()
                 }
             }
 
@@ -499,12 +568,13 @@ class SlackInteractionRequestParserTest :
                 }
             }
 
-            `when`("message text is only an idempotencyKey (1 token)") {
+            `when`("the button value is only an idempotencyKey (1 token)") {
                 val idempotencyKey = UUID.randomUUID()
                 val payload =
                     createBlockActionPayloadJson(
                         idempotencyKey = idempotencyKey,
-                        messageText = idempotencyKey.toString(),
+                        buttonValue = idempotencyKey.toString(),
+                        messageText = "Approval Requests",
                     )
 
                 then("type falls back to NOTHING, no throw") {

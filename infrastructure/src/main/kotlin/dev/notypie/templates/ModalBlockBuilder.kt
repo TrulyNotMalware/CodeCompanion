@@ -29,8 +29,17 @@ class ModalBlockBuilder(
             it.text(modalElementBuilder.plainTextObject(text = text))
         }
 
-    fun approvalBlock(approvalContents: ApprovalContents): InteractionLayoutBlock {
-        val interactionPayload = "${approvalContents.idempotencyKey}, ${approvalContents.commandDetailType.name}"
+    fun approvalBlock(approvalContents: ApprovalContents, routingExtras: List<String>): InteractionLayoutBlock {
+        val interactionPayload =
+            routingToken(
+                idempotencyKey = approvalContents.idempotencyKey,
+                commandDetailType = approvalContents.commandDetailType,
+                extras = routingExtras,
+            )
+        require(interactionPayload.length <= SlackBlockLimits.BUTTON_VALUE_MAX_LENGTH) {
+            "routing token of ${interactionPayload.length} characters exceeds Slack's button value limit " +
+                "(${SlackBlockLimits.BUTTON_VALUE_MAX_LENGTH}): type=${approvalContents.commandDetailType}"
+        }
         val approvalButton: InteractiveObject =
             modalElementBuilder.approvalButtonElement(
                 approvalButtonName = approvalContents.approvalButtonName,

@@ -15,7 +15,11 @@ interface SlackTemplateBuilder {
 
     fun simpleTextResponseTemplate(headLineText: String, body: String, isMarkDown: Boolean): LayoutBlocks
 
-    fun approvalTemplate(headLineText: String, approvalContents: ApprovalContents): LayoutBlocks
+    fun approvalTemplate(
+        headLineText: String,
+        approvalContents: ApprovalContents,
+        routingExtras: List<String>,
+    ): LayoutBlocks
 
     fun errorNoticeTemplate(headLineText: String, errorMessage: String, details: String?): LayoutBlocks
 

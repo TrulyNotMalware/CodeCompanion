@@ -16,6 +16,8 @@ object SlackBlockLimits {
     const val OPTION_TEXT_MAX_LENGTH: Int = 75
     const val MAX_OPTIONS: Int = 100
     const val PLAIN_TEXT_INPUT_MAX_LENGTH: Int = 3_000
+    const val BUTTON_VALUE_MAX_LENGTH: Int = 2_000
+    const val FALLBACK_TEXT_MAX_LENGTH: Int = 300
     const val TRUNCATION_MARKER: String = "…(truncated)"
 }
 

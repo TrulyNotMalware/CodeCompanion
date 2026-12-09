@@ -130,13 +130,15 @@ class SlackInteractionRequestParser : InteractionPayloadParser {
 
         val currentAction = parseCurrentAction(blockActionPayload.actions)
         val botId = if (container.isEphemeral) blockActionPayload.apiAppId else blockActionPayload.message.botId
-        val rawEmbeddedText: String =
-            when {
-                container.isEphemeral && currentAction.type.isPrimary -> currentAction.selectedValue
-                container.isEphemeral -> ""
-                else -> blockActionPayload.message.text
+        val buttonValue = if (currentAction.type.isPrimary) currentAction.selectedValue else ""
+        val routingText =
+            if (container.isEphemeral) {
+                buttonValue
+            } else {
+                legacyRoutingText(messageText = blockActionPayload.message?.text, buttonValue = buttonValue)
+                    ?: buttonValue
             }
-        val tokens = rawEmbeddedText.split(",").map { it.trim() }
+        val tokens = routingText.routingTokens()
         val idempotencyKey = tokens.getOrNull(0)?.takeIf { it.isNotBlank() } ?: ""
         val type =
             tokens
@@ -163,6 +165,17 @@ class SlackInteractionRequestParser : InteractionPayloadParser {
             routingExtras = routingExtras,
         )
     }
+
+    // Notices posted before 2026-12-09 carry the extras only in message.text, and "key, TYPE" on the button.
+    private fun legacyRoutingText(messageText: String?, buttonValue: String): String? {
+        val buttonTokens = buttonValue.routingTokens()
+        val textTokens = messageText.orEmpty().routingTokens()
+        val extendsButton =
+            buttonTokens.size == 2 && textTokens.size > 2 && textTokens.subList(0, 2) == buttonTokens
+        return messageText.takeIf { extendsButton }
+    }
+
+    private fun String.routingTokens(): List<String> = split(",").map { it.trim() }
 
     private fun recoverDeliveryChannel(type: CommandDetailType, routingExtras: List<String>): String =
         when (type) {

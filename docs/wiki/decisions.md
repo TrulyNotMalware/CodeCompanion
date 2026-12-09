@@ -854,6 +854,26 @@ _type: decision · updated: 2026-12-09_
     상태: 유지. 근거: `CveInsertIgnoreClaimTest`(`cve_delivery` 문장에서 `IGNORE`를 빼면 실패), `JpaAgendaDispatchRepositoryTest`,
     `repository/cve/AGENTS.md`(main·test), `repository/meeting/AGENTS.md`(main·test).
 
+73. **라우팅 토큰은 버튼 값에 싣고, 메시지 `text`는 사람이 읽는 요약으로 쓴다 (2026-12-09).** `chat.postMessage`의 `text`에
+    `<idempotencyKey>,<CommandDetailType>[,extras]`를 넣고 block_actions 파서가 `message.text`에서 되읽었다. 그런데 블록이 있는
+    메시지의 `text`는 Slack이 알림 미리보기와 블록을 못 그리는 클라이언트에 보여 주는 문자열이다 — 스탠드업 프롬프트는
+    `<uuid>,STANDUP_PROMPT,<uuid>,<uuid>`, 회의 승인 요청은 제목이 `%ED%9A%8C…`로 URL 인코딩된 채 보였다. 이제 승인/거절 버튼이
+    `routingToken(key, type, extras)`를 값으로 갖고(`ModalBlockBuilder.approvalBlock(approvalContents, routingExtras)`, Slack의
+    버튼 값 2,000자를 넘으면 `require`로 거부), 게시·임시 메시지의 `text`는 블록에서 뽑은 `fallbackText()`(헤더·섹션 텍스트,
+    300자)다. 파서는 임시 메시지와 똑같이 **눌린 버튼의 값**으로만 라우팅한다. 버튼이 아닌 액션은 아무것도 라우팅하지 않는다 —
+    지금 게시 메시지에 버튼 아닌 인터랙티브 요소는 없다.
+    - **이전 알림.** 변경 전에 올라간 알림은 버튼에 `key, TYPE`만 있고 extras는 `text`에만 있다. `legacyRoutingText`가 `text`를
+      쓰는 조건은 "버튼 값이 정확히 두 토큰이고, `text`가 그 두 토큰으로 시작하면서 더 길다"뿐이다. 사용자가 영향을 줄 수 있는
+      문자열(제목 등)이 라우트를 고르지 못하게 하려는 것이다. 답할 수 있는 이전 알림이 없어지면 지운다(스탠드업 프롬프트는
+      컷오프, 회의 승인은 회의 시각이 지나면 끝난다).
+    - **롤백.** 이 변경 뒤에 올라간 알림은 이전 버전의 파서가 처리하지 못한다(읽을 수 있는 `text`를 토큰으로 읽는다). 롤백하면
+      그 사이의 승인 요청·스탠드업 프롬프트 버튼이 동작하지 않는다.
+    - **확인하지 못한 것.** 실제 워크스페이스에서 알림 미리보기가 어떻게 보이는지는 이 변경에서 확인하지 않았다(테스트는 게시
+      본문과 파서 왕복까지다). 배포 전에 DM 알림 한 건으로 확인한다.
+    상태: 유지. 근거: `templates/RoutingToken.kt`, `SlackApiEventConstructor.kt`, `SlackInteractionRequestParser.kt`,
+    `ViewSubmissionChannelRoutingRegressionTest`("a rendered approval notice's own buttons and text come back as block_actions"),
+    `SlackInteractionRequestParserTest`, `RoutingTokenTest`, `ModalBlockBuilderTest`.
+
 ## 빌드·런타임
 
 19. **`io.spring.dependency-management` 플러그인을 쓰지 않는다.** 이유: BOM 버전(kotlinx-coroutines 등)을

@@ -25,6 +25,7 @@ import dev.notypie.impl.command.event.SlackEventPayload
 import dev.notypie.impl.command.event.toMessageTypeByTargetUser
 import dev.notypie.templates.SlackTemplateBuilder
 import dev.notypie.templates.dto.LayoutBlocks
+import dev.notypie.templates.fallbackText
 import okhttp3.FormBody
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -116,6 +117,7 @@ class SlackApiEventConstructor(
             templateBuilder.approvalTemplate(
                 headLineText = approvalContents.headLineText,
                 approvalContents = approvalContents,
+                routingExtras = routingExtras,
             )
         return buildMessage(
             commandBasicInfo = commandBasicInfo,
@@ -123,7 +125,6 @@ class SlackApiEventConstructor(
             layout = layout,
             replaceOriginal = false,
             targetUserId = targetUserId,
-            routingExtras = routingExtras,
         )
     }
 
@@ -496,7 +497,6 @@ class SlackApiEventConstructor(
         layout: LayoutBlocks,
         replaceOriginal: Boolean,
         targetUserId: String? = null,
-        routingExtras: List<String> = emptyList(),
         threadTs: String? = null,
     ): SendSlackMessageEvent {
         val messageType = toMessageTypeByTargetUser(targetUserId = targetUserId)
@@ -511,10 +511,7 @@ class SlackApiEventConstructor(
                             chatPostMessageBuilder(
                                 channel = commandBasicInfo.channel,
                                 blocks = layout.template,
-                                idempotencyKey = commandBasicInfo.idempotencyKey,
-                                commandDetailType = commandDetailType,
                                 targetUserId = targetUserId,
-                                routingExtras = routingExtras,
                                 threadTs = threadTs,
                             ),
                     ),
@@ -544,8 +541,6 @@ class SlackApiEventConstructor(
                             chatPostEphemeralBuilder(
                                 channel = commandBasicInfo.channel,
                                 blocks = layout.template,
-                                idempotencyKey = commandBasicInfo.idempotencyKey,
-                                commandDetailType = commandDetailType,
                                 userId = targetUserId ?: commandBasicInfo.publisherId,
                             ),
                     ),
@@ -647,54 +642,26 @@ class SlackApiEventConstructor(
         }
 
     private fun chatPostMessageBuilder(
-        commandDetailType: CommandDetailType,
-        idempotencyKey: UUID,
         channel: String,
         blocks: List<LayoutBlock>,
         targetUserId: String? = null,
-        routingExtras: List<String> = emptyList(),
         threadTs: String? = null,
     ) = ChatPostMessageRequest
         .builder()
         .channel(targetUserId ?: channel)
-        .text(
-            buildRoutingText(
-                idempotencyKey = idempotencyKey,
-                commandDetailType = commandDetailType,
-                routingExtras = routingExtras,
-            ),
-        ).blocks(blocks)
+        .text(blocks.fallbackText())
+        .blocks(blocks)
         .threadTs(threadTs)
         .build()
 
-    // Parser splits this text on ","; every extra must be URL-encoded or embedded commas break tokenizing.
-    private fun buildRoutingText(
-        idempotencyKey: UUID,
-        commandDetailType: CommandDetailType,
-        routingExtras: List<String>,
-    ): String {
-        val prefix = "$idempotencyKey,${commandDetailType.name}"
-        if (routingExtras.isEmpty()) return prefix
-        val encoded =
-            routingExtras.joinToString(",") {
-                java.net.URLEncoder.encode(it, java.nio.charset.StandardCharsets.UTF_8)
-            }
-        return "$prefix,$encoded"
-    }
-
-    private fun chatPostEphemeralBuilder(
-        commandDetailType: CommandDetailType,
-        idempotencyKey: UUID,
-        channel: String,
-        blocks: List<LayoutBlock>,
-        userId: String,
-    ) = ChatPostEphemeralRequest
-        .builder()
-        .channel(channel)
-        .text("$idempotencyKey, ${commandDetailType.name}")
-        .blocks(blocks)
-        .user(userId)
-        .build()
+    private fun chatPostEphemeralBuilder(channel: String, blocks: List<LayoutBlock>, userId: String) =
+        ChatPostEphemeralRequest
+            .builder()
+            .channel(channel)
+            .text(blocks.fallbackText())
+            .blocks(blocks)
+            .user(userId)
+            .build()
 
     private fun chatUpdateBuilder(
         channel: String,

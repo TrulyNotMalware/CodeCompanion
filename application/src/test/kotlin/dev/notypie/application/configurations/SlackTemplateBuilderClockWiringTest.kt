@@ -53,11 +53,23 @@ class SlackTemplateBuilderClockWiringTest :
             val approval = createApprovalContents(publisherId = TEST_USER_ID)
 
             `when`("an approval renders twice, the Clock passes the 30-minute profile TTL, and it renders again") {
-                templateBuilder.approvalTemplate(headLineText = "Approval", approvalContents = approval)
-                templateBuilder.approvalTemplate(headLineText = "Approval", approvalContents = approval)
+                templateBuilder.approvalTemplate(
+                    headLineText = "Approval",
+                    approvalContents = approval,
+                    routingExtras = emptyList(),
+                )
+                templateBuilder.approvalTemplate(
+                    headLineText = "Approval",
+                    approvalContents = approval,
+                    routingExtras = emptyList(),
+                )
                 val lookupsBeforeExpiry = profileLookups.get()
                 clock.advance(by = Duration.ofMinutes(31L))
-                templateBuilder.approvalTemplate(headLineText = "Approval", approvalContents = approval)
+                templateBuilder.approvalTemplate(
+                    headLineText = "Approval",
+                    approvalContents = approval,
+                    routingExtras = emptyList(),
+                )
 
                 then("the second render hits the cache and the expiry on that Clock asks users.profile.get again") {
                     lookupsBeforeExpiry shouldBe 1

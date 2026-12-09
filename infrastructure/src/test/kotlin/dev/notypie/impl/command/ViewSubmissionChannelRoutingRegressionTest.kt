@@ -2,6 +2,7 @@ package dev.notypie.impl.command
 
 import com.slack.api.model.block.ActionsBlock
 import com.slack.api.model.block.InputBlock
+import com.slack.api.model.block.LayoutBlock
 import com.slack.api.model.block.element.BlockElement
 import com.slack.api.model.block.element.ButtonElement
 import com.slack.api.model.block.element.ConversationsSelectElement
@@ -16,6 +17,7 @@ import com.slack.api.util.json.GsonFactory
 import dev.notypie.domain.TEST_USER_ID
 import dev.notypie.domain.command.authorization.UserRole
 import dev.notypie.domain.command.createCommandBasicInfo
+import dev.notypie.domain.command.dto.modals.ApprovalContents
 import dev.notypie.domain.command.dto.response.CommandOutput
 import dev.notypie.domain.command.entity.CommandDetailType
 import dev.notypie.domain.command.entity.InteractionCommand
@@ -29,9 +31,14 @@ import dev.notypie.domain.command.outbound.ModalForm
 import dev.notypie.domain.command.outbound.OutboundMessage
 import dev.notypie.domain.command.outbound.ResponseReplaceHandle
 import dev.notypie.domain.command.outbound.TopicOption
+import dev.notypie.domain.command.outbound.UserRef
 import dev.notypie.domain.meet.createMeetingDto
+import dev.notypie.impl.command.dto.SlackUserProfileDto
 import dev.notypie.impl.command.event.OpenViewEvent
+import dev.notypie.impl.command.event.PostEventPayloadContents
 import dev.notypie.impl.command.event.createOpenViewEvent
+import dev.notypie.impl.command.slack.ActionElementTypes
+import dev.notypie.impl.command.slack.InteractionPayload
 import dev.notypie.templates.AddParticipantModalIds
 import dev.notypie.templates.ButtonType
 import dev.notypie.templates.CveSubscriptionModalIds
@@ -53,6 +60,9 @@ import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.string.shouldStartWith
 import io.kotest.matchers.types.shouldBeInstanceOf
+import io.mockk.every
+import io.mockk.mockk
+import org.springframework.web.client.RestClientException
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
@@ -488,6 +498,129 @@ class ViewSubmissionChannelRoutingRegressionTest :
                     open.form.shouldBeInstanceOf<ModalForm.Reschedule>().currentStartAt shouldBe meetingStartAt
                     modalJson shouldContain "\"initial_date\":\"2099-11-03\""
                     modalJson shouldContain "\"initial_time\":\"10:00\""
+                }
+            }
+        }
+
+        given("a rendered approval notice's own buttons and text come back as block_actions") {
+            val profileRequester = mockk<RestRequester>()
+            every {
+                profileRequester.safeGet(
+                    uri = any(),
+                    authorizationHeader = any(),
+                    responseType = SlackUserProfileDto::class.java,
+                    uriVariables = any(),
+                )
+            } returns Result.failure(RestClientException("profile lookup is not part of this spec"))
+            val renderer =
+                SlackOutboundRenderer(
+                    slackEventBuilder =
+                        SlackApiEventConstructor(
+                            templateBuilder = createModalTemplateBuilder(restRequester = profileRequester),
+                        ),
+                )
+            val basicInfo = createCommandBasicInfo()
+
+            fun renderedBody(message: OutboundMessage.Approval): Map<String, Any> =
+                renderer
+                    .render(message = message, basicInfo = basicInfo)
+                    .shouldBeInstanceOf<PostEventPayloadContents>()
+                    .body
+
+            fun clickEachButton(body: Map<String, Any>): List<InteractionPayload> =
+                GsonFactory
+                    .createSnakeCase()
+                    .fromJson(body.getValue("blocks").toString(), Array<LayoutBlock>::class.java)
+                    .filterIsInstance<ActionsBlock>()
+                    .single()
+                    .elements
+                    .filterIsInstance<ButtonElement>()
+                    .map { button ->
+                        parser.parseStringPayload(
+                            payload =
+                                createBlockActionPayloadJson(
+                                    buttonType = ButtonType.valueOf(button.style.uppercase()),
+                                    buttonValue = button.value,
+                                    messageText = body.getValue("text").toString(),
+                                ),
+                        )
+                    }
+
+            `when`("a standup prompt carries the session and routine ids as extras") {
+                val sessionUid = UUID.randomUUID()
+                val routineUid = UUID.randomUUID()
+                val body =
+                    renderedBody(
+                        message =
+                            OutboundMessage.Approval(
+                                target = ConversationTarget(id = "D_MEMBER"),
+                                recipient = UserRef(id = "U_MEMBER"),
+                                approval =
+                                    ApprovalContents(
+                                        headLineText = "Daily Standup — 2026-12-09",
+                                        reason = "Daily Standup",
+                                        publisherId = basicInfo.publisherId,
+                                        approvalButtonName = "Fill in standup",
+                                        rejectButtonName = "Skip",
+                                        idempotencyKey = sessionUid,
+                                        commandDetailType = CommandDetailType.STANDUP_PROMPT,
+                                    ),
+                                routingExtras = listOf(sessionUid.toString(), routineUid.toString()),
+                            ),
+                    )
+                val clicks = clickEachButton(body = body)
+
+                then("the posted text is the readable headline and holds no routing token") {
+                    val text = body.getValue("text").toString()
+                    text shouldStartWith "Daily Standup — 2026-12-09"
+                    text shouldNotContain sessionUid.toString()
+                    text shouldNotContain CommandDetailType.STANDUP_PROMPT.name
+                }
+
+                then("Fill in and Skip both route to the prompt with the session and routine ids") {
+                    clicks.map { it.currentAction.type } shouldBe
+                        listOf(ActionElementTypes.APPLY_BUTTON, ActionElementTypes.REJECT_BUTTON)
+                    clicks.forEach { click ->
+                        click.type shouldBe CommandDetailType.STANDUP_PROMPT
+                        click.idempotencyKey shouldBe sessionUid.toString()
+                        click.routingExtras shouldBe listOf(sessionUid.toString(), routineUid.toString())
+                    }
+                }
+            }
+
+            `when`("a meeting approval carries a title with a comma, a space and non-ASCII text") {
+                val meetingKey = UUID.randomUUID()
+                val body =
+                    renderedBody(
+                        message =
+                            OutboundMessage.Approval(
+                                target = ConversationTarget(id = "D_PARTICIPANT"),
+                                recipient = UserRef(id = "U_PARTICIPANT"),
+                                approval =
+                                    ApprovalContents(
+                                        reason = "meeting request",
+                                        subTitle = "회의, 1차",
+                                        publisherId = basicInfo.publisherId,
+                                        idempotencyKey = meetingKey,
+                                        commandDetailType = CommandDetailType.MEETING_APPROVAL_REQUEST,
+                                    ),
+                            ),
+                    )
+                val clicks = clickEachButton(body = body)
+
+                then("the title reaches the reader whole, as the first extra") {
+                    clicks.forEach { click ->
+                        click.type shouldBe CommandDetailType.MEETING_APPROVAL_REQUEST
+                        click.idempotencyKey shouldBe meetingKey.toString()
+                        click.routingExtras shouldBe listOf("회의, 1차")
+                    }
+                }
+
+                then("the posted text shows the title readably instead of its URL-encoded form") {
+                    val text = body.getValue("text").toString()
+                    text shouldContain "회의, 1차"
+                    text shouldNotContain "%"
+                    text shouldNotContain meetingKey.toString()
                 }
             }
         }

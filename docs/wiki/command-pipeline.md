@@ -31,8 +31,10 @@ CommandExecutor.drainIntents() ─┬─ CommandIntent ──▶ SlackIntentReso
   본다. `DomainLayeringGuardTest`가 도메인 소스의 `responseUrl`/`triggerId` 식별자와 Slack SDK·Jackson import를 막는다.
 - 멘션의 rich_text 순회는 `SlackMentionMapper`가 맡는다. `authorizations`에서 봇 id를 얻어 멘션 목록에서 빼고 텍스트를
   공백으로 쪼갠다. `hasCommandStructure`는 "지원하지 않는 형식"과 "빈 명령"을 구분하기 위한 플래그다.
-- 인터랙션 라우팅 토큰은 `idempotencyKey,CommandDetailType,extras...` 문자열이며 메시지 텍스트·버튼 값·모달
-  `private_metadata`에 실려 돌아온다. 파서는 `CommandDetailType.valueOf`로 **fail-fast** 파싱한다.
+- 인터랙션 라우팅 토큰은 `idempotencyKey,CommandDetailType,extras...` 문자열이며 버튼 값과 모달
+  `private_metadata`에 실려 돌아온다. 파서는 `CommandDetailType.valueOf`로 **fail-fast** 파싱한다. 메시지의 `text`는
+  토큰이 아니라 알림에 보이는 요약(`fallbackText()`)이다(2026-12-09, 결정 #73) — 그 전에 올라간 알림만 `text`에서 extras를
+  되읽는다.
 - `view_submission`에는 채널이 없다. `recoverDeliveryChannel`이 reschedule/add-participant 제출에서만 `private_metadata`의
   채널을 되살리고, 그 외 플로우는 `InboundSubmission`의 명명 필드(`noticeChannel`, `commandChannel`)로 업무 채널을 받는다.
 - `SlackInboundMapper.buildSubmission`이 플로우별 typed `InboundSubmission`을 한 번 만들어 주므로 컨텍스트는 해석

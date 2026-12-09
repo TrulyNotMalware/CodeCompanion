@@ -407,6 +407,7 @@ class ModalTemplateBuilderTest :
                     templateBuilder.approvalTemplate(
                         headLineText = "Approval Request",
                         approvalContents = testApprovalContents,
+                        routingExtras = emptyList(),
                     )
 
                 then("interactionStates should contain approval and reject states") {
@@ -447,6 +448,7 @@ class ModalTemplateBuilderTest :
                     templateBuilder.approvalTemplate(
                         headLineText = "Approval Request",
                         approvalContents = testApprovalContents.copy(subTitle = "Sprint Planning"),
+                        routingExtras = emptyList(),
                     )
 
                 then("the title section is rendered between the publisher and the buttons") {
@@ -478,6 +480,7 @@ class ModalTemplateBuilderTest :
                     createModalTemplateBuilder(restRequester = profileRequester).approvalTemplate(
                         headLineText = "Approval Request",
                         approvalContents = testApprovalContents.copy(subTitle = "<!channel> <https://evil.example|x>"),
+                        routingExtras = emptyList(),
                     )
 
                 then("both are escaped") {
@@ -510,6 +513,7 @@ class ModalTemplateBuilderTest :
                     degradedBuilder.approvalTemplate(
                         headLineText = "Approval Request",
                         approvalContents = testApprovalContents,
+                        routingExtras = emptyList(),
                     )
 
                 then("the message still renders, naming the publisher by mention and without a thumbnail") {
