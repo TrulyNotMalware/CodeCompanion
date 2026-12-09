@@ -1,6 +1,6 @@
 # 기술 결정 기록
 
-_type: decision · updated: 2026-12-04_
+_type: decision · updated: 2026-12-09_
 
 > 근거가 있는 결정과 2024-06부터의 연혁(마일스톤·설계 전환점)·폐기 목록을 남기며, 결정이 뒤집히면 항목을 지우지
 > 말고 상태를 바꾸고 이력을 덧붙인다.
@@ -68,7 +68,9 @@ _type: decision · updated: 2026-12-04_
     `reclaimStuck`으로 다시 잡아 보낸다)뿐이다. `'%"Schedule"%'`는 값이 "Schedule"인 텍스트 필드에도 걸리므로 판별자째 찾는다.
     같은 정리에서 호출자 없는 템플릿 코드(라디오 버튼·확인 대화상자·`cancelMeetingActionsBlock`·`RESCHEDULE_BLOCK_ID`,
     `approvalTemplate`의 안 쓰던 인자 둘)와 파싱 모델(`impl/command/slack/`)의 `Container.messageTime`·`InteractionPayload.isCompleted()`·
-    `ActionElementTypes.RADIO_BUTTONS`를 지웠다. `message_ts`가 없는 `block_actions`는 이제 NPE 대신 `messageTs = null`로 파싱된다.
+    `ActionElementTypes.RADIO_BUTTONS`를 지웠다. 채널·메시지가 있는 `block_actions`에서 `message_ts`가 빠져도 이제 NPE 대신
+    `messageTs = null`로 파싱된다. 모달 안에서 온 `block_actions`(`container.type = view`)는 `channel`·`message`가 없어 여전히
+    `channel.id`·`message.botId`에서 실패하지만, 지금 모달은 모두 input 블록만 써서 그런 payload가 오지 않는다(2026-12-09 보완).
     상태: 유지. 근거: `OutboundMessageCodecTest`, `SlackInteractionRequestParserTest`, `MessageOutboxRepository.kt`(재조회 상태),
     2026-12-04 후속 triage A-09·I-12·G-12(`.omc/handoffs/2026-12-04-followups/TRIAGE.md`, git-ignored).
 67. **`ApprovalContents.time`을 지운다 — 옛 outbox 행은 그대로 읽힌다 (2026-12-04).**
@@ -110,7 +112,8 @@ _type: decision · updated: 2026-12-04_
     사용자 지정 recoverer를 단 `FailedRecordTracker`는 회수 성공을 기록하지 않고, `DeadLetterPublishingRecoverer`는 DLT 게시 성공을
     DEBUG로만 남긴다. 그래서 그 ERROR는 DLT 게시가 성공한 `Exception` 경로에서 INFO 이상의 유일한 로그다(`logRecoveryRecord`의
     INFO 회수 로그는 기본 꺼짐). `OutboxMessageTest`가 그 ERROR 한 줄을, `DebeziumLogTailingProcessorTest`가 실제 `cdcErrorHandler`와
-    `cdcDeadLetterRecoverer`를 붙인 `KafkaMessageListenerContainer`에서 ERROR가 그것 하나뿐임을 고정한다. `eventId`가 UUID가 아닌
+    `cdcDeadLetterRecoverer`를 붙인 `KafkaMessageListenerContainer`의 소비자 스레드에서 ERROR가 그것 하나뿐임을 고정한다
+    (ROOT 로거로 잡되 테스트 JVM의 다른 스레드 로그는 세지 않는다, 2026-12-09). `eventId`가 UUID가 아닌
     `CdcRecordParseException`은 같은 경로에서 INFO 이상 로그가 하나도 없다 — 후속: `PoisonOnlyDeadLetterRecoverer`의 poison
     분기에서 cause를 단 ERROR를 한 줄 남기고(`ListenerErrorException`은 리스너가 이미 남기므로 제외), 그 뒤에 J-04대로
     `toOutboxMessage()`의 로그를 뺀다. 상태: 유지.

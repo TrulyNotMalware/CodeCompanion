@@ -189,7 +189,7 @@ class IdempotencyCreatorTest :
             }
         }
 
-        given("IdempotencyCreator.create with IdempotencyData") {
+        given("the IdempotencyData fingerprint behind IdempotencyCreator.create") {
             val timeMillis = 1000L
 
             `when`("called twice with the same data in one time window") {
