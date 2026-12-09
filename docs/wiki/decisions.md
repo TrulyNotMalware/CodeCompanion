@@ -122,6 +122,42 @@ _type: decision · updated: 2026-12-09_
     spring-kafka 4.2.0 `FailedRecordTracker`·`DeadLetterPublishingRecoverer`(`javap`), 2026-12-04 후속 triage
     (`.omc/handoffs/2026-12-04-followups/TRIAGE.md` K-09·H-10·J-04·P-15c, git-ignored).
 
+77. **쓰기만 하고 읽지 않던 `CommandType`·`replaceOriginal`·`Status.IN_PROGRESSED`와 호출자 없는 HTTP 동사·YAML 키를 지운다 (2026-12-09).**
+    지운 것은 여섯 묶음이다. (1) `CommandType`(`SIMPLE`/`PIPELINE`/`RESPONSE`/`EXTERNAL_API`)과 그것을 나르던 배관 전부 —
+    `CommandContext.commandType`·`parseCommandType()`(override 스물넷), `CommandOutput.commandType`과 `fail`/`success`의
+    인자, 디스패처 `successOutput`·`buildCommandOutputFromResponse`의 인자. 모든 경로가 값을 채웠지만 읽는 프로덕션 코드는 없었다.
+    `CommandOutput`은 직렬화되지 않으므로(아웃박스에 실리는 것은 `CommandDetailType`) 저장된 행과의 호환 문제는 없다. 파일은
+    `entity/CommandType.kt`에서 `entity/CommandDetailType.kt`로 이름을 바꿨다. (2) 만드는 곳이 없던 `Status.IN_PROGRESSED`와 부르는
+    곳이 없던 `Status.isOk`. (3) `PostEventPayloadContents.replaceOriginal` — 생성 지점 전부가 `false`였고 읽는 곳이 없었다.
+    `response_url` 응답의 `replace_original`은 유일한 호출자가 `replaceOriginalText`인 `buildActionResponse`가 `true`로 고정하고,
+    `SlackApiEventConstructorTest`가 본문의 그 값을 확인한다. (4) `RestRequester`의 `safePost`·`safePut`·`safePatch`·`safeDelete`,
+    던지는 `get`·`post`·`put`·`patch`·`delete`, `bodyOrThrow`·`getBodyOrNull`·`onHttpSuccess`·`onHttpFailure`, `RestClientRequester`의
+    `authorization` 생성자 인자. 프로덕션 호출은 `safeGet` 둘(`users.profile.get`, `users.info`)뿐이다. 로그 문구의 동사 표기가
+    `RestClient` 내부 클래스 이름에서 `GET`으로 바뀐다. (5) 쓰는 스펙이 없던 테스트 픽스처 `isSame`·`shouldMatchExpected`·
+    `TestValidationData`. (6) 프로파일 YAML의 `server.servlet.session.timeout`(HTTP 세션을 만드는 코드가 없다),
+    `management.endpoint.logfile.external-file`(`logfile` 엔드포인트를 노출하는 프로파일도, 로그 파일을 쓰는 프로파일도 없다),
+    `path-mapping.httptrace`(Boot 4.2.0의 actuator jar에 `httptrace` 엔드포인트가 없다 — `HttpExchangesEndpoint`만 있다),
+    `loggers`를 노출하지 않는 `dev`·`prod`의 `path-mapping.loggers`. `local`은 그 엔드포인트를 노출하므로 `loggers: logs`를 둔다.
+    이유: 값이 채워지는 것을 보고 "어딘가에서 쓰인다"고 읽게 되는 코드였다 — 컨텍스트를 새로 만들 때마다 `SIMPLE`과 `PIPELINE` 중
+    무엇인지 고르게 했지만 그 선택은 어디에도 닿지 않았다.
+    **지우지 않은 것.** 같은 분석이 후보로 올렸으나 읽어 보니 죽은 코드가 아니었거나 범위가 다른 것들이다.
+    서브커맨드 인자 검증(`requiresArguments`·`minRequiredArgs`·`validateArguments`·`SUBCOMMAND_NOT_VALID`)은 지금 켠 서브커맨드가
+    없을 뿐 `Command.createSubCommand`에서 도달하고, `CommandTest`가 probe enum으로 고정하며 `entity/slash/AGENTS.md`가 정책으로
+    적는다. `InteractionCommand.Route.subCommandDefinition`은 `InteractionCommandTest`가 고정하는 exhaustive `when`의 일부다.
+    `LayoutBlocks.interactionStates`는 `ModalElementBuilder`·`ModalBlockBuilder`·DSL에 걸쳐 있고 `ModalTemplateBuilderTest` 단언
+    여덟 개의 관찰점이라 지우려면 그 스펙을 직렬화된 view 기준으로 다시 써야 한다 — 따로 할 리팩터다. `SendSlackMessageEvent`
+    래퍼는 application 스펙 일곱 파일이 스물아홉 곳에서 참조한다. sidecar DTO의 `cacheReadInputTokens`·`cacheCreationInputTokens`는
+    읽지 않아도 wire 형식의 일부다.
+    함께 코드와 어긋나 있던 문서 다섯 곳을 고쳤다: `controllers/AGENTS.md`가 적던 `SLACK_REQUEST_PATHS`(실제 이름은
+    `SLACK_PATH_PREFIXES`), `templates/AGENTS.md`의 "키 순서는 동작"(`jsonMapper`의 `ORDER_MAP_ENTRIES_BY_KEYS`가 키를 정렬하므로
+    빌더 호출 순서는 JSON에 닿지 않는다 — `modal { callbackId; title }`을 직렬화해 확인), `dto/response/AGENTS.md`의
+    "`IN_PROGRESSED`는 `ApprovalCallbackContext`의 집계에 쓰인다"(참조가 없었다), 루트 `AGENTS.md`의 파일 수(245 → 246),
+    `resources/AGENTS.md`·`db/AGENTS.md`의 마이그레이션 범위(`V28` → `V29`).
+    확인(2026-12-09, 툴체인만 JDK 21로 낮춘 `./gradlew build`): 세 모듈이 경고 없이 컴파일되고 테스트 2,990개가 통과한다
+    (지운 단언만큼 줄었다). Temurin 25에서의 실행과 프로파일을 띄운 확인은 하지 않았다. 상태: 유지.
+    근거: `CommandOutput.kt`, `CommandContext.kt`, `Status.kt`, `SlackEventPayloads.kt`, `SlackApiEventConstructor.kt`,
+    `RestRequester.kt`, `RestClientRequesterTest`, `application-{local,dev,prod}.yaml`.
+
 ## 권한과 AI
 
 13. **역할 계층 `user ⊂ ai_user ⊂ developer ⊂ admin`, 멘션 경로만 게이트(보완: 2026-10-12부터 `/ask`도).** 슬래시·인터랙션은 BASIC 전용이라
@@ -1354,6 +1390,8 @@ git-ignored 계획 문서 `Handoff.md`·`Refactor.md`·`CveBotPlan.md`·`review.
 | Refactor 4g "outbox transport 컬럼" | 연기 → Phase 8b에 흡수 | Discord 착수 전까지 미루려 했으나 사용자 결정으로 일괄 처리 |
 | `MessageContent.Schedule`·`TimeScheduleInfo`와 일정 알림 템플릿 | `dc2b9044`(#11, 2026-08-25 squash) → 2026-12-04 | 만드는 곳이 없는 outbox 내용 타입. 남은 행은 디코드 실패 → `FAILURE`. 배포 전 `PENDING`/`IN_PROGRESS` 행 확인(결정 #65) |
 | `ApprovalContents.time` | `2c347f69`(2024-07) → 2026-12-04 | 읽는 곳 없음, `now()` 기본값이 동등성을 깨뜨림. 옛 행의 `time` 키는 코덱이 무시(결정 #67) |
+| `CommandType`·`CommandOutput.commandType`·`parseCommandType()` | → 2026-12-09 | 모든 컨텍스트가 채우고 아무도 읽지 않음(결정 #77) |
+| `RestRequester`의 `safeGet` 밖 동사와 `bodyOrThrow` 계열 | → 2026-12-09 | 스펙 말고는 호출자 없음(결정 #77) |
 
 미착수로 남은 것: MCP 쓰기 도구(Phase 2, 설계만), 2nd transport(Discord — `Transport.DISCORD` +
 `DiscordOutboundRenderer` 구현이 남은 전부라는 것이 Phase 8b의 결론). Handoff #15 Prometheus 메트릭은

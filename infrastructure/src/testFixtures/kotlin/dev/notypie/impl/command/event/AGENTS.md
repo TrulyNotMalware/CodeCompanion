@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-30 | Updated: 2026-08-30 -->
+<!-- Generated: 2026-08-30 | Updated: 2026-12-09 -->
 
 # infrastructure/src/testFixtures/kotlin/dev/notypie/impl/command/event
 
@@ -11,7 +11,7 @@ mocked `SlackApiEventConstructor` or an `OpenViewEvent` to hand to a dispatcher.
 ## Key Files
 | File | Description |
 |------|-------------|
-| `SlackEventTestFixtures.kt` | `createPostEventPayloadContents(commandDetailType, targetUserId = null, appId, publisherId, channel, idempotencyKey = random, body = {})` — `messageType` from `toMessageTypeByTargetUser(targetUserId)`, `replaceOriginal = false`; `createActionEventPayloadContents(commandDetailType, body = "", appId, publisherId, channel, idempotencyKey, responseUrl = TEST_BASE_URL)`; `createSendSlackMessageEvent(commandDetailType, idempotencyKey, isPostEventPayload = true, targetUserId = null, messageType: MessageType? = null, appId, publisherId, channel)` — picks post vs action payload, optional `messageType` override, `destination = ""`; `createOpenViewEvent(idempotencyKey, appId, publisherId, channel, commandDetailType = MEETING_DECLINE_REASON, triggerId = "", meetingIdempotencyKey, participantUserId, viewJson = "{}")` |
+| `SlackEventTestFixtures.kt` | `createPostEventPayloadContents(commandDetailType, targetUserId = null, appId, publisherId, channel, idempotencyKey = random, body = {})` — `messageType` from `toMessageTypeByTargetUser(targetUserId)`; `createActionEventPayloadContents(commandDetailType, body = "", appId, publisherId, channel, idempotencyKey, responseUrl = TEST_BASE_URL)`; `createSendSlackMessageEvent(commandDetailType, idempotencyKey, isPostEventPayload = true, targetUserId = null, messageType: MessageType? = null, appId, publisherId, channel)` — picks post vs action payload, optional `messageType` override, `destination = ""`; `createOpenViewEvent(idempotencyKey, appId, publisherId, channel, commandDetailType = MEETING_DECLINE_REASON, triggerId = "", meetingIdempotencyKey, participantUserId, viewJson = "{}")` |
 
 ## For AI Agents
 

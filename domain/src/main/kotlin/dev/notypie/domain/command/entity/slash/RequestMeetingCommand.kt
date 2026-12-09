@@ -7,7 +7,6 @@ import dev.notypie.domain.command.dto.response.CommandOutput
 import dev.notypie.domain.command.dto.response.Status
 import dev.notypie.domain.command.entity.Command
 import dev.notypie.domain.command.entity.CommandDetailType
-import dev.notypie.domain.command.entity.CommandType
 import dev.notypie.domain.command.entity.context.CommandContext
 import dev.notypie.domain.command.entity.context.form.RequestMeetingContext
 import dev.notypie.domain.command.exceptions.CommandErrorCode
@@ -85,6 +84,5 @@ data class RequestMeetingContextResult(
         idempotencyKey = commandBasicInfo.idempotencyKey,
         publisherId = commandBasicInfo.publisherId,
         channel = commandBasicInfo.channel,
-        commandType = CommandType.PIPELINE,
         commandDetailType = CommandDetailType.MEETING_CREATE_REQUEST,
     )

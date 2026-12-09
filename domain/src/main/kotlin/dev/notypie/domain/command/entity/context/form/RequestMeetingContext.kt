@@ -6,7 +6,6 @@ import dev.notypie.domain.command.dto.modals.ApprovalContents
 import dev.notypie.domain.command.dto.response.CommandOutput
 import dev.notypie.domain.command.dto.response.Status
 import dev.notypie.domain.command.entity.CommandDetailType
-import dev.notypie.domain.command.entity.CommandType
 import dev.notypie.domain.command.entity.asEchoedToken
 import dev.notypie.domain.command.entity.context.ReactionContext
 import dev.notypie.domain.command.entity.slash.MeetingListRange
@@ -36,8 +35,6 @@ internal class RequestMeetingContext(
         subCommand = subCommand,
         intents = intents,
     ) {
-    override fun parseCommandType(): CommandType = CommandType.PIPELINE
-
     override fun parseCommandDetailType(): CommandDetailType = CommandDetailType.MEETING_CREATE_REQUEST
 
     override fun runCommand(commandDetailType: CommandDetailType): CommandOutput {
@@ -62,7 +59,6 @@ internal class RequestMeetingContext(
         }
         return CommandOutput.success(
             basicInfo = commandBasicInfo,
-            commandType = commandType,
             commandDetailType = commandDetailType,
         )
     }
@@ -99,7 +95,6 @@ internal class RequestMeetingContext(
         )
         return CommandOutput.success(
             basicInfo = commandBasicInfo,
-            commandType = commandType,
             commandDetailType = commandDetailType,
         )
     }
@@ -123,7 +118,6 @@ internal class RequestMeetingContext(
         )
         return CommandOutput.fail(
             basicInfo = commandBasicInfo,
-            commandType = commandType,
             commandDetailType = commandDetailType,
             reason = message,
         )

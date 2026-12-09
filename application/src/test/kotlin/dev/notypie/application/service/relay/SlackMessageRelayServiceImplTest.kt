@@ -13,7 +13,6 @@ import dev.notypie.application.outbox.stubClaimLifecycle
 import dev.notypie.domain.command.createCommandBasicInfo
 import dev.notypie.domain.command.dto.response.CommandOutput
 import dev.notypie.domain.command.entity.CommandDetailType
-import dev.notypie.domain.command.entity.CommandType
 import dev.notypie.domain.command.outbound.ConversationTarget
 import dev.notypie.domain.command.outbound.MessageContent
 import dev.notypie.domain.command.outbound.OutboundMessage
@@ -76,7 +75,7 @@ class SlackMessageRelayServiceImplTest :
     BehaviorSpec({
         fun payload() = createPostEventPayloadContents(commandDetailType = CommandDetailType.SIMPLE_TEXT)
 
-        fun delivered() = successOutput(payload = payload(), commandType = CommandType.EXTERNAL_API)
+        fun delivered() = successOutput(payload = payload())
 
         fun dispatcherReturning(output: CommandOutput): MessageDispatcher =
             mockk { every { dispatch(event = any()) } returns output }
@@ -407,7 +406,6 @@ class SlackMessageRelayServiceImplTest :
                                 output =
                                     successOutput(
                                         payload = payload(),
-                                        commandType = CommandType.EXTERNAL_API,
                                         messageTs = "1700000000.000300",
                                     ),
                             ),

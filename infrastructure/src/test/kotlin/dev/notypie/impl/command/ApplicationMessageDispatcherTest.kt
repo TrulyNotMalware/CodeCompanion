@@ -6,7 +6,6 @@ import com.slack.api.util.http.SlackHttpClient
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import dev.notypie.domain.command.entity.CommandDetailType
-import dev.notypie.domain.command.entity.CommandType
 import dev.notypie.domain.command.entity.event.DeclineModalOpenFailedEvent
 import dev.notypie.impl.command.event.MessageType
 import dev.notypie.impl.command.event.createActionEventPayloadContents
@@ -392,7 +391,7 @@ class ApplicationMessageDispatcherTest :
 
             `when`("each is classified") {
                 val failures = reasons.map { reason -> failOutput(event = channelMessage(), reason = reason) }
-                val delivered = successOutput(payload = channelMessage(), commandType = CommandType.EXTERNAL_API)
+                val delivered = successOutput(payload = channelMessage())
 
                 then("none of them, and no success, counts as a channel refusal") {
                     failures.map { it.isChannelRefused() } shouldBe reasons.map { false }

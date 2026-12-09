@@ -60,7 +60,7 @@ CommandExecutor.drainIntents() ─┬─ CommandIntent ──▶ SlackIntentReso
 - **기능별 컨텍스트**: 멘션 → `Notice/TextResponse/Status/AgentChat/RoleManagement/IntentContext`
   (`IntentContext`는 인텐트 하나만 큐에 넣는 범용 컨텍스트로 `cve …`와 `usage [days]`가 함께 쓴다);
   슬래시 → `RequestMeeting/RequestStandupSetup/RequestCve*Context`; 모달 제출 → `context/form/*SubmissionContext`.
-  비제출 인터랙션 → 컨텍스트 매핑은 `CommandDetailType.createContext()`(`entity/CommandType.kt`)인데, 그 `when`은 exhaustive라
+  비제출 인터랙션 → 컨텍스트 매핑은 `CommandDetailType.createContext()`(`entity/CommandDetailType.kt`)인데, 그 `when`은 exhaustive라
   컨텍스트가 없는 타입은 `EmptyContext` 분기에 **열거**되어 있다 — `CommandDetailType`에 값을 추가하면 거기에도 넣어야 컴파일된다.
 - **제출 라우팅(2026-09-21, Phase 11)**: `view_submission`은 `SubmissionRouter`(`entity/SubmissionRouting.kt`)가
   가로챈다. sealed `InboundSubmission` 변종에 대한 exhaustive `when`이 변종별 `*Parsed.from`(`form/ParsedSubmissions.kt`)
@@ -69,7 +69,7 @@ CommandExecutor.drainIntents() ─┬─ CommandIntent ──▶ SlackIntentReso
   (`codecompanion.submission.ignored` 카운터)로 관측된다. 라우팅 판별자는 변종에서 유도하며(`detailType()`),
   봉투의 detailType은 제출 경로를 결정하지 않는다. `domain/command`의 명시적 캐스트는 `EnvelopeCastGuardTest`가
   축소 전용 baseline(현재 비어 있음 — 슬래시 3건은 A2에서 `slashInvocation()` sealed when으로 대체)으로 막는다.
-- **`CommandOutput` + `Status`**(`dto/response/`): `ok`, `status`(`IN_PROGRESSED/SUCCESS/FAILED/DO_NOTHING`),
+- **`CommandOutput` + `Status`**(`dto/response/`): `ok`, `status`(`SUCCESS/FAILED/DO_NOTHING`),
   `commandDetailType` 등 실행 메타데이터. 특이점: `RequestMeetingContextResult`는 `CommandOutput`을 상속해 `Meeting`을
   나르고, `SlackInteractionHandlerImpl`이 `ok`일 때 Spring 이벤트로 발행하면 `MeetingServiceImpl.createNewMeeting`
   (BEFORE_COMMIT)이 저장한다. 미팅 생성만 이 사이드 채널을 쓴다.

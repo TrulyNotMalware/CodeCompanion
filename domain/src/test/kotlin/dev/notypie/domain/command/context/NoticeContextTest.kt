@@ -4,7 +4,6 @@ import dev.notypie.domain.command.createCommandBasicInfo
 import dev.notypie.domain.command.createIntentQueue
 import dev.notypie.domain.command.dto.response.Status
 import dev.notypie.domain.command.entity.CommandDetailType
-import dev.notypie.domain.command.entity.CommandType
 import dev.notypie.domain.command.entity.context.NoticeContext
 import dev.notypie.domain.command.outbound.OutboundMessage
 import dev.notypie.domain.command.outbound.UserRef
@@ -30,12 +29,6 @@ class NoticeContextTest :
                     intents = intentQueue,
                 )
 
-            `when`("parseCommandType is called") {
-                then("should return SIMPLE") {
-                    context.commandType shouldBe CommandType.SIMPLE
-                }
-            }
-
             `when`("parseCommandDetailType is called") {
                 then("should return SIMPLE_TEXT") {
                     context.commandDetailType shouldBe CommandDetailType.SIMPLE_TEXT
@@ -48,7 +41,6 @@ class NoticeContextTest :
                 then("should return success result") {
                     result.ok shouldBe true
                     result.status shouldBe Status.SUCCESS
-                    result.commandType shouldBe CommandType.SIMPLE
                     result.commandDetailType shouldBe CommandDetailType.SIMPLE_TEXT
                 }
 

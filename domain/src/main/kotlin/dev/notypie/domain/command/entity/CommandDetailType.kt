@@ -17,13 +17,6 @@ import dev.notypie.domain.command.entity.context.form.StandupSlashContext
 import dev.notypie.domain.command.entity.slash.MeetingSubCommandDefinition
 import dev.notypie.domain.command.intent.IntentQueue
 
-enum class CommandType {
-    SIMPLE,
-    PIPELINE,
-    RESPONSE,
-    EXTERNAL_API,
-}
-
 // Renaming a value breaks persisted rows and invalidates buttons already posted to Slack.
 enum class CommandDetailType {
     NOTHING,

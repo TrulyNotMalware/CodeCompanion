@@ -24,7 +24,6 @@ fun createPostEventPayloadContents(
     channel = channel,
     eventId = UUID.randomUUID(),
     messageType = messageType,
-    replaceOriginal = false,
     body = body,
 )
 

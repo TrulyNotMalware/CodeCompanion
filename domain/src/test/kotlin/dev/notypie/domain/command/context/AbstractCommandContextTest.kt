@@ -9,7 +9,6 @@ import dev.notypie.domain.command.createIntentQueue
 import dev.notypie.domain.command.dto.response.CommandOutput
 import dev.notypie.domain.command.dto.response.Status
 import dev.notypie.domain.command.entity.CommandDetailType
-import dev.notypie.domain.command.entity.CommandType
 import dev.notypie.domain.command.entity.context.CommandContext
 import dev.notypie.domain.command.entity.context.ReactionContext
 import dev.notypie.domain.command.inbound.InboundInteraction
@@ -31,8 +30,6 @@ class AbstractCommandContextTest :
                     intents = intentQueue,
                     subCommand = SubCommand.empty(),
                 ) {
-                    override fun parseCommandType(): CommandType = CommandType.SIMPLE
-
                     override fun parseCommandDetailType(): CommandDetailType = CommandDetailType.NOTHING
                 }
 
@@ -52,8 +49,6 @@ class AbstractCommandContextTest :
                     intents = intentQueue,
                     subCommand = SubCommand.empty(),
                 ) {
-                    override fun parseCommandType(): CommandType = CommandType.SIMPLE
-
                     override fun parseCommandDetailType(): CommandDetailType = CommandDetailType.NOTHING
 
                     override fun runCommand(): CommandOutput = runCommandReturnValue
@@ -80,8 +75,6 @@ class AbstractReactionCommandContextTest :
                     intents = intentQueue,
                     subCommand = SubCommand.empty(),
                 ) {
-                    override fun parseCommandType(): CommandType = CommandType.SIMPLE
-
                     override fun parseCommandDetailType(): CommandDetailType = CommandDetailType.NOTHING
 
                     override fun handleInteraction(interaction: InboundInteraction): CommandOutput =
@@ -116,8 +109,6 @@ class AbstractReactionCommandContextTest :
                     intents = testIntentQueue,
                     subCommand = SubCommand.empty(),
                 ) {
-                    override fun parseCommandType(): CommandType = CommandType.SIMPLE
-
                     override fun parseCommandDetailType(): CommandDetailType = CommandDetailType.REPLACE_TEXT
 
                     fun callInteractionSuccessResponse(
@@ -166,7 +157,6 @@ class AbstractReactionCommandContextTest :
                         apiAppId = testCommandBasicInfo.appId,
                         status = Status.DO_NOTHING,
                         channel = testCommandBasicInfo.channel,
-                        commandType = CommandType.SIMPLE,
                         commandDetailType = CommandDetailType.NOTHING,
                         idempotencyKey = testCommandBasicInfo.idempotencyKey,
                         publisherId = testCommandBasicInfo.publisherId,

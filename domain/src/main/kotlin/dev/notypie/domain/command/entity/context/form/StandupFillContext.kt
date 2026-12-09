@@ -5,7 +5,6 @@ import dev.notypie.domain.command.SubCommand
 import dev.notypie.domain.command.dto.CommandBasicInfo
 import dev.notypie.domain.command.dto.response.CommandOutput
 import dev.notypie.domain.command.entity.CommandDetailType
-import dev.notypie.domain.command.entity.CommandType
 import dev.notypie.domain.command.entity.context.ReactionContext
 import dev.notypie.domain.command.inbound.InboundInteraction
 import dev.notypie.domain.command.inbound.isCanceled
@@ -27,8 +26,6 @@ internal class StandupFillContext(
         subCommand = subCommand,
         intents = intents,
     ) {
-    override fun parseCommandType(): CommandType = CommandType.PIPELINE
-
     override fun parseCommandDetailType(): CommandDetailType = CommandDetailType.STANDUP_PROMPT
 
     override fun handleInteraction(interaction: InboundInteraction): CommandOutput {
@@ -38,7 +35,6 @@ internal class StandupFillContext(
                 ?.toUuidOrNull()
                 ?: return CommandOutput.success(
                     basicInfo = commandBasicInfo,
-                    commandType = commandType,
                     commandDetailType = commandDetailType,
                 )
         val routineUid =
@@ -47,7 +43,6 @@ internal class StandupFillContext(
                 ?.toUuidOrNull()
                 ?: return CommandOutput.success(
                     basicInfo = commandBasicInfo,
-                    commandType = commandType,
                     commandDetailType = commandDetailType,
                 )
         val originNotice =
@@ -81,7 +76,6 @@ internal class StandupFillContext(
         }
         return CommandOutput.success(
             basicInfo = commandBasicInfo,
-            commandType = commandType,
             commandDetailType = commandDetailType,
         )
     }

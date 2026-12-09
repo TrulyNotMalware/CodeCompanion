@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-30 | Updated: 2026-12-04 -->
+<!-- Generated: 2026-08-30 | Updated: 2026-12-09 -->
 
 # domain/command/entity/context
 
@@ -11,7 +11,7 @@ live in `form/`.
 ## Key Files
 | File | Description |
 |------|-------------|
-| `CommandContext.kt` | `internal abstract class CommandContext<T>(commandBasicInfo, subCommand, intents)`: lazy `commandType` / `commandDetailType` from the two abstract `parse*` methods; `runCommand()` defaults to `CommandOutput.empty()`; `createErrorResponse(errMessage)` queues an error ephemeral then returns `fail`; `addIntent` / `addOutbound` offer to the queue |
+| `CommandContext.kt` | `internal abstract class CommandContext<T>(commandBasicInfo, subCommand, intents)`: lazy `commandDetailType` from the abstract `parseCommandDetailType()` (`commandType` / `parseCommandType()` were removed on 2026-12-09, `docs/wiki/decisions.md` #77); `runCommand()` defaults to `CommandOutput.empty()`; `createErrorResponse(errMessage)` queues an error ephemeral then returns `fail`; `addIntent` / `addOutbound` offer to the queue |
 | `ReactionContext.kt` | `internal abstract class ReactionContext<T>`: `interactionSuccessResponse(replyHandle, mkdMessage[, results])` emits `ReplaceMessage`; `runCommand(commandDetailType)`; `handleInteraction(interaction)` defaults to a success reply. |
 | `SubmissionContext.kt` | Phase 11: `internal abstract class SubmissionContext<M : Any>` — holds a non-null parsed model, `final handleInteraction` calls `accept(model)` then returns plain success; `IgnoredSubmissionContext(detailType)` — the terminal for a submission route with nothing to execute (success, empty queue, deliberately NOT the `ReactionContext` default reply) |
 | `AgentChatContext.kt` | `@bot ask` / free text → `CommandIntent.AgentConverse` (`AGENT_CONVERSE`); a prompt blank on every line (`common/isVisiblyBlank`, so a NEL-only prompt counts, 2026-10-20, and so does one of only zero-width, other `Cf` or non-whitespace control characters, 2026-10-22) → error ephemeral `EMPTY_PROMPT_MESSAGE` |
@@ -30,7 +30,7 @@ live in `form/`.
 ## For AI Agents
 
 ### Working In This Directory
-- Contract: implement `parseCommandType`, `parseCommandDetailType`, and either `runCommand()` (slash /
+- Contract: implement `parseCommandDetailType` and either `runCommand()` (slash /
   mention) or `handleInteraction()` (`ReactionContext`, for button and modal payloads).
   `Command.executeCommand` throws `UNSUPPORTED_COMMAND_TYPE` if an interaction reaches a context that
   is not a `ReactionContext`.
@@ -40,7 +40,7 @@ live in `form/`.
 - `createErrorResponse` both queues an ephemeral and returns `fail` — the ephemeral is delivered even
   though `ok == false`. `recipient = null` on those ephemerals is deliberate (the addressee is resolved
   from `basicInfo` downstream; `chat.postEphemeral` needs a channel id, not a user id).
-- `commandType` / `commandDetailType` are `by lazy`, which is what lets
+- `commandDetailType` is `by lazy`, which is what lets
   `ApprovalCallbackContext` read `commandDetailType` inside a property initializer.
 - All contexts are `internal`. They are reached through `parsers/`, `CommandDetailType.createContext`,
   or a slash `Command`; specs can see them because the test source set shares the module.
@@ -68,18 +68,16 @@ and `IntentContext` have no dedicated spec; they are covered through
 ```kotlin
 override fun runCommand(): CommandOutput {
     addOutbound(OutboundMessage.ChannelMessage(target = ConversationTarget(id = commandBasicInfo.channel), content = ...))
-    return CommandOutput.success(basicInfo = commandBasicInfo, commandType = commandType, commandDetailType = commandDetailType)
+    return CommandOutput.success(basicInfo = commandBasicInfo, commandDetailType = commandDetailType)
 }
 ```
-- `CommandType.SIMPLE` for one-shot replies, `PIPELINE` for anything that queues an intent or opens a
-  form.
 - `SubCommand.empty()` default for contexts without a sub-command grammar.
 
 ## Dependencies
 
 ### Internal
 - `command/SubCommandDefinition.kt`, `command/dto`, `command/dto/modals`, `command/dto/response`,
-  `command/entity/CommandType`, `command/inbound`, `command/intent`, `command/outbound`
+  `command/entity/CommandDetailType`, `command/inbound`, `command/intent`, `command/outbound`
 
 ### External
 `java.util` (`Queue`, `UUID`) only.

@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-28 | Updated: 2026-10-27 -->
+<!-- Generated: 2026-08-28 | Updated: 2026-12-09 -->
 
 # infrastructure/impl/command/event
 
@@ -12,11 +12,11 @@ and the `CommandOutput` helpers.
 ## Key Files
 | File | Description |
 |------|-------------|
-| `SlackEventPayloads.kt` | `sealed class SlackEventPayload(apiAppId, commandDetailType, idempotencyKey, publisherId, channel) : EventPayload`; `PostEventPayloadContents(eventId, …, messageType, replaceOriginal, body: Map<String, Any>)`; `ActionEventPayloadContents(…, responseUrl, body: String)`; `OpenViewPayloadContents(…, triggerId, viewJson, meetingIdempotencyKey?, participantUserId = "")`. Both override `toString()` by hand (2026-10-20, `docs/wiki/decisions.md` #50): the action payload prints `responseUrl=redacted`, the open-view payload `viewJson=redacted` (a reschedule / add-participant view carries the `/meetup list` URL URL-encoded in `private_metadata`); every other field prints, and a new field must be added to the override; `enum MessageType { CHANNEL_ALERT, EPHEMERAL_MESSAGE, DIRECT_MESSAGE, UPDATE_MESSAGE }` (no `ACTION_RESPONSE` since B1 — action responses are their own payload type); `toMessageTypeByTargetUser(targetUserId?)` |
+| `SlackEventPayloads.kt` | `sealed class SlackEventPayload(apiAppId, commandDetailType, idempotencyKey, publisherId, channel) : EventPayload`; `PostEventPayloadContents(eventId, …, messageType, body: Map<String, Any>)` (its `replaceOriginal` flag, `false` at every construction and read by nothing, was removed on 2026-12-09, `docs/wiki/decisions.md` #77); `ActionEventPayloadContents(…, responseUrl, body: String)`; `OpenViewPayloadContents(…, triggerId, viewJson, meetingIdempotencyKey?, participantUserId = "")`. Both override `toString()` by hand (2026-10-20, `docs/wiki/decisions.md` #50): the action payload prints `responseUrl=redacted`, the open-view payload `viewJson=redacted` (a reschedule / add-participant view carries the `/meetup list` URL URL-encoded in `private_metadata`); every other field prints, and a new field must be added to the override; `enum MessageType { CHANNEL_ALERT, EPHEMERAL_MESSAGE, DIRECT_MESSAGE, UPDATE_MESSAGE }` (no `ACTION_RESPONSE` since B1 — action responses are their own payload type); `toMessageTypeByTargetUser(targetUserId?)` |
 | `SlackCommandEvents.kt` | `SendSlackMessageEvent(idempotencyKey, payload: SlackEventPayload, destination, timestamp, type, isInternal = true)`; `OpenViewEvent(idempotencyKey, payload: OpenViewPayloadContents, type, isInternal = true, destination = "")` |
 | `OutboundMessageEnqueued.kt` | `OutboundMessageEnqueuedPayload(eventId, message: OutboundMessage, basicInfo, continuation: List<OutboundMessage> = emptyList())` (`continuation` = the messages to post after `message`, in order) and `OutboundMessageEnqueued(idempotencyKey, payload, isInternal = true, type = SIMPLE_TEXT)` — the transport-neutral effect a BEFORE_COMMIT listener turns into an outbox row |
 | `MessageDispatcher.kt` | `interface MessageDispatcher { dispatch(SlackEventPayload): CommandOutput; dispatchImmediate(OpenViewPayloadContents): CommandOutput }` |
-| `SlackCommandOutputs.kt` | `failOutput(event, reason)` (`Status.FAILED`, `CommandType.SIMPLE`) and `successOutput(payload, commandType, messageTs = "")` |
+| `SlackCommandOutputs.kt` | `failOutput(event, reason)` (`Status.FAILED`) and `successOutput(payload, messageTs = "")` |
 
 ## For AI Agents
 
@@ -34,8 +34,7 @@ and the `CommandOutput` helpers.
   `UPDATE_MESSAGE` selects `chat.update` and requires `channel` + `ts` in the body.
 - **`OutboundMessageEnqueued.type` is inert** (`SIMPLE_TEXT` default) because the event is internal and
   the real routing type is inside the encoded message; do not read it for dispatch decisions.
-- `successOutput`'s `commandType` distinguishes Slack Web API calls (`EXTERNAL_API`) from `response_url`
-  posts (`RESPONSE`); `messageTs` is populated only from `chat.postMessage` responses.
+- `successOutput`'s `messageTs` is populated only from `chat.postMessage` responses.
 
 ### Testing Requirements
 ```bash
@@ -56,7 +55,7 @@ modal JSON).
 
 ### Internal
 - `domain/command/entity/event` — `CommandEvent`, `EventPayload`; `domain/command/dto` —
-  `CommandBasicInfo`, `CommandOutput`, `Status`; `domain/command/entity` — `CommandType`,
+  `CommandBasicInfo`, `CommandOutput`, `Status`; `domain/command/entity` —
   `CommandDetailType`; `domain/command/outbound/OutboundMessage`
 
 ### External

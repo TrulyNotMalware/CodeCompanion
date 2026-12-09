@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-30 | Updated: 2026-10-15 -->
+<!-- Generated: 2026-08-30 | Updated: 2026-12-09 -->
 
 # domain/src/testFixtures/kotlin/dev/notypie/domain
 
@@ -16,7 +16,7 @@ builder in this build defaults to, and one subpackage per domain lane.
 | Directory | Purpose |
 |-----------|---------|
 | `command/` | Inbound command / interaction builders, field and action helpers, request-event creators, `TestCommand`, intent and event queues (see `command/AGENTS.md`) |
-| `dto/` | `CommandOutput` comparison helpers and `TestValidationData` (see `dto/AGENTS.md`) |
+| `dto/` | `CommandOutput.isEmpty()` (see `dto/AGENTS.md`) |
 | `meet/` | `Meeting` entity, `MeetingDto` / `MeetingParticipantDto` / `MeetingReminderDto`, meeting-lane events (see `meet/AGENTS.md`) |
 | `standup/` | `Routine` / `StandupSession` entity trees and their DTO twins (see `standup/AGENTS.md`) |
 

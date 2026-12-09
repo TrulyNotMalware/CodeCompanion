@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-30 | Updated: 2026-12-04 -->
+<!-- Generated: 2026-08-30 | Updated: 2026-12-09 -->
 
 # domain/command/entity/parsers
 
@@ -64,7 +64,7 @@ from `InboundCommandCreator` in `testFixtures`; specs live under
 ## Dependencies
 
 ### Internal
-- `command/authorization`, `command/entity/CommandSet`, `command/entity/CommandType.createContext`,
+- `command/authorization`, `command/entity/CommandSet`, `command/entity/CommandDetailType.createContext`,
   `command/entity/context/*`, `command/inbound`, `command/intent`
 
 ### External

@@ -33,7 +33,6 @@ internal abstract class ReactionContext<T : SubCommandDefinition>(
         )
         return CommandOutput.success(
             basicInfo = commandBasicInfo,
-            commandType = commandType,
             commandDetailType = commandDetailType,
         )
     }

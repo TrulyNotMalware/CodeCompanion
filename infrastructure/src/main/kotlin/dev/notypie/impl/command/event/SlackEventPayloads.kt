@@ -20,7 +20,6 @@ data class PostEventPayloadContents(
     override val idempotencyKey: UUID,
     override val publisherId: String,
     override val channel: String,
-    val replaceOriginal: Boolean,
     val body: Map<String, Any>,
 ) : SlackEventPayload(
         apiAppId = apiAppId,

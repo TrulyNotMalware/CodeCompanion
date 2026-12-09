@@ -6,7 +6,6 @@ import dev.notypie.domain.command.createInboundInteraction
 import dev.notypie.domain.command.createIntentQueue
 import dev.notypie.domain.command.dto.response.Status
 import dev.notypie.domain.command.entity.CommandDetailType
-import dev.notypie.domain.command.entity.CommandType
 import dev.notypie.domain.command.entity.context.ReplaceMessageContext
 import dev.notypie.domain.command.outbound.MessageContent
 import dev.notypie.domain.command.outbound.OutboundMessage
@@ -30,10 +29,6 @@ class ReplaceMessageContextTest :
                 )
 
             `when`("checking command metadata") {
-                then("commandType should be SIMPLE") {
-                    context.commandType shouldBe CommandType.SIMPLE
-                }
-
                 then("commandDetailType should be REPLACE_TEXT") {
                     context.commandDetailType shouldBe CommandDetailType.REPLACE_TEXT
                 }
@@ -45,10 +40,6 @@ class ReplaceMessageContextTest :
                 then("should return success CommandOutput") {
                     result.ok shouldBe true
                     result.status shouldBe Status.SUCCESS
-                }
-
-                then("commandType should be SIMPLE") {
-                    result.commandType shouldBe CommandType.SIMPLE
                 }
 
                 then("should add ReplaceMessage to the queue") {

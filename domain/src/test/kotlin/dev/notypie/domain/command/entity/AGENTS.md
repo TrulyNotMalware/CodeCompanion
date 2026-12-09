@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-28 | Updated: 2026-10-27 -->
+<!-- Generated: 2026-08-28 | Updated: 2026-12-09 -->
 
 # domain/command/entity (test)
 
@@ -50,7 +50,7 @@ All specs are Kotest `BehaviorSpec`s.
 ## Dependencies
 
 ### Internal
-- `dev.notypie.domain.command.entity.{Command, InteractionCommand, ReplaceTextResponseCommand, CommandType, CommandDetailType}`;
+- `dev.notypie.domain.command.entity.{Command, InteractionCommand, ReplaceTextResponseCommand, CommandDetailType}`;
   `entity.context.{CommandContext, EmptyContext, ReactionContext}`; `entity.slash.{RequestMeetingCommand,
   MeetingSubCommandDefinition}`; `command.exceptions.SubCommandParseException`; `command.authorization.UserRole`.
 - `testFixtures` — `command/InboundCommandCreator.kt`, `command/InboundInteractionInputCreator.kt`, `Constants.kt`.

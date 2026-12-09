@@ -1,12 +1,12 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-30 | Updated: 2026-10-27 -->
+<!-- Generated: 2026-08-30 | Updated: 2026-12-09 -->
 
 # domain/command/entity
 
 ## Purpose
 The `Command` aggregate and its routing tables. A `Command` owns an `IntentQueue`, resolves a
 `CommandContext` for its inbound payload, runs it once inside a `try` that turns exceptions (not `Error`s or interrupts) into a failed output, and hands the drained
-effects to the application layer. `CommandType` / `CommandDetailType` are the routing enums; `CommandSet`
+effects to the application layer. `CommandDetailType` is the routing enum; `CommandSet`
 is the mention vocabulary.
 
 ## Key Files
@@ -14,7 +14,7 @@ is the mention vocabulary.
 |------|-------------|
 | `Command.kt` | `abstract class Command<T : SubCommandDefinition>(idempotencyKey, commandData)`: `internal intents`, `commandId`, `drainIntents()`, `internal abstract parseContext(subCommand)` / `findSubCommandDefinition()`, `handleEvent()` (any `Exception` except `InterruptedException` → `CommandOutput.fail(ERROR_RESPONSE, reason = exception.toString())`; for a slash payload it first discards the effects the context had already queued (`intents.clear()`), then stages a requester-only ephemeral in the command's channel, with the same text as its DM `fallback`, see below), `internal open val slashCommandName` (`""`) / `subCommandDefinitions` (empty) that slash commands override, interaction payloads dispatched to `ReactionContext.handleInteraction`, `createSubCommand()` (`options = subCommands.drop(1)`, invalid → `SubCommandParseException` whose detail lists the options joined with `,`). Top-level `internal fun String.asEchoedToken()` makes a user token safe to echo (clipped to `MAX_ECHOED_TOKEN_LENGTH` = 40 characters with `common/takeSurrogateSafe`, which never splits a surrogate pair, plus `…`, backticks turned into `'`, then `escapeMarkup`); used by the unknown-subcommand reply, `context/form/CalendarSlashContext`'s unknown-action reply, `context/form/RequestMeetingContext`'s unknown-range reply and `context/form/StandupSlashContext`'s routine-name reply |
 | `CommandSet.kt` | `internal enum CommandSet(requiredPermission)`: `UNKNOWN` (AI), `NOTICE`, `STATUS`, `USAGE` (OPERATIONS), `HELP` (BASIC), `ASK` (AI), `GRANT`, `REVOKE`, `ROLES`, `CVE` (ADMINISTRATION); `parseCommand` uppercases and falls back to `UNKNOWN` |
-| `CommandType.kt` | `CommandType` (`SIMPLE`, `PIPELINE`, `RESPONSE`, `EXTERNAL_API`); `CommandDetailType` — the routing token serialized by name into the outbox column and Slack `private_metadata` / button values; `internal fun CommandDetailType.createContext(basicInfo, subCommand, intents)` maps the eight non-submission interaction types to contexts and lists every other value explicitly (no `else`) in one `EmptyContext` group; the seven `view_submission` routes are intercepted before it by `SubmissionRouting.kt`. `STANDUP_ROUTINE_LIST` / `STANDUP_ROUTINE_STOP` type the `/standup list|stop` events and their ephemeral replies only, and `AGENT_USAGE_REPORT` types the `@bot usage` event and its channel reply only, so they sit in the `EmptyContext` group; `CALENDAR_CONNECTION` (2026-10-07; the `/calendar` command (`slash/CalendarCommand`), its replies and the connect DM; `EmptyContext` in `createContext`, since no button routes to it); `AGENT_ASK_QUESTION` (2026-10-12; the `/ask` question posted to the channel by `AskSlashContext`, whose delivery starts the AI turn; `EmptyContext` in `createContext`, since no button routes to it) |
+| `CommandDetailType.kt` | Named `CommandType.kt` until 2026-12-09, when the `CommandType` enum it also held (`SIMPLE`, `PIPELINE`, `RESPONSE`, `EXTERNAL_API`; written into every `CommandOutput`, read by nothing) was removed (`docs/wiki/decisions.md` #77). `CommandDetailType` — the routing token serialized by name into the outbox column and Slack `private_metadata` / button values; `internal fun CommandDetailType.createContext(basicInfo, subCommand, intents)` maps the eight non-submission interaction types to contexts and lists every other value explicitly (no `else`) in one `EmptyContext` group; the seven `view_submission` routes are intercepted before it by `SubmissionRouting.kt`. `STANDUP_ROUTINE_LIST` / `STANDUP_ROUTINE_STOP` type the `/standup list|stop` events and their ephemeral replies only, and `AGENT_USAGE_REPORT` types the `@bot usage` event and its channel reply only, so they sit in the `EmptyContext` group; `CALENDAR_CONNECTION` (2026-10-07; the `/calendar` command (`slash/CalendarCommand`), its replies and the connect DM; `EmptyContext` in `createContext`, since no button routes to it); `AGENT_ASK_QUESTION` (2026-10-12; the `/ask` question posted to the channel by `AskSlashContext`, whose delivery starts the AI turn; `EmptyContext` in `createContext`, since no button routes to it) |
 | `InteractionCommand.kt` | `InteractionCommand(appName, idempotencyKey, commandData, actorRole[, parseObserver])` — mentions and interactions; resolves a private `Route(parser, subCommandDefinition)` lazily in one exhaustive `when` over the sealed payload, so the payload is narrowed exactly once (`SlashInvocation` → `UnSupportedCommandException`); `MeetingSubCommandDefinition.NONE` for `MEETING_APPROVAL_REQUEST` / `MEETING_CREATE_REQUEST`, else `NoSubCommands` |
 | `SubmissionRouting.kt` | Phase 11 routing seam: `isSubmissionRoute`, `InboundSubmission.detailType()` (the variant derives the discriminator — the envelope's own never decides a submission route), and `SubmissionRouter` — parses the variant via its `*Parsed.from` factory, builds the leaf with the non-null model, routes rejection/missing payload to `IgnoredSubmissionContext` and reports it through `SubmissionParseObserver` |
 | `ReplaceTextResponseCommand.kt` | Wraps `ReplaceMessageContext(markdownMessage, replyHandle)`; built by `SlackInteractionHandlerImpl` to overwrite an already-posted message |
@@ -74,8 +74,8 @@ is the mention vocabulary.
   slash only; widening it would also drop an `OpenModal` a button handler queued first, see `context/form/AGENTS.md`).
   No context adds and then throws today; a context that wants to report a partial result returns it instead of
   throwing, worded so it does not ask the user to redo what already took effect.
-- Visibility policy: `Command`, `InteractionCommand`, `ReplaceTextResponseCommand`, the slash commands,
-  `CommandType` and `CommandDetailType` are public (the application builds and reads them);
+- Visibility policy: `Command`, `InteractionCommand`, `ReplaceTextResponseCommand`, the slash commands
+  and `CommandDetailType` are public (the application builds and reads them);
   `intents`, `parseContext`, `findSubCommandDefinition`, `CommandSet` and `createContext` are
   `internal`. Keep new plumbing `internal`.
 - Constructors in the application layer: `SlackMentionEventHandlerImpl` and

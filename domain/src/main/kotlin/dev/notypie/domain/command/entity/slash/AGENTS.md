@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-30 | Updated: 2026-10-27 -->
+<!-- Generated: 2026-08-30 | Updated: 2026-12-09 -->
 
 # domain/command/entity/slash
 
@@ -51,7 +51,7 @@ grammar, and the one `CommandOutput` subclass that carries a built `Meeting` bac
 - `RequestMeetingContextResult.ok` is always `true` (`RequestMeetingContext.interactionResults`
   hard-codes it) even when `status == FAILED`; `MeetingServiceImpl.createNewMeeting` must branch on
   `status`.
-- `createContext(STANDUP_SETUP_REQUEST)` in `entity/CommandType.kt` rebuilds `StandupSlashContext`
+- `createContext(STANDUP_SETUP_REQUEST)` in `entity/CommandDetailType.kt` rebuilds `StandupSlashContext`
   with a blank trigger for completeness; the real entry point is `StandupCommand`.
 - Slash-command *identifiers* (`meetup`, `standup`) are matched by the application layer; the constants
   here are `internal` and used only for usage strings.
