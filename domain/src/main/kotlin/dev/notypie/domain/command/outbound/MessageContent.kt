@@ -1,7 +1,6 @@
 package dev.notypie.domain.command.outbound
 
 import dev.notypie.domain.command.dto.modals.ApprovalContents
-import dev.notypie.domain.command.dto.modals.TimeScheduleInfo
 import dev.notypie.domain.meet.dto.MeetingDto
 import dev.notypie.domain.standup.dto.RoutineMemberDto
 import dev.notypie.domain.standup.dto.StandupAnswerDto
@@ -17,11 +16,6 @@ sealed interface MessageContent {
         val className: String,
         val message: String,
         val details: String?,
-    ) : MessageContent
-
-    data class Schedule(
-        val headline: String,
-        val info: TimeScheduleInfo,
     ) : MessageContent
 
     data class MeetingRequest(

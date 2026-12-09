@@ -10,7 +10,6 @@ import dev.notypie.domain.TEST_TEAM_ID
 import dev.notypie.domain.TEST_USER_ID
 import dev.notypie.domain.TEST_USER_NAME
 import dev.notypie.domain.command.entity.CommandDetailType
-import java.time.Instant
 import java.util.UUID
 
 private val TEST_USER =
@@ -22,7 +21,6 @@ fun createTestContainer() =
     Container(
         type = InteractionTypes.BLOCK_ACTIONS,
         isEphemeral = false,
-        messageTime = Instant.now(),
     )
 
 fun createInteractionPayloadInput(

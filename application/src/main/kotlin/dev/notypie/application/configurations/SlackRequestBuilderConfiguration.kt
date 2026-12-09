@@ -12,6 +12,7 @@ import dev.notypie.repository.outbox.Transport
 import dev.notypie.repository.standup.StandupRepository
 import dev.notypie.templates.ModalTemplateBuilder
 import dev.notypie.templates.SlackTemplateBuilder
+import dev.notypie.templates.SlackUserProfileResolver
 import io.micrometer.core.instrument.MeterRegistry
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.context.ApplicationEventPublisher
@@ -28,8 +29,15 @@ class SlackRequestBuilderConfiguration(
 ) {
     @Bean
     @ConditionalOnMissingBean(SlackTemplateBuilder::class)
-    fun slackTemplateBuilder(restRequester: RestRequester): SlackTemplateBuilder =
-        ModalTemplateBuilder(restRequester = restRequester, slackApiToken = appConfig.api.token)
+    fun slackTemplateBuilder(restRequester: RestRequester, clock: Clock): SlackTemplateBuilder =
+        ModalTemplateBuilder(
+            profileResolver =
+                SlackUserProfileResolver(
+                    restRequester = restRequester,
+                    slackApiToken = appConfig.api.token,
+                    clock = clock,
+                ),
+        )
 
     @Bean
     @ConditionalOnMissingBean(MessageDispatcher::class)
@@ -62,10 +70,7 @@ class SlackRequestBuilderConfiguration(
     @Bean
     @ConditionalOnMissingBean(SlackApiEventConstructor::class)
     fun slackApiEventConstructor(slackTemplateBuilder: SlackTemplateBuilder): SlackApiEventConstructor =
-        SlackApiEventConstructor(
-            botToken = appConfig.api.token,
-            templateBuilder = slackTemplateBuilder,
-        )
+        SlackApiEventConstructor(templateBuilder = slackTemplateBuilder)
 
     @Bean
     @ConditionalOnMissingBean(SlackIntentResolver::class)

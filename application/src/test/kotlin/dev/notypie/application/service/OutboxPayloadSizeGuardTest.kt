@@ -6,7 +6,6 @@ import dev.notypie.application.service.agent.AgentConverseService
 import dev.notypie.application.service.cve.notification.CveNotificationDispatcher
 import dev.notypie.application.service.standup.StandupSummaryService
 import dev.notypie.common.jsonMapper
-import dev.notypie.domain.TEST_BOT_TOKEN
 import dev.notypie.domain.command.createAgentConverseRequestEvent
 import dev.notypie.domain.command.dto.CommandBasicInfo
 import dev.notypie.domain.command.entity.event.CommandEvent
@@ -30,7 +29,7 @@ import dev.notypie.repository.outbox.schema.OutboxMessage
 import dev.notypie.repository.outbox.toChainHead
 import dev.notypie.repository.standup.StandupRepository
 import dev.notypie.schema.createUndeliveredCveEvent
-import dev.notypie.templates.ModalTemplateBuilder
+import dev.notypie.templates.createModalTemplateBuilder
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.ints.shouldBeLessThanOrEqual
@@ -93,7 +92,7 @@ class OutboxPayloadSizeGuardTest :
             val answerCap =
                 jsonMapper
                     .readTree(
-                        ModalTemplateBuilder(restRequester = mockk(), slackApiToken = TEST_BOT_TOKEN)
+                        createModalTemplateBuilder()
                             .standupModalViewJson(
                                 routineName = "Daily",
                                 sessionDate = LocalDate.of(2026, 5, 4),

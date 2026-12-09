@@ -403,7 +403,6 @@ class SlackInboundMapperTest :
             then("each Slack element maps to its neutral field kind, unknowns collapse to UNKNOWN") {
                 field(type = ActionElementTypes.PLAIN_TEXT_INPUT).kind shouldBe InboundFieldKind.TEXT
                 field(type = ActionElementTypes.STATIC_SELECT).kind shouldBe InboundFieldKind.CHOICE
-                field(type = ActionElementTypes.RADIO_BUTTONS).kind shouldBe InboundFieldKind.CHOICE
                 field(type = ActionElementTypes.MULTI_STATIC_SELECT).kind shouldBe InboundFieldKind.MULTI_CHOICE
                 field(type = ActionElementTypes.MULTI_USERS_SELECT).kind shouldBe InboundFieldKind.USERS
                 field(type = ActionElementTypes.CONVERSATIONS_SELECT).kind shouldBe InboundFieldKind.CONVERSATION
