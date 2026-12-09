@@ -17,7 +17,7 @@ package with `./gradlew :application:test --tests 'dev.notypie.application.<pack
 ## Subdirectories
 | Directory | Purpose |
 |-----------|---------|
-| `common/` | `IdempotencyCreator` / `DefaultIdempotencyDataSerializer` (see `common/AGENTS.md`) |
+| `common/` | `IdempotencyCreator` (see `common/AGENTS.md`) |
 | `configurations/` | Bean selection that needs a Spring context: the `TaskScheduler` under virtual threads (see `configurations/AGENTS.md`) |
 | `controllers/` | Standalone `MockMvc` HTTP contract of the Slack controllers (see `controllers/AGENTS.md`) |
 | `exception/` | `ControllerAdvice` handler responses (see `exception/AGENTS.md`) |

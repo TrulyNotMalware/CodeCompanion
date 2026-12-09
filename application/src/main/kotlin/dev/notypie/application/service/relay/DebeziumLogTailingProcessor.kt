@@ -1,5 +1,6 @@
 package dev.notypie.application.service.relay
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 import dev.notypie.repository.outbox.MessageOutboxRepository
 import dev.notypie.repository.outbox.schema.MessageStatus
 import dev.notypie.repository.outbox.schema.OutboxMessage
@@ -92,3 +93,14 @@ class DebeziumLogTailingProcessor(
         relayService.dispatchClaimed(claim = claim)
     }
 }
+
+@JsonIgnoreProperties(ignoreUnknown = true)
+data class Envelope(
+    val payload: CdcPayload,
+)
+
+@JsonIgnoreProperties(ignoreUnknown = true)
+data class CdcPayload(
+    val op: String? = null,
+    val after: Map<String, Any>? = null,
+)

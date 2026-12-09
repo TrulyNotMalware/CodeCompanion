@@ -6,6 +6,7 @@ import dev.notypie.application.service.agent.AgentTurn
 import dev.notypie.application.service.relay.RELAY_RECORD_TIME_BOUND
 import dev.notypie.impl.command.RestClientRequester
 import dev.notypie.impl.command.SLACK_DISPATCH_TIME_BOUND
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldNotContain
@@ -38,6 +39,7 @@ import java.io.File
 import java.time.Duration
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executor
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -157,8 +159,7 @@ class ShutdownBudgetTest :
                 val lifecyclePhases = 2 * phaseSeconds + recordSeconds
                 val discardPhase = discardBudgetSeconds + connectionTimeoutSeconds
                 val executorWaits =
-                    relayAwaitSeconds.toInt() + agentTurnSeconds + discardPhase +
-                        DEFAULT_EXECUTOR_SHUTDOWN_AWAIT_SECONDS + revokeAwaitSeconds.toInt()
+                    relayAwaitSeconds.toInt() + agentTurnSeconds + discardPhase + revokeAwaitSeconds.toInt()
                 val required =
                     preStopSeconds + lifecyclePhases + producerCloses * PRODUCER_CLOSE_TIMEOUT_SECONDS + executorWaits +
                         margin
@@ -216,6 +217,16 @@ class ShutdownBudgetTest :
             }
         }
 
+        given("the relay and token-revoke executors straight from their factory methods") {
+            val relayExecutor = AsyncConfig().relayTaskExecutor(appConfig = AppConfig())
+            val revokeExecutor = CalendarConfiguration(appConfig = AppConfig()).googleTokenRevocationExecutor()
+
+            then("neither is initialized, so the container's initialization is the one that starts a pool") {
+                shouldThrow<IllegalStateException> { (relayExecutor as ThreadPoolTaskExecutor).threadPoolExecutor }
+                shouldThrow<IllegalStateException> { revokeExecutor.threadPoolExecutor }
+            }
+        }
+
         given("the relay, agent-turn and token-revoke executors and the EntityManagerFactory in one context") {
             val executorsShutDownWhenEmfCloses = AtomicReference<List<Boolean>>()
             val executors = AtomicReference<List<ThreadPoolTaskExecutor>>()
@@ -246,6 +257,11 @@ class ShutdownBudgetTest :
                 },
             )
             context.getBean("entityManagerFactory")
+
+            then("the context holds no default thread pool beyond those three") {
+                context.getBeanNamesForType(Executor::class.java).toSet() shouldBe
+                    setOf("relayTaskExecutor", "agentTurnExecutor", GOOGLE_TOKEN_REVOCATION_EXECUTOR)
+            }
 
             `when`("the context closes") {
                 context.close()

@@ -1,13 +1,11 @@
 package dev.notypie.templates
 
 import dev.notypie.common.jsonMapper
-import dev.notypie.domain.TEST_BOT_TOKEN
 import dev.notypie.domain.TEST_CHANNEL_ID
 import dev.notypie.domain.TEST_THREAD_TS
 import dev.notypie.domain.TEST_USER_ID
 import dev.notypie.domain.command.createApprovalContents
 import dev.notypie.domain.command.createCommandBasicInfo
-import dev.notypie.domain.command.dto.modals.TimeScheduleInfo
 import dev.notypie.domain.command.entity.CommandDetailType
 import dev.notypie.domain.command.outbound.ConversationTarget
 import dev.notypie.domain.command.outbound.MessageContent
@@ -35,7 +33,6 @@ import io.mockk.mockk
 import org.springframework.web.client.RestClientException
 import tools.jackson.databind.JsonNode
 import java.time.LocalDate
-import java.time.LocalDateTime
 import java.util.UUID
 
 private const val VIEW_MAX_BLOCKS = 100
@@ -56,14 +53,10 @@ class BlockKitLimitsGuardTest :
                     )
                 } returns Result.failure(RestClientException("users.profile.get unavailable"))
             }
-        val templateBuilder = ModalTemplateBuilder(restRequester = restRequester, slackApiToken = TEST_BOT_TOKEN)
+        val templateBuilder = createModalTemplateBuilder(restRequester = restRequester)
         val renderer =
             SlackOutboundRenderer(
-                slackEventBuilder =
-                    SlackApiEventConstructor(
-                        botToken = TEST_BOT_TOKEN,
-                        templateBuilder = templateBuilder,
-                    ),
+                slackEventBuilder = SlackApiEventConstructor(templateBuilder = templateBuilder),
             )
         val basicInfo = createCommandBasicInfo()
         val target = ConversationTarget(id = TEST_CHANNEL_ID)
@@ -161,20 +154,6 @@ class BlockKitLimitsGuardTest :
                                     MessageContent.MeetingList(
                                         meetings = fullMeetingList,
                                         currentUserId = TEST_USER_ID,
-                                    ),
-                            ),
-                        "a schedule notice" to
-                            OutboundMessage.ChannelMessage(
-                                target = target,
-                                content =
-                                    MessageContent.Schedule(
-                                        headline = "Meeting scheduled",
-                                        info =
-                                            TimeScheduleInfo(
-                                                scheduleName = "<&>".repeat(n = 7),
-                                                startTime = LocalDateTime.of(2026, 5, 4, 10, 0),
-                                                endTime = LocalDateTime.of(2026, 5, 4, 11, 0),
-                                            ),
                                     ),
                             ),
                     )

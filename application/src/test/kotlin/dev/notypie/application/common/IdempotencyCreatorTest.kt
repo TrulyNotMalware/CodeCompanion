@@ -1,5 +1,6 @@
 package dev.notypie.application.common
 
+import dev.notypie.common.jsonMapper
 import dev.notypie.domain.TEST_LIST_HANDLE
 import dev.notypie.domain.TEST_SLACK_RESPONSE_URL
 import dev.notypie.domain.command.createInboundInteraction
@@ -9,10 +10,12 @@ import dev.notypie.domain.command.createMentionInboundCommand
 import dev.notypie.domain.command.createSlashInboundCommand
 import dev.notypie.domain.command.inbound.ReplyHandle
 import dev.notypie.domain.common.IdempotencyData
+import io.kotest.assertions.throwables.shouldNotThrowAny
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import java.security.MessageDigest
 import java.util.UUID
 
 data class TestIdempotencyData(
@@ -186,44 +189,54 @@ class IdempotencyCreatorTest :
             }
         }
 
-        given("DefaultIdempotencyDataSerializer") {
-            `when`("serializing the same data twice") {
-                val data = TestIdempotencyData(value = "hello")
-                val result1 = DefaultIdempotencyDataSerializer.serialize(data = data)
-                val result2 = DefaultIdempotencyDataSerializer.serialize(data = data)
+        given("IdempotencyCreator.create with IdempotencyData") {
+            val timeMillis = 1000L
 
-                then("should produce the same hash") {
+            `when`("called twice with the same data in one time window") {
+                val data = TestIdempotencyData(value = "hello")
+                val result1 = IdempotencyCreator.create(data = data, currentTimeMillis = timeMillis)
+                val result2 = IdempotencyCreator.create(data = data, currentTimeMillis = timeMillis)
+
+                then("should produce the same UUID") {
                     result1 shouldBe result2
                 }
             }
 
-            `when`("serializing different data") {
-                val result1 = DefaultIdempotencyDataSerializer.serialize(data = TestIdempotencyData(value = "hello"))
-                val result2 = DefaultIdempotencyDataSerializer.serialize(data = TestIdempotencyData(value = "world"))
+            `when`("called with different data") {
+                val hello = TestIdempotencyData(value = "hello")
+                val world = TestIdempotencyData(value = "world")
+                val result1 = IdempotencyCreator.create(data = hello, currentTimeMillis = timeMillis)
+                val result2 = IdempotencyCreator.create(data = world, currentTimeMillis = timeMillis)
 
-                then("should produce different hashes") {
+                then("should produce different UUIDs") {
                     result1 shouldNotBe result2
                 }
             }
 
-            `when`("result format") {
-                val result = DefaultIdempotencyDataSerializer.serialize(data = TestIdempotencyData(value = "test"))
+            `when`("called with data") {
+                val data = TestIdempotencyData(value = "test")
+                val digest = MessageDigest.getInstance("SHA-256").digest(jsonMapper.writeValueAsBytes(data))
+                val expectedHex = digest.joinToString(separator = "") { "%02x".format(it) }
 
-                then("should be a hex string (SHA-256 = 64 hex chars)") {
-                    result.length shouldBe 64
-                    result.all { it in '0'..'9' || it in 'a'..'f' } shouldBe true
+                then("the key is the string key of the lowercase hex SHA-256 of the JSON bytes") {
+                    IdempotencyCreator.create(data = data, currentTimeMillis = timeMillis) shouldBe
+                        IdempotencyCreator.create(data = expectedHex, currentTimeMillis = timeMillis)
+                }
+
+                then("the key is the UUID the pre-refactor serializer produced for the same data and time") {
+                    IdempotencyCreator.create(data = data, currentTimeMillis = timeMillis) shouldBe
+                        UUID.fromString("d628069b-05cb-3ff2-831e-2f0febb2d22a")
                 }
             }
 
-            `when`("serializing an IdempotencyData with a non-Serializable nested field") {
+            `when`("called with data holding a non-Serializable nested field") {
                 val data =
                     NestedNonSerializableIdempotencyData(
                         wrapper = NonSerializableInner(text = "value"),
                     )
 
-                then("should serialize without throwing NotSerializableException") {
-                    val result = DefaultIdempotencyDataSerializer.serialize(data = data)
-                    result.length shouldBe 64
+                then("should create a key without throwing NotSerializableException") {
+                    shouldNotThrowAny { IdempotencyCreator.create(data = data, currentTimeMillis = timeMillis) }
                 }
             }
         }

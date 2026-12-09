@@ -100,6 +100,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.UUID
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.Executor
 import kotlin.time.Duration.Companion.seconds
 
 @SpringBootTest(
@@ -181,6 +182,11 @@ class ApplicationContextSmokeTest
                             .getMethod("purge")
                             .getAnnotation(Scheduled::class.java)
                             .initialDelayString shouldStartWith "\${random.long["
+                    }
+
+                    then("the executors are the relay, agent-turn and scheduler beans, no default pool") {
+                        context.getBeanNamesForType(Executor::class.java).toSet() shouldBe
+                            setOf("agentTurnExecutor", "relayTaskExecutor", "taskScheduler")
                     }
 
                     then("the relay is wired to the dedicated relayTaskExecutor") {

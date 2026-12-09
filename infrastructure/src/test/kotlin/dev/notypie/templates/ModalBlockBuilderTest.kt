@@ -9,7 +9,6 @@ import com.slack.api.model.block.SectionBlock
 import dev.notypie.domain.command.createApprovalContents
 import dev.notypie.domain.command.dto.modals.MultiUserSelectContents
 import dev.notypie.domain.command.dto.modals.TextInputContents
-import dev.notypie.domain.command.dto.modals.TimeScheduleInfo
 import dev.notypie.impl.command.slack.ActionElementTypes
 import dev.notypie.templates.dto.CheckBoxOptions
 import io.kotest.core.spec.style.BehaviorSpec
@@ -21,7 +20,6 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldEndWith
 import io.kotest.matchers.types.shouldBeInstanceOf
-import java.time.LocalDateTime
 
 class ModalBlockBuilderTest :
     BehaviorSpec({
@@ -131,24 +129,6 @@ class ModalBlockBuilderTest :
                     result.fields.size shouldBe 2
                     result.fields[0].text shouldBe "field1"
                     result.fields[1].text shouldBe "field2"
-                }
-            }
-        }
-
-        given("timeScheduleBlock") {
-            `when`("called with time schedule info") {
-                val info =
-                    TimeScheduleInfo(
-                        scheduleName = "Standup",
-                        startTime = LocalDateTime.of(2026, 3, 31, 9, 0),
-                        endTime = LocalDateTime.of(2026, 3, 31, 9, 30),
-                    )
-                val result = builder.timeScheduleBlock(timeScheduleInfo = info)
-
-                then("returns SectionBlock with accessory image") {
-                    result.shouldBeInstanceOf<SectionBlock>()
-                    result.accessory shouldNotBe null
-                    result.text.text shouldBe info.toString()
                 }
             }
         }
@@ -285,26 +265,6 @@ class ModalBlockBuilderTest :
                 then("interactiveObjects contain CHECKBOX") {
                     result.interactiveObjects.size shouldBe 1
                     result.interactiveObjects[0].type shouldBe ActionElementTypes.CHECKBOX
-                }
-            }
-        }
-
-        given("radioButtonBlock") {
-            `when`("called with options") {
-                val result =
-                    builder.radioButtonBlock(
-                        "Option 1",
-                        "Option 2",
-                        description = "Pick one",
-                    )
-
-                then("layout is SectionBlock") {
-                    result.layout.shouldBeInstanceOf<SectionBlock>()
-                }
-
-                then("interactiveObjects contain RADIO_BUTTONS") {
-                    result.interactiveObjects.size shouldBe 1
-                    result.interactiveObjects[0].type shouldBe ActionElementTypes.RADIO_BUTTONS
                 }
             }
         }

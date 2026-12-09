@@ -10,7 +10,7 @@ _type: architecture · updated: 2026-12-04_
 - 커맨드 하나가 "DB 상태 변경 + Slack 메시지"를 함께 만든다. 둘을 순서대로 실행하면 두 실패 모드가 남는다:
   DB 커밋 뒤 Slack 호출 실패(상태는 바뀌었는데 아무도 모름), Slack 호출 뒤 DB 롤백(메시지는 갔는데 상태가 없음).
   아웃박스는 효과를 **커맨드의 트랜잭션 안에서 row로 커밋**하고 전송은 나중에 한다. 요청 스레드에서 Slack HTTP를
-  직접 호출하는 것은 이 durability를 우회하므로 금지다(`Refactor.md`, `AsyncConfig` 주석).
+  직접 호출하는 것은 이 durability를 우회하므로 금지다(`Refactor.md`, `application/configurations/AGENTS.md`의 multicaster 항목).
 - 대가: 응답 지연(폴링 tick 5초 또는 CDC 지연)과, 렌더가 요청 트랜잭션 밖(배송 시점)에서 일어난다는 점.
   Approval 렌더의 `users.profile.get` HTTP도 이 결정으로 DB 트랜잭션 밖으로 나갔다(`Refactor.md` Phase 8b).
 

@@ -58,6 +58,24 @@ _type: decision · updated: 2026-12-04_
     `deliveries(event_id, user_id)`)가 맡는다. 상태: 유지. 근거: `CveBotPlan.md` §0.5-3.
 12. **멱등성 키는 인바운드 데이터 + 1초 창의 결정적 UUID.** 이유: Slack 재전송을 같은 키로 접는다. 창을
     바꾸면 아웃박스·Kafka·Slack 재시도 의미가 바뀐다. 상태: 유지. 근거: `IdempotencyCreator.kt`.
+65. **outbox `MessageContent.Schedule`과 그 렌더 경로 전체를 지우고, 남은 행은 디코드 실패로 떨어뜨린다 (2026-12-04).**
+    main에서 `Schedule`을 만드는 곳이 0이었다 — 일정 알림 템플릿·블록(`simpleScheduleNoticeTemplate`, `timeScheduleBlock`,
+    `TimeScheduleAlertContents`)과 `TimeScheduleInfo`, 코덱의 서브타입·믹스인, 렌더러 분기, `simpleTimeScheduleRequest`가 테스트에서만
+    쓰였다. 마이그레이션은 없다: 지운 뒤 `"@type":"Schedule"` 내용이 든 행은 `OutboundMessageCodecException`으로 디코드에 실패하고,
+    릴레이가 "Render failed" ERROR와 함께 `FAILURE`로 끝낸다. 배포 전 운영 DB에서
+    `SELECT status, COUNT(*) FROM outbox_message WHERE status IN ('PENDING','IN_PROGRESS') AND payload LIKE '%"@type":"Schedule"%' GROUP BY status`
+    가 비어 있음을 확인한다 — 릴레이가 다시 읽는 것은 `PENDING`과, 오래 멈춘 `IN_PROGRESS`(복구 스윕이 상태를 바꾸지 않고
+    `reclaimStuck`으로 다시 잡아 보낸다)뿐이다. `'%"Schedule"%'`는 값이 "Schedule"인 텍스트 필드에도 걸리므로 판별자째 찾는다.
+    같은 정리에서 호출자 없는 템플릿 코드(라디오 버튼·확인 대화상자·`cancelMeetingActionsBlock`·`RESCHEDULE_BLOCK_ID`,
+    `approvalTemplate`의 안 쓰던 인자 둘)와 파싱 모델(`impl/command/slack/`)의 `Container.messageTime`·`InteractionPayload.isCompleted()`·
+    `ActionElementTypes.RADIO_BUTTONS`를 지웠다. `message_ts`가 없는 `block_actions`는 이제 NPE 대신 `messageTs = null`로 파싱된다.
+    상태: 유지. 근거: `OutboundMessageCodecTest`, `SlackInteractionRequestParserTest`, `MessageOutboxRepository.kt`(재조회 상태),
+    2026-12-04 후속 triage A-09·I-12·G-12(`.omc/handoffs/2026-12-04-followups/TRIAGE.md`, git-ignored).
+67. **`ApprovalContents.time`을 지운다 — 옛 outbox 행은 그대로 읽힌다 (2026-12-04).**
+    `2c347f69`(2024-07)부터 있던 `time = LocalDateTime.now()`는 읽는 곳이 없었고, 기본값 때문에 같은 승인 둘이 `equals`에서 달랐다.
+    Approval outbox JSON에서 `time` 키가 빠진다. 호환은 양방향이다: 새 코덱은 모르는 키를 무시하고, 옛 바이너리는 기본값을 채운다.
+    스펙은 `time`이 든 지우기 전 행을 얼려 두고 디코드 결과와 재인코드 결과(그 행에서 `time`만 빠짐)를 확인한다. 상태: 유지.
+    근거: `OutboundMessageCodecTest`, 2026-12-04 후속 triage A-10(c).
 44. **슬래시 명령의 실패는 원자적이다 — 효과 전부, 아니면 오류 안내만 (2026-10-15).** `Command.handleEvent()`가 슬래시
     payload의 예외를 잡으면 오류 ephemeral을 넣기 **전에** `intents.clear()`로, 컨텍스트가 던지기 전에 쌓은 intent·outbound를
     버린다. 이유: 이전에는 그 효과가 그대로 drain·발행되고(`handleEvent`가 예외를 삼키므로 슬래시 트랜잭션도 롤백되지 않는다)
@@ -789,6 +807,17 @@ _type: decision · updated: 2026-12-04_
     상태: 유지. 근거: [coding-style.md](coding-style.md)의 빈 등록·스케줄 잡 행, `application/AGENTS.md`, `application/src/main/kotlin/dev/notypie/application/{configurations,service}/**`,
     `application/.../security/SlackRequestVerificationConfiguration.kt`, `infrastructure/src/main/kotlin/dev/notypie/configurations/JpaConfiguration.kt`.
 
+66. **`SlackUserProfileResolver`는 컨텍스트의 `Clock`으로 캐시 만료를 재고, `SlackApiEventConstructor`는 봇 토큰을 받지 않는다 (2026-12-04).**
+    `ModalTemplateBuilder`가 기본 인자로 리졸버를 직접 만들어 `Clock.systemUTC()`에 묶여 있었다 — 컨텍스트의 `Clock` 빈이 닿지 않았다.
+    이제 `ModalTemplateBuilder(modalBlockBuilder, profileResolver)`이고 리졸버의 `clock`에도 기본값이 없으며,
+    `SlackRequestBuilderConfiguration.slackTemplateBuilder(restRequester, clock)`가 스테이저와 같은 `Clock`을 넘긴다. 운영에서 보이는
+    차이는 없다(`millis()`가 같다). 스펙은 Spring 컨텍스트에서 시계를 31분 옮겨 프로필 조회가 두 번 나가는지로 배선을 고정한다.
+    봇 토큰은 `RequestFormBuilder.toForm`(slack-api-client 1.56.0)이 폼 본문에 쓰지 않아 원래부터 전달되지 않았다 — 인증은
+    `ApplicationMessageDispatcher`가 자기 토큰으로 한다. 생성자 인자와 `.token(...)` 세 곳을 지웠고, 폼 본문에 `token` 키가 없다는
+    가드 스펙을 두었다(동작 고정이 아니라, 폼 본문 맵에 `token` 키가 다시 들어오는 변경 대비). 상태: 유지. 근거:
+    `SlackTemplateBuilderClockWiringTest`, `SlackApiEventConstructorTest`, testFixtures `createModalTemplateBuilder`, 2026-12-04 후속
+    triage I-04·O-06·G-13.
+
 ## 빌드·런타임
 
 19. **`io.spring.dependency-management` 플러그인을 쓰지 않는다.** 이유: BOM 버전(kotlinx-coroutines 등)을
@@ -884,6 +913,22 @@ _type: decision · updated: 2026-12-04_
     U+0001만 있는 질문도 사이드카로 넘어갔다. `\R` 줄바꿈은 모두 `Cc`이거나 `isBlank`가 공백으로 보는 U+2028·U+2029라 분할 없이도 같다.
     범주 판정이라 양쪽으로 어긋난다: 글자를 그리는 `Cf`(U+0600–U+0605, U+06DD 등)는 빈 것으로, 공백도 `Cc`·`Cf`도 아닌 보이지 않는 문자(이체
     선택자 U+FE0F, 한글 채움 문자 U+3164, U+2800)는 텍스트로 본다 — 어느 쪽도 혼자서는 질문이 되지 않아 받아들인다.
+
+68. **쓰이지 않던 기본 `@Async` 풀과 `@EnableAsync`를 지우고, 실행기 팩토리 메서드는 `initialize()`를 부르지 않는다 (2026-12-04).**
+    `@EnableAsync` + `AsyncConfigurer` + `@Primary threadPoolTaskExecutor`(10스레드, 큐 10000)를 지웠다. `@Async` 메서드도, 한정자 없는
+    `Executor` 주입도 없었다. 묶음 5가 제거를 미룬 이유("지우면 `applicationTaskExecutor`가 돌아온다")는 틀렸다 — Boot 4.2의
+    `TaskExecutorConfigurations`는 `Executor` 빈이 하나라도 있으면 물러나고(`spring.task.execution.mode=force`가 아니면), 항상 있는
+    `relayTaskExecutor`·`agentTurnExecutor`·`taskScheduler`가 모두 `Executor` 빈이다. 실행기가 이 셋뿐임은 전체 웹 컨텍스트에서 임시
+    프로브로 한 번 확인했고(캘린더를 켜면 `googleTokenRevocationExecutor`가 더해진다), 스펙은 `ApplicationContextSmokeTest`의 비웹
+    컨텍스트에서 이름 집합을 고정한다 — 웹 컨텍스트 기동은 `SlackRequestVerificationServletChainTest`가 확인하지만 실행기는 보지 않는다.
+    효과는 쓰이지 않던 실행기 빈과 그 메트릭 계열이 사라진 것이고, 종료 예산에 보수적으로 넣어 두었던 최대 대기 10초를 빼서 합계가
+    170초에서 160초(여유 20초)가 됐다(빈 실행기는 실제로는 바로 끝난다). 앞으로 실행기는 `@Qualifier`로 주입한다.
+    실행기 팩토리 메서드(`relayTaskExecutor`, `googleTokenRevocationExecutor`)는 `initialize()`를 부르지 않는다 — 컨테이너가
+    `afterPropertiesSet()`에서 `initialize()`를 부르므로, 팩토리 안에서도 부르면 `ThreadPoolExecutor`가 두 번 만들어지고 첫 번째(스레드
+    없이 생성만 된 것)는 버려졌다. 팩토리를 직접 부르는 스펙은 풀을 쓸 때 `initialize()`를 스스로 부른다.
+    상태: 유지. 근거: `ShutdownBudgetTest`(실행기 이름 집합·미초기화 단언), `ApplicationContextSmokeTest`의 "the executors are the relay,
+    agent-turn and scheduler beans, no default pool" 케이스, `SlackRequestVerificationServletChainTest`(웹 컨텍스트
+    기동만), `configurations/AsyncConfig.kt`, 2026-12-04 후속 triage(`.omc/handoffs/2026-12-04-followups/TRIAGE.md` §6-5, git-ignored).
 
 ## CI/CD와 공급망
 
@@ -1205,6 +1250,8 @@ git-ignored 계획 문서 `Handoff.md`·`Refactor.md`·`CveBotPlan.md`·`review.
 | `SlackIntentResolver`의 Slack 렌더링 | → `c62c160`(3c)·`12b9e39`(7) | `SlackOutboundStager`가 렌더 단일 창구. 리졸버는 DomainIntent→도메인 이벤트 매퍼만 남음 |
 | delay-dispatch 경로·`commandType` 배관 | → `11515af`(2026-04-27) | 호출자 없는 dead path |
 | Refactor 4g "outbox transport 컬럼" | 연기 → Phase 8b에 흡수 | Discord 착수 전까지 미루려 했으나 사용자 결정으로 일괄 처리 |
+| `MessageContent.Schedule`·`TimeScheduleInfo`와 일정 알림 템플릿 | `dc2b9044`(#11, 2026-08-25 squash) → 2026-12-04 | 만드는 곳이 없는 outbox 내용 타입. 남은 행은 디코드 실패 → `FAILURE`. 배포 전 `PENDING`/`IN_PROGRESS` 행 확인(결정 #65) |
+| `ApprovalContents.time` | `2c347f69`(2024-07) → 2026-12-04 | 읽는 곳 없음, `now()` 기본값이 동등성을 깨뜨림. 옛 행의 `time` 키는 코덱이 무시(결정 #67) |
 
 미착수로 남은 것: MCP 쓰기 도구(Phase 2, 설계만), 2nd transport(Discord — `Transport.DISCORD` +
 `DiscordOutboundRenderer` 구현이 남은 전부라는 것이 Phase 8b의 결론). Handoff #15 Prometheus 메트릭은

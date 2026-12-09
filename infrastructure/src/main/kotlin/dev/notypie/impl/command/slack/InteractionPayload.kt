@@ -28,15 +28,6 @@ data class InteractionPayload(
             "privateMetadata=${privateMetadata?.let { "redacted" }})"
 }
 
-fun InteractionPayload.isCompleted(): Boolean =
-    currentAction.type.isPrimary &&
-        currentAction.isSelected &&
-        states.all {
-            it.isSelected ||
-                it.type == ActionElementTypes.CHECKBOX ||
-                it.type == ActionElementTypes.PLAIN_TEXT_INPUT
-        }
-
 fun InteractionPayload.isPrimary() = currentAction.type.isPrimary
 
 fun InteractionPayload.isCanceled() = currentAction.type == ActionElementTypes.REJECT_BUTTON

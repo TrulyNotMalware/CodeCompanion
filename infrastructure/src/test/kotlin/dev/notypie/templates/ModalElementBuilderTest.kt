@@ -7,7 +7,6 @@ import com.slack.api.model.block.element.CheckboxesElement
 import com.slack.api.model.block.element.DatePickerElement
 import com.slack.api.model.block.element.MultiUsersSelectElement
 import com.slack.api.model.block.element.PlainTextInputElement
-import com.slack.api.model.block.element.RadioButtonsElement
 import com.slack.api.model.block.element.TimePickerElement
 import dev.notypie.domain.command.dto.modals.MultiUserSelectContents
 import dev.notypie.domain.command.dto.modals.TextInputContents
@@ -113,25 +112,6 @@ class ModalElementBuilderTest :
             }
         }
 
-        given("confirmationDialogObject") {
-            `when`("called with all parameters") {
-                val result =
-                    builder.confirmationDialogObject(
-                        title = "Confirm?",
-                        text = "Are you sure?",
-                        confirmText = "Yes",
-                        denyText = "No",
-                    )
-
-                then("dialog fields match the given parameters") {
-                    result.title.text shouldBe "Confirm?"
-                    result.text.text shouldBe "Are you sure?"
-                    result.confirm.text shouldBe "Yes"
-                    result.deny.text shouldBe "No"
-                }
-            }
-        }
-
         given("multiUserSelectionElement") {
             `when`("called with contents") {
                 val result =
@@ -212,26 +192,6 @@ class ModalElementBuilderTest :
                 then("element is CheckboxesElement with correct options") {
                     val checkbox = result.element.shouldBeInstanceOf<CheckboxesElement>()
                     checkbox.options.size shouldBe 2
-                }
-            }
-        }
-
-        given("radioButtonElements") {
-            `when`("called with options") {
-                val result =
-                    builder.radioButtonElements(
-                        CheckBoxOptions(text = "Radio 1"),
-                        CheckBoxOptions(text = "Radio 2"),
-                        description = "Pick one",
-                    )
-
-                then("state type is RADIO_BUTTONS") {
-                    result.state.type shouldBe ActionElementTypes.RADIO_BUTTONS
-                }
-
-                then("element is RadioButtonsElement with correct options") {
-                    val radio = result.element.shouldBeInstanceOf<RadioButtonsElement>()
-                    radio.options.size shouldBe 2
                 }
             }
         }

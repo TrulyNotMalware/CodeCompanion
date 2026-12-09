@@ -1,7 +1,6 @@
 package dev.notypie.domain.command.dto.modals
 
 import dev.notypie.domain.command.entity.CommandDetailType
-import java.time.LocalDateTime
 import java.util.UUID
 
 data class ApprovalContents(
@@ -14,7 +13,6 @@ data class ApprovalContents(
     val rejectButtonName: String = "Deny",
     val idempotencyKey: UUID,
     val commandDetailType: CommandDetailType,
-    val time: LocalDateTime = LocalDateTime.now(),
 )
 
 enum class ApprovalContentType {

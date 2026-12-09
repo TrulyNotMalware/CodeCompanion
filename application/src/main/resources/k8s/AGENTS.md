@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-28 | Updated: 2026-10-15 -->
+<!-- Generated: 2026-08-28 | Updated: 2026-12-04 -->
 
 # k8s
 
@@ -85,11 +85,12 @@ adds what an agent editing the manifests needs to know.
   `CdcDeadLetterRecovery.destroy()`) and wait for unsent records, so each is capped at
   `PRODUCER_CLOSE_TIMEOUT_SECONDS` (5s) instead of spring-kafka's 30s. Then the destroy-time executor waits run one
   after another, all before the EntityManagerFactory and the DataSource close (`@DependsOn("entityManagerFactory")` on
-  the relay and agent-turn executors): relay `RECORD_SHUTDOWN_WAIT`, agent turns 20s
+  the relay, agent-turn and Google token revoke executors): relay `RECORD_SHUTDOWN_WAIT`, agent turns 20s
   (`slack.app.agent.turns.shutdown-await-seconds`) and then the notices for turns still queued
-  (`AGENT_TURN_DISCARD_BUDGET` 3s, plus the 5s `connection-timeout` of the one notice it lets overrun), default 10s.
+  (`AGENT_TURN_DISCARD_BUDGET` 3s, plus the 5s `connection-timeout` of the one notice it lets overrun); no other
+  executor waits (the unused 10s default pool went away 2026-12-04).
   `terminationGracePeriodSeconds` (180) must cover
-  5 + 2 x 10 + 46 + 3 x 5 + 46 + 20 + 3 + 5 + 10 = 170, leaving 10s; `configurations/ShutdownBudgetTest` recomputes every
+  5 + 2 x 10 + 46 + 3 x 5 + 46 + 20 + 3 + 5 = 160, leaving 20s; `configurations/ShutdownBudgetTest` recomputes every
   term from code, this manifest and the prod profile and fails when the grace leaves less than a 10s margin. So a dispatch running at
   SIGTERM, on the listener thread or a relay thread, finishes and records its status before the DataSource closes,
   with a healthy pool and database only: the budget counts the status write's SQL time as zero, so a starved pool
