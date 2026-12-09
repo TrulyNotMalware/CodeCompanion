@@ -73,6 +73,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 
 private class FailingColumn(
     private val error: Error,
@@ -580,6 +581,7 @@ class DebeziumLogTailingProcessorTest :
                     ),
                 )
             }
+            val consumerThread = AtomicReference<String>()
             val container =
                 KafkaMessageListenerContainer(
                     MockConsumerFactory { consumer },
@@ -588,6 +590,7 @@ class DebeziumLogTailingProcessorTest :
                         setGroupId("cdc-poison-log-test")
                         setMessageListener(
                             MessageListener<String, Any> { record ->
+                                consumerThread.set(Thread.currentThread().name)
                                 processor.consume(envelope = record.value() as Envelope?)
                             },
                         )
@@ -622,7 +625,8 @@ class DebeziumLogTailingProcessorTest :
                 then("it is dead-lettered and the conversion's ERROR is its only INFO-or-higher line (decision #69)") {
                     logs.result shouldBe true
                     meterRegistry.get(DEAD_LETTER_HANDOFFS_METRIC).counter().count() shouldBe 1.0
-                    val errors = logs.eventsAt(level = Level.ERROR)
+                    // ROOT also collects other threads of the test JVM; only the record's consumer thread counts.
+                    val errors = logs.eventsAt(level = Level.ERROR).filter { it.threadName == consumerThread.get() }
                     errors shouldHaveSize 1
                     errors.single().loggerName shouldStartWith OutboxMessage::class.java.packageName
                     val watched = listOf("dev.notypie.", "org.springframework.kafka.")
