@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-04-28 | Updated: 2026-10-27 -->
+<!-- Generated: 2026-04-28 | Updated: 2026-12-09 -->
 
 # application/controllers
 
@@ -41,9 +41,9 @@ only.
   name (`/meetup`, `AppConfig.Socket.meetingCommand`) is independent of the HTTP path
   (`/api/slash/meet`); the README documents the current mapping.
 - Slack signature/timestamp verification and retry de-duplication run upstream in
-  `security/SlackRequestVerificationFilter` for `/api/slash/`, `/api/slack/events` and
-  `/api/slack/interaction`. A new controller path outside those prefixes is unauthenticated until it is
-  added to `SLACK_REQUEST_PATHS`.
+  `security/SlackRequestVerificationFilter` for every path under `/api/slack` and `/api/slash` (its private
+  `SLACK_PATH_PREFIXES`; the name written here until 2026-12-09, `SLACK_REQUEST_PATHS`, never existed). A new
+  controller path outside those two prefixes is unauthenticated until its prefix is added to that list.
 - The CVE slash services are always present as beans and no-op when `slack.app.cve.enabled` is false;
   the controller needs no feature check of its own.
 
