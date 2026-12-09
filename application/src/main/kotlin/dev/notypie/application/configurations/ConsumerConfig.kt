@@ -10,8 +10,6 @@ import dev.notypie.application.service.relay.MessageRelayService
 import dev.notypie.application.service.relay.PollingMessageProcessor
 import dev.notypie.application.service.relay.SlackMessageRelayServiceImpl
 import dev.notypie.domain.command.entity.event.EventPublisher
-import dev.notypie.exception.ErrorBroadcaster
-import dev.notypie.exception.StdoutErrorBroadcaster
 import dev.notypie.impl.command.AppEventPublisher
 import dev.notypie.impl.command.KafkaEventPublisher
 import dev.notypie.repository.outbox.MessageOutboxRepository
@@ -79,10 +77,4 @@ class ApplicationEventPublisherConfig {
     @ConditionalOnMissingBean(EventPublisher::class)
     fun eventPublisher(applicationEventPublisher: ApplicationEventPublisher): EventPublisher =
         AppEventPublisher(applicationEventPublisher = applicationEventPublisher)
-}
-
-@Configuration
-class ErrorBroadcasterConfig {
-    @Bean
-    fun stdoutErrorBroadcaster(): ErrorBroadcaster = StdoutErrorBroadcaster()
 }

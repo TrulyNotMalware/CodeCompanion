@@ -29,18 +29,6 @@ interface JpaStandupSessionRepository : JpaRepository<StandupSessionSchema, Long
         @Param("sessionDate") sessionDate: LocalDate,
     ): StandupSessionSchema?
 
-    @Query(
-        """
-        SELECT s FROM standup_session s
-        WHERE s.routineUid = :routineUid
-          AND s.sessionDate = :sessionDate
-    """,
-    )
-    fun findShallowByRoutineUidAndSessionDate(
-        @Param("routineUid") routineUid: UUID,
-        @Param("sessionDate") sessionDate: LocalDate,
-    ): StandupSessionSchema?
-
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query(
         """

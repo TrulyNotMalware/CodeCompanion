@@ -13,7 +13,7 @@ import jakarta.persistence.UniqueConstraint
 import org.hibernate.annotations.CreationTimestamp
 import java.time.LocalDateTime
 
-enum class CveDeliveryStatus { SENT, FAILED }
+enum class CveDeliveryStatus { SENT }
 
 @Entity(name = "cve_delivery")
 @Table(

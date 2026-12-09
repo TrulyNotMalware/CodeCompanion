@@ -1,5 +1,6 @@
 package dev.notypie.repository.outbox.schema
 
+import ch.qos.logback.classic.Level
 import dev.notypie.domain.command.createAgentQuestionMessage
 import dev.notypie.domain.command.createCommandBasicInfo
 import dev.notypie.domain.command.outbound.ConversationTarget
@@ -8,6 +9,7 @@ import dev.notypie.domain.command.outbound.MessageContent
 import dev.notypie.domain.command.outbound.OutboundMessage
 import dev.notypie.domain.command.outbound.ResponseReplaceHandle
 import dev.notypie.domain.command.outbound.UserRef
+import dev.notypie.logging.captureLogs
 import dev.notypie.repository.outbox.CodecOutboundMessagePort
 import dev.notypie.repository.outbox.OutboundMessageCodec
 import dev.notypie.repository.outbox.Transport
@@ -18,6 +20,7 @@ import dev.notypie.schema.createOutboxMessage
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.throwables.shouldThrowExactly
 import io.kotest.core.spec.style.BehaviorSpec
+import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotBeBlank
@@ -62,11 +65,21 @@ class OutboxMessageTest :
 
             `when`("the failure is an Exception") {
                 val thrown = IllegalStateException("bad column")
-                val wrapped =
-                    shouldThrowExactly<RuntimeException> { afterImageFailingWith(failure = thrown).toOutboxMessage() }
+                val logs =
+                    captureLogs(loggerName = OutboxMessage::class.java.packageName) {
+                        shouldThrowExactly<RuntimeException> {
+                            afterImageFailingWith(failure = thrown).toOutboxMessage()
+                        }
+                    }
 
                 then("it is wrapped with the original as the cause") {
-                    wrapped.cause shouldBeSameInstanceAs thrown
+                    logs.result.cause shouldBeSameInstanceAs thrown
+                }
+
+                then("exactly one conversion ERROR carries the cause (decision #69)") {
+                    val errors = logs.eventsAt(level = Level.ERROR)
+                    errors shouldHaveSize 1
+                    errors.single().throwableProxy.className shouldBe IllegalStateException::class.java.name
                 }
             }
 
@@ -261,34 +274,6 @@ class OutboxMessageTest :
                         versionOf(message = plain, continuation = listOf(plain)),
                         versionOf(message = replace),
                     ).distinct() shouldBe listOf(OutboxSchemaVersion.V7)
-                }
-            }
-        }
-
-        given("OutboxMessage.updateMessageStatus") {
-            val row =
-                port.toRow(
-                    message =
-                        OutboundMessage.ChannelMessage(
-                            target = ConversationTarget(id = "C1"),
-                            content = MessageContent.Text(headline = null, markdown = "body"),
-                        ),
-                    basicInfo = createCommandBasicInfo(),
-                )
-
-            `when`("status is updated to SUCCESS") {
-                row.updateMessageStatus(status = MessageStatus.SUCCESS)
-
-                then("status should be SUCCESS") {
-                    row.status shouldBe MessageStatus.SUCCESS.name
-                }
-            }
-
-            `when`("status is updated to FAILURE") {
-                row.updateMessageStatus(status = MessageStatus.FAILURE)
-
-                then("status should be FAILURE") {
-                    row.status shouldBe MessageStatus.FAILURE.name
                 }
             }
         }

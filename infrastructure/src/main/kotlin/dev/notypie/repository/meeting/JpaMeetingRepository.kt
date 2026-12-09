@@ -34,17 +34,6 @@ interface JpaMeetingRepository : JpaRepository<MeetingSchema, Long> {
         SELECT m
         FROM meetings m
         LEFT JOIN FETCH m.participants
-        WHERE m.publisherId = :userId
-           OR EXISTS (SELECT 1 FROM meeting_participants p WHERE p.meeting = m AND p.userId = :userId)
-    """,
-    )
-    fun findAllMeetingByUserId(userId: String): List<MeetingSchema>
-
-    @Query(
-        """
-        SELECT m
-        FROM meetings m
-        LEFT JOIN FETCH m.participants
         WHERE (m.publisherId = :userId
                OR EXISTS (SELECT 1 FROM meeting_participants p WHERE p.meeting = m AND p.userId = :userId))
           AND m.startAt >= :startAt

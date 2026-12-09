@@ -15,7 +15,6 @@ data class ReadyReminder(
     val meetingId: Long,
     val meetingTitle: String,
     val startAt: LocalDateTime,
-    val isCanceled: Boolean,
     val attendingUserIds: List<String>,
 ) {
     fun isArmedFor(zone: ZoneId): Boolean =

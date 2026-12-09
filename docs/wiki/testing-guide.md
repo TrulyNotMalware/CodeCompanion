@@ -134,12 +134,13 @@ _type: guide · updated: 2026-12-04_
 
 ## 채워야 할 빈 스펙과 빠진 스펙
 
-- (2026-09-28 해소) `DatabaseExceptionTest`는 `throwIfSchemaNotFound`와 `schemaNotFound` DSL을 실제로 검증하고, 빈
+- (2026-09-28 해소) `DatabaseExceptionTest`는 `throwIfSchemaNotFound`를 실제로 검증하고(`schemaNotFound` DSL 케이스는
+  2026-12-04 DSL과 함께 지웠다), 빈
   `CommandDomainTest`는 삭제됐으며, `application/.../exception/ControllerAdviceTest`가 생겼다.
 - 컨트롤러 스펙과 `@WebMvcTest` 슬라이스는 없다. `spring-boot-starter-test`와 `spring-restdocs-mockmvc`는 클래스패스에
   있고 `application/src/testFixtures/kotlin/dev/notypie/docs/DSL.kt`(`"field" type STRING means "..."` 형태의
   REST Docs 필드 DSL)와 `Utils.kt`도 준비돼 있지만 **소비자가 없다**. 첫 `@WebMvcTest` 슬라이스가 이 DSL의 자리다.
-- `ErrorBroadcaster`의 구현은 `StdoutErrorBroadcaster` 하나(`ConsumerConfig`가 빈으로 등록)이고, 스펙도 주입받아 쓰는 곳도 없다.
+- (2026-12-04 해소) 스펙도 주입처도 없던 `ErrorBroadcaster`/`StdoutErrorBroadcaster`는 지웠다.
 
 ## 무엇을 추가할 때 무엇을 테스트하는가
 

@@ -97,6 +97,28 @@ _type: decision · updated: 2026-12-04_
     되면 재시도와 멱등성을 그때 다시 정한다. 상태: 유지. 근거: `RequestMeetingContext.kt`, `ApprovalCallbackContext.kt`,
     `ApprovalCallbackContextTest`, `MeetingFormSubmissionTest`(참가자마다 승인 요청 하나, `ok`), 2026-12-04 후속 triage §1.3(git-ignored).
 
+69. **인프라 저장소의 호출자 없는 읽기·오류 방송기·아웃박스 상태 변경자를 지우고, 회의 Impl 읽기를 트랜잭션 밖에서 고정한다 (2026-12-04).**
+    `MeetingRepository`의 `getMeeting`·`getAllMeetingByUserId`·`getParticipants`(+`JpaMeetingRepository.findAllMeetingByUserId`),
+    `JpaStandupSessionRepository.findShallowByRoutineUidAndSessionDate`, `JpaCveTopicRepository.findByTopicKey`, 읽는 곳이 없던
+    `ReadyReminder.isCanceled`(마감 읽기와 `claimReminder`/`markSent`가 이미 취소된 회의를 거른다), 쓰는 곳이 없던
+    `CveDeliveryStatus.FAILED`(`V14`의 `VARCHAR(16)`이라 마이그레이션 없음), `schemaNotFound {}` DSL, 주입처 없이 빈으로만 등록되던
+    `ErrorBroadcaster`·`StdoutErrorBroadcaster`·`ErrorBroadcasterConfig`, 프로덕션 호출자가 없던 `OutboxMessage.updateMessageStatus`와
+    쓰이지 않던 `MessageStatus.INIT`을 지웠다. 아웃박스 행의 상태는 네이티브 CAS 문으로만 바뀌고, 다른 상태의 행이 필요한 스펙은
+    저장 뒤 네이티브 `UPDATE`로 바꾼다(폴링 릴레이가 도는 컨텍스트에서는 저장과 같은 트랜잭션에서). `MeetingReadQueriesTest`가
+    `getMeetingsByUserIdInRange`·`findActiveMeetingsInWindow`를 트랜잭션 밖에서 불러 참가자 fetch join과 창 읽기의 `isAttending` 필터를
+    고정한다. 리뷰 J-04(`toOutboxMessage()`의 ERROR가 컨테이너 오류 처리기·DLT 로그와 겹친다)는 반영하지 않는다: spring-kafka 4.2.0에서
+    사용자 지정 recoverer를 단 `FailedRecordTracker`는 회수 성공을 기록하지 않고, `DeadLetterPublishingRecoverer`는 DLT 게시 성공을
+    DEBUG로만 남긴다. 그래서 그 ERROR는 DLT 게시가 성공한 `Exception` 경로에서 INFO 이상의 유일한 로그다(`logRecoveryRecord`의
+    INFO 회수 로그는 기본 꺼짐). `OutboxMessageTest`가 그 ERROR 한 줄을, `DebeziumLogTailingProcessorTest`가 실제 `cdcErrorHandler`와
+    `cdcDeadLetterRecoverer`를 붙인 `KafkaMessageListenerContainer`에서 ERROR가 그것 하나뿐임을 고정한다. `eventId`가 UUID가 아닌
+    `CdcRecordParseException`은 같은 경로에서 INFO 이상 로그가 하나도 없다 — 후속: `PoisonOnlyDeadLetterRecoverer`의 poison
+    분기에서 cause를 단 ERROR를 한 줄 남기고(`ListenerErrorException`은 리스너가 이미 남기므로 제외), 그 뒤에 J-04대로
+    `toOutboxMessage()`의 로그를 뺀다. 상태: 유지.
+    근거: `MeetingRepositoryImpl.kt`, `MeetingReminderRepositoryImpl.kt`, `OutboxMessage.kt`, `ConsumerConfig.kt`,
+    `MeetingReadQueriesTest`, `MessageOutboxRepositoryTest`, `OutboxMessageTest`, `DebeziumLogTailingProcessorTest`,
+    spring-kafka 4.2.0 `FailedRecordTracker`·`DeadLetterPublishingRecoverer`(`javap`), 2026-12-04 후속 triage
+    (`.omc/handoffs/2026-12-04-followups/TRIAGE.md` K-09·H-10·J-04·P-15c, git-ignored).
+
 ## 권한과 AI
 
 13. **역할 계층 `user ⊂ ai_user ⊂ developer ⊂ admin`, 멘션 경로만 게이트(보완: 2026-10-12부터 `/ask`도).** 슬래시·인터랙션은 BASIC 전용이라

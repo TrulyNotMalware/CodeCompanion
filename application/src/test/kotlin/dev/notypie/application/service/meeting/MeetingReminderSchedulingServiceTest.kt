@@ -325,7 +325,6 @@ class MeetingReminderSchedulingServiceTest :
                     meetingId = 7L,
                     meetingTitle = "Sprint Planning",
                     startAt = startAt,
-                    isCanceled = false,
                     attendingUserIds = attendingUserIds,
                 )
 

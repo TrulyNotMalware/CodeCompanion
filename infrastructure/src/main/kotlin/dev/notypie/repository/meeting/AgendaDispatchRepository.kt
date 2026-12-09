@@ -1,5 +1,6 @@
 package dev.notypie.repository.meeting
 
+import java.time.LocalDate
 import java.time.LocalDateTime
 
 data class AgendaCandidateMeeting(
@@ -10,7 +11,7 @@ data class AgendaCandidateMeeting(
 )
 
 interface AgendaDispatchRepository {
-    fun claim(agendaDate: java.time.LocalDate): Boolean
+    fun claim(agendaDate: LocalDate): Boolean
 
     fun findAttendingMeetingsForDay(from: LocalDateTime, to: LocalDateTime): List<AgendaCandidateMeeting>
 }

@@ -1,6 +1,7 @@
 package dev.notypie.application.service.relay
 
 import ch.qos.logback.classic.Level
+import ch.qos.logback.classic.Logger
 import dev.notypie.application.configurations.CdcDeadLetterRecovery
 import dev.notypie.application.configurations.CountingRecordRecoverer
 import dev.notypie.application.configurations.DEAD_LETTER_HANDOFFS_METRIC
@@ -24,6 +25,7 @@ import dev.notypie.repository.outbox.dto.MessagePublishFailedEvent
 import dev.notypie.repository.outbox.dto.MessagePublishSuccessEvent
 import dev.notypie.repository.outbox.dto.OutboxUpdateEvent
 import dev.notypie.repository.outbox.schema.MessageStatus
+import dev.notypie.repository.outbox.schema.OutboxMessage
 import io.kotest.assertions.throwables.shouldNotThrowAny
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.throwables.shouldThrowExactly
@@ -543,6 +545,94 @@ class DebeziumLogTailingProcessorTest :
                     generateSequence<Throwable>(deadLettered[1].second) { it.cause }.last() shouldBeSameInstanceAs
                         dispatchError
                     failingDispatches.get() shouldBe 1
+                }
+            }
+        }
+
+        given("a listener container with the production CDC error handler and dead-letter publisher") {
+            val topic = "cdc.code_companion.outbox_message"
+            val partition = TopicPartition(topic, 0)
+            val published = CountDownLatch(1)
+            val template = mockk<KafkaOperations<Any, Any>>()
+            every { template.isTransactional } returns false
+            every { template.send(any<ProducerRecord<Any, Any>>()) } answers {
+                published.countDown()
+                CompletableFuture.completedFuture(mockk(relaxed = true))
+            }
+            val meterRegistry = SimpleMeterRegistry()
+            val processor =
+                DebeziumLogTailingProcessor(
+                    outboxRepository = mockk<MessageOutboxRepository>(),
+                    relayService = mockk<MessageRelayService>(),
+                    clock = createFixedUtcClock(),
+                )
+            val consumer = MockConsumer<String, Any>("earliest")
+            consumer.updateBeginningOffsets(mapOf(partition to 0L))
+            consumer.schedulePollTask { consumer.rebalance(listOf(partition)) }
+            consumer.schedulePollTask {
+                consumer.addRecord(
+                    ConsumerRecord<String, Any>(
+                        topic,
+                        0,
+                        0L,
+                        "key-0",
+                        createCdcEnvelope(after = mapOf("garbage" to 1)),
+                    ),
+                )
+            }
+            val container =
+                KafkaMessageListenerContainer(
+                    MockConsumerFactory { consumer },
+                    ContainerProperties(topic).apply {
+                        ackMode = ContainerProperties.AckMode.RECORD
+                        setGroupId("cdc-poison-log-test")
+                        setMessageListener(
+                            MessageListener<String, Any> { record ->
+                                processor.consume(envelope = record.value() as Envelope?)
+                            },
+                        )
+                    },
+                )
+            container.commonErrorHandler =
+                cdcErrorHandler(
+                    recoverer =
+                        PoisonOnlyDeadLetterRecoverer(
+                            deadLetter =
+                                CountingRecordRecoverer(
+                                    delegate =
+                                        cdcDeadLetterRecoverer(
+                                            jsonTemplate = template,
+                                            bytesTemplate = template,
+                                            meterRegistry = meterRegistry,
+                                        ),
+                                    meterRegistry = meterRegistry,
+                                ),
+                        ),
+                )
+
+            `when`("an after-image that cannot be mapped to an outbox row arrives") {
+                val logs =
+                    captureLogs(loggerName = Logger.ROOT_LOGGER_NAME) {
+                        container.start()
+                        val sent = published.await(10L, TimeUnit.SECONDS)
+                        container.stop()
+                        sent
+                    }
+
+                then("it is dead-lettered and the conversion's ERROR is its only INFO-or-higher line (decision #69)") {
+                    logs.result shouldBe true
+                    meterRegistry.get(DEAD_LETTER_HANDOFFS_METRIC).counter().count() shouldBe 1.0
+                    val errors = logs.eventsAt(level = Level.ERROR)
+                    errors shouldHaveSize 1
+                    errors.single().loggerName shouldStartWith OutboxMessage::class.java.packageName
+                    val watched = listOf("dev.notypie.", "org.springframework.kafka.")
+                    val recordLines =
+                        logs.events.filter { event ->
+                            event.level.isGreaterOrEqual(Level.INFO) &&
+                                watched.any { event.loggerName.startsWith(it) } &&
+                                event.loggerName != KafkaMessageListenerContainer::class.java.name
+                        }
+                    recordLines.map { it.level } shouldBe listOf(Level.ERROR)
                 }
             }
         }

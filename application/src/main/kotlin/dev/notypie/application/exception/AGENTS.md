@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-04-28 | Updated: 2026-10-19 -->
+<!-- Generated: 2026-04-28 | Updated: 2026-12-04 -->
 
 # application/exception
 
@@ -32,8 +32,8 @@ payload-parse failures raised while mapping an `app_mention` event, one infrastr
   Slack resent the same payload three times. Whether Slack really sends such payloads was not observed.
 - `ErrorCode` carries no HTTP status; the handler decides it. `CodeCompanionRuntimeException` exposes `errorCode` as a
   property, so a generic status-mapping handler can switch on it.
-- `handleDatabaseException` covers `DatabaseException` thrown by `MeetingRepositoryImpl` and
-  `StandupRepositoryImpl` via `schemaNotFound { }` / `throwIfSchemaNotFound`. It answers 500 on purpose:
+- `handleDatabaseException` covers `DatabaseException` thrown on a request by `StandupRepositoryImpl.getRoutine`
+  via `throwIfSchemaNotFound` (its other caller, `findLockedNudgeRecipients`, runs in the nudge scheduler). It answers 500 on purpose:
   Slack retries a 5xx, and the request's transaction has already rolled back. Note that the retry is
   **not** deduplicated by idempotency key — `IdempotencyCreator` folds a one-second time window into the
   key, so a retry seconds later gets a fresh key. The signature filter defers (503) any Slack retry that

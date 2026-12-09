@@ -127,7 +127,6 @@ open class MeetingReminderRepositoryImpl(
                     meetingId = schema.meeting.id,
                     meetingTitle = schema.meeting.name,
                     startAt = schema.meeting.startAt,
-                    isCanceled = schema.meeting.isCanceled,
                     attendingUserIds =
                         schema.meeting.participants
                             .filter { it.isAttending }

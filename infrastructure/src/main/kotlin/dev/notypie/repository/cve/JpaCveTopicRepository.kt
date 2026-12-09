@@ -10,8 +10,6 @@ import org.springframework.data.repository.query.Param
 import org.springframework.transaction.annotation.Transactional
 
 interface JpaCveTopicRepository : JpaRepository<CveTopicSchema, Long> {
-    fun findByTopicKey(topicKey: String): CveTopicSchema?
-
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT t FROM cve_topic t WHERE t.topicKey = :topicKey")
     fun findLockedByTopicKey(

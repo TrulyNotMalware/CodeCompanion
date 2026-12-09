@@ -9,15 +9,9 @@ import java.util.UUID
 interface MeetingRepository {
     fun createNewMeeting(meeting: Meeting, idempotencyKey: UUID, channel: String): Meeting
 
-    fun getMeeting(meetingId: Long): MeetingDto
-
     fun findMeetingId(idempotencyKey: UUID): Long?
 
-    fun getAllMeetingByUserId(userId: String): List<MeetingDto>
-
     fun getMeetingsByUserIdInRange(userId: String, startAt: LocalDateTime, endAt: LocalDateTime): List<MeetingDto>
-
-    fun getParticipants(meetingId: Long): List<String>
 
     fun updateParticipantAttendance(
         meetingIdempotencyKey: UUID,
