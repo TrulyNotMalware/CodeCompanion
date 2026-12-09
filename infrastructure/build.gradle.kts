@@ -39,8 +39,8 @@ dependencies {
     implementation("com.slack.api:slack-app-backend:$slackSdkVersion")
     api("org.springframework.boot:spring-boot-starter-data-jpa")
 
-    runtimeOnly("com.h2database:h2")
     runtimeOnly("org.mariadb.jdbc:mariadb-java-client")
+    testRuntimeOnly("com.h2database:h2")
 
     testImplementation("org.springframework.boot:spring-boot-starter-data-jpa-test")
     testImplementation("org.springframework.boot:spring-boot-starter-kafka-test")

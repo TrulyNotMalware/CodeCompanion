@@ -1,6 +1,6 @@
 # 개발 환경과 배포 파이프라인
 
-_type: guide · updated: 2026-12-04_
+_type: guide · updated: 2026-12-09_
 
 > JDK 25 · Gradle 9.9.3 툴체인, 프로파일 배선, 로컬 실행 레시피, 수동 마이그레이션·시크릿 관례, `main` 머지 → OKE 배포 경로.
 
@@ -248,9 +248,9 @@ could not be checked" 페이지로 끝난다(코드에서 추론, 미측정). 2�
 
 ## 데이터베이스와 마이그레이션
 
-- 런타임 DB는 MariaDB(`org.mariadb.jdbc.Driver`, 네 프로파일 모두). H2는 `infrastructure`에 `runtimeOnly`로만 있고 실제로는
-  **테스트에서만** 쓰인다 — `infrastructure/src/test/resources/application.yaml`에 datasource가 없어 Boot가 임베디드 H2를 자동
-  구성한다. README의 "H2 (local & tests)"는 `local` 프로파일에는 맞지 않는다.
+- 런타임 DB는 MariaDB(`org.mariadb.jdbc.Driver`, 네 프로파일 모두). H2는 `infrastructure`와 `application`의
+  `testRuntimeOnly`이고 실행 jar에는 들어가지 않는다(2026-12-09, 결정 #74) — `infrastructure/src/test/resources/application.yaml`에
+  datasource가 없어 테스트에서는 Boot가 임베디드 H2를 자동 구성한다.
 - **Flyway는 설치되어 있지 않다.** 어떤 빌드 스크립트에도 flyway 의존성이 없고, 프로파일 YAML에도 `spring.flyway.*` 키가 없다
   (무효 키였던 `enabled: false`는 2026-09-21에 제거). `db/migration/V*.sql`은 **사람이 수동으로 적용**한다.
 - 스키마 기동 방식: `local`/`slack-live`/`dev`는 `ddl-auto: update`로 Hibernate가 베이스 테이블을 만들고 `V*` 스크립트는 그 위에 얹는

@@ -986,6 +986,15 @@ _type: decision · updated: 2026-12-09_
     agent-turn and scheduler beans, no default pool" 케이스, `SlackRequestVerificationServletChainTest`(웹 컨텍스트
     기동만), `configurations/AsyncConfig.kt`, 2026-12-04 후속 triage(`.omc/handoffs/2026-12-04-followups/TRIAGE.md` §6-5, git-ignored).
 
+74. **H2는 테스트 런타임에만 둔다 (2026-12-09).** `infrastructure`가 `runtimeOnly("com.h2database:h2")`로 선언해 H2 jar가
+    `application`의 실행 jar(`BOOT-INF/lib`)에 들어갔다. 네 프로파일 모두 MariaDB만 쓰므로 운영 이미지에 쓰이지 않는 JDBC 드라이버와
+    임베디드 DB 엔진이 실려 있었다 — 취약점 스캔 대상이 늘고, datasource URL이 `jdbc:h2:`로 잘못 들어가도 뜨는 구성이었다. 이제
+    `infrastructure`와 `application`이 각각 `testRuntimeOnly`로 선언한다(`application`의 스펙과 testFixtures가 `jdbc:h2:mem:`을
+    직접 쓴다). `application-prod.yaml`·`application-dev.yaml`의 `spring.h2.console.enabled: false`는 대상이 없어져 지웠다
+    (기본값도 `false`). 상태: 유지. 근거: `infrastructure/build.gradle.kts`, `application/build.gradle.kts`,
+    `:application:dependencies --configuration runtimeClasspath`(h2 없음), `bootJar`의 `BOOT-INF/lib`(h2 없음,
+    `mariadb-java-client` 있음), `:infrastructure:test`·`:application:test` 통과.
+
 ## CI/CD와 공급망
 
 27. **문서만 바뀐 변경은 프로덕션에 절대 배포되지 않는다.** deploy 트리거와 lint·test의 push 트리거는 `!**/*.md`로 경로

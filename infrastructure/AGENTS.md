@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-25 | Updated: 2026-12-04 -->
+<!-- Generated: 2026-08-25 | Updated: 2026-12-09 -->
 
 # infrastructure
 
@@ -14,7 +14,7 @@ repository contracts) and is consumed by `:application`. Produces a plain `jar` 
 ## Key Files
 | File | Description |
 |------|-------------|
-| `build.gradle.kts` | Slack SDK (model/client/app-backend), Spring Data JPA + Kafka (as `api`, so they propagate), Jackson 3, MariaDB + H2 runtime drivers, and an `api` constraint that floors `at.yawk.lz4:lz4-java` at the root `lz4JavaVersion` (kafka-clients 4.4.0, the version Boot 4.2.0 manages, brings 1.11.2, which is under GHSA-mcr4-qmvw-px4g; a floor, not a pin — Gradle keeps a higher version Kafka asks for; decision #57 in `docs/wiki/decisions.md`) and a second one that floors `org.xerial.snappy:snappy-java` at the root `snappyJavaVersion` (kafka-clients 4.4.0 brings 1.1.10.7, which is under GHSA-gwq9-9ffj-mvrv and GHSA-q233-g92q-qxp6 and has no musl build for x86_64, so the amd64 variant of the Alpine runtime image could not load it, while the arm64 variant could; decision #59) |
+| `build.gradle.kts` | Slack SDK (model/client/app-backend), Spring Data JPA + Kafka (as `api`, so they propagate), Jackson 3, the MariaDB runtime driver, H2 as `testRuntimeOnly` (it was `runtimeOnly` until 2026-12-09, which put the H2 jar in the application's boot jar), and an `api` constraint that floors `at.yawk.lz4:lz4-java` at the root `lz4JavaVersion` (kafka-clients 4.4.0, the version Boot 4.2.0 manages, brings 1.11.2, which is under GHSA-mcr4-qmvw-px4g; a floor, not a pin — Gradle keeps a higher version Kafka asks for; decision #57 in `docs/wiki/decisions.md`) and a second one that floors `org.xerial.snappy:snappy-java` at the root `snappyJavaVersion` (kafka-clients 4.4.0 brings 1.1.10.7, which is under GHSA-gwq9-9ffj-mvrv and GHSA-q233-g92q-qxp6 and has no musl build for x86_64, so the amd64 variant of the Alpine runtime image could not load it, while the arm64 variant could; decision #59) |
 
 ## Subdirectories
 | Directory | Purpose |
@@ -80,6 +80,6 @@ routing bug — never delete it as "redundant".
 
 ### External
 Slack Java SDK (`slack-api-model`, `slack-api-client`, `slack-app-backend`), Spring Data JPA / Hibernate,
-Spring Kafka, Spring Web (`RestClient`), Jackson 3, MariaDB + H2 drivers.
+Spring Kafka, Spring Web (`RestClient`), Jackson 3, the MariaDB driver (H2 in tests only).
 
 <!-- MANUAL: Any manually added notes below this line are preserved on regeneration -->
