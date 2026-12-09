@@ -831,6 +831,17 @@ _type: decision · updated: 2026-12-09_
     근거: `StandupSchedulingService.kt`, `StandupSchedulingServiceTest`("the cutoff for today has already passed" · "is exactly now" ·
     "the trigger has passed but the cutoff is still ahead" — 가드를 끄면 앞의 둘이 실패한다).
 
+71. **CVE 알림은 구독한 뒤에 수집된 이벤트만 보낸다 (2026-12-09).** 미발송 조회 셋(`findUndelivered`·`findUndeliveredByUser`·
+    `findUndeliveredForUser`)이 공유하는 `UNDELIVERED_SELECT`에 `e.createdAt >= s.createdAt`을 더했다. 전에는 조건이 수집 지평
+    (`createdAt >= :since`, 기본 7일)뿐이어서, 토픽을 구독하면 다음 틱에 그 토픽의 지난 7일 치 이벤트가 한꺼번에 DM으로(다이제스트
+    토픽은 다음 발송 때) 나갔다. 지난 요약은 `/latest`가 이미 보여 주므로 구독 응답에 그 안내를 붙였다. 두 열은 모두
+    `CURRENT_TIMESTAMP(6)`로 DB가 찍으므로 같은 시계끼리의 비교다. 구독 직전에 수집되어 구독 뒤에 요약이 끝난 이벤트도 보내지
+    않는다 — 요약 완료 시각 `updated_at`은 앱 시계라 구독 행의 DB 시각과 비교할 수 없다(`repository/cve/AGENTS.md`의 Two clocks). 해지 후
+    재구독은 새 행이므로 그 사이의 이벤트는 가지 않는다. 지평은 그대로 둔다(오래 내려가 있던 앱이 기존 구독자에게 묵은 이벤트를
+    쏟지 않게 하는 상한). 상태: 유지. 근거: `JpaCveDeliveryRepository.kt`, `JpaCveDeliveryRepositoryTest`("a DIGEST event collected
+    between two users' subscriptions" — 조건을 빼면 실패, "collected at the very instant the user subscribed"),
+    `CveSubscriptionService.kt`, `CveSubscriptionServiceTest`.
+
 ## 빌드·런타임
 
 19. **`io.spring.dependency-management` 플러그인을 쓰지 않는다.** 이유: BOM 버전(kotlinx-coroutines 등)을

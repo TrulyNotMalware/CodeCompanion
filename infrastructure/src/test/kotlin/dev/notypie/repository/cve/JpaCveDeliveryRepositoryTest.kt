@@ -71,8 +71,18 @@ class JpaCveDeliveryRepositoryTest
                         ),
                     ).id
 
-            fun subscribe(userId: String, topicId: Long) {
-                subscriptionRepository.saveAndFlush(createCveSubscriptionSchema(userId = userId, topicId = topicId))
+            fun subscribe(userId: String, topicId: Long, subscribedAt: LocalDateTime? = null) {
+                val id =
+                    subscriptionRepository
+                        .saveAndFlush(createCveSubscriptionSchema(userId = userId, topicId = topicId))
+                        .id
+                if (subscribedAt != null) {
+                    jdbcTemplate.update(
+                        "UPDATE cve_subscription SET created_at = ? WHERE id = ?",
+                        Timestamp.valueOf(subscribedAt),
+                        id,
+                    )
+                }
             }
 
             fun undelivered(
@@ -90,6 +100,7 @@ class JpaCveDeliveryRepositoryTest
 
             given("one immediate topic carrying an event in every summary status") {
                 val topicId = saveTopic(topicKey = "done-filter")
+                subscribe(userId = "U_DONE_FILTER", topicId = topicId)
                 val doneId = saveEvent(topicId = topicId, externalId = "done-filter-done")
                 saveEvent(
                     topicId = topicId,
@@ -102,7 +113,6 @@ class JpaCveDeliveryRepositoryTest
                     summaryStatus = CveSummaryStatus.SUMMARIZING,
                 )
                 saveEvent(topicId = topicId, externalId = "done-filter-failed", summaryStatus = CveSummaryStatus.FAILED)
-                subscribe(userId = "U_DONE_FILTER", topicId = topicId)
 
                 `when`("findUndelivered runs for IMMEDIATE") {
                     val result = undelivered(mode = CveDeliveryMode.IMMEDIATE).filter { it.userId == "U_DONE_FILTER" }
@@ -115,8 +125,8 @@ class JpaCveDeliveryRepositoryTest
 
             given("a DIGEST topic with a DONE event and a subscriber") {
                 val topicId = saveTopic(topicKey = "mode-filter", deliveryMode = CveDeliveryMode.DIGEST)
-                val eventId = saveEvent(topicId = topicId, externalId = "mode-filter-done")
                 subscribe(userId = "U_MODE_FILTER", topicId = topicId)
+                val eventId = saveEvent(topicId = topicId, externalId = "mode-filter-done")
 
                 `when`("findUndelivered runs for each mode") {
                     val immediate =
@@ -134,8 +144,8 @@ class JpaCveDeliveryRepositoryTest
 
             given("an inactive topic with a DONE event and a subscriber") {
                 val topicId = saveTopic(topicKey = "inactive-topic", active = false)
-                saveEvent(topicId = topicId, externalId = "inactive-topic-done")
                 subscribe(userId = "U_INACTIVE", topicId = topicId)
+                saveEvent(topicId = topicId, externalId = "inactive-topic-done")
 
                 `when`("findUndelivered runs for IMMEDIATE") {
                     val result = undelivered(mode = CveDeliveryMode.IMMEDIATE).filter { it.userId == "U_INACTIVE" }
@@ -148,8 +158,8 @@ class JpaCveDeliveryRepositoryTest
 
             given("a DONE event already recorded in the delivery ledger") {
                 val topicId = saveTopic(topicKey = "already-delivered")
-                val eventId = saveEvent(topicId = topicId, externalId = "already-delivered-done")
                 subscribe(userId = "U_DELIVERED", topicId = topicId)
+                val eventId = saveEvent(topicId = topicId, externalId = "already-delivered-done")
                 deliveryRepository.saveAndFlush(createCveDeliverySchema(eventId = eventId, userId = "U_DELIVERED"))
 
                 `when`("findUndelivered runs for IMMEDIATE") {
@@ -163,9 +173,9 @@ class JpaCveDeliveryRepositoryTest
 
             given("one DONE event on a topic with two subscribers") {
                 val topicId = saveTopic(topicKey = "fan-out")
-                val eventId = saveEvent(topicId = topicId, externalId = "fan-out-done")
                 subscribe(userId = "U_FANOUT_A", topicId = topicId)
                 subscribe(userId = "U_FANOUT_B", topicId = topicId)
+                val eventId = saveEvent(topicId = topicId, externalId = "fan-out-done")
 
                 `when`("findUndelivered runs for IMMEDIATE") {
                     val result =
@@ -182,8 +192,8 @@ class JpaCveDeliveryRepositoryTest
 
             given("a DONE event created before the delivery horizon") {
                 val topicId = saveTopic(topicKey = "horizon")
+                subscribe(userId = "U_HORIZON", topicId = topicId, subscribedAt = LocalDateTime.now().minusDays(60))
                 val oldId = saveEvent(topicId = topicId, externalId = "horizon-old")
-                subscribe(userId = "U_HORIZON", topicId = topicId)
                 jdbcTemplate.update(
                     "UPDATE cve_event SET created_at = ? WHERE id = ?",
                     Timestamp.valueOf(LocalDateTime.now().minusDays(30)),
@@ -199,10 +209,65 @@ class JpaCveDeliveryRepositoryTest
                 }
             }
 
+            given("a DIGEST event collected between two users' subscriptions") {
+                val topicId = saveTopic(topicKey = "subscribed-after", deliveryMode = CveDeliveryMode.DIGEST)
+                subscribe(userId = "U_SUB_EARLY", topicId = topicId)
+                val eventId = saveEvent(topicId = topicId, externalId = "subscribed-after-done")
+                subscribe(userId = "U_SUB_LATE", topicId = topicId, subscribedAt = LocalDateTime.now().plusMinutes(1))
+
+                `when`("the event-major, user-major and single-user reads run") {
+                    fun List<UndeliveredCveEvent>.scoped() =
+                        filter { it.userId.startsWith("U_SUB_") }.map { it.userId to it.eventId }
+                    val eventMajor = undelivered(mode = CveDeliveryMode.DIGEST).scoped()
+                    val userMajor =
+                        deliveryRepository
+                            .findUndeliveredByUser(
+                                deliveryMode = CveDeliveryMode.DIGEST,
+                                since = since,
+                                doneBefore = doneBefore,
+                                pageable = page,
+                            ).scoped()
+                    val lateUser =
+                        deliveryRepository.findUndeliveredForUser(
+                            deliveryMode = CveDeliveryMode.DIGEST,
+                            userId = "U_SUB_LATE",
+                            since = since,
+                            doneBefore = doneBefore,
+                            pageable = page,
+                        )
+
+                    then("only the user who was subscribed when the event was collected gets the pair") {
+                        eventMajor shouldContainExactly listOf("U_SUB_EARLY" to eventId)
+                        userMajor shouldContainExactly listOf("U_SUB_EARLY" to eventId)
+                        lateUser.shouldBeEmpty()
+                    }
+                }
+            }
+
+            given("an event collected at the very instant the user subscribed") {
+                val topicId = saveTopic(topicKey = "subscribed-same-instant")
+                val instant = LocalDateTime.now().minusHours(1).withNano(0)
+                subscribe(userId = "U_SUB_SAME", topicId = topicId, subscribedAt = instant)
+                val eventId = saveEvent(topicId = topicId, externalId = "subscribed-same-instant-done")
+                jdbcTemplate.update(
+                    "UPDATE cve_event SET created_at = ? WHERE id = ?",
+                    Timestamp.valueOf(instant),
+                    eventId,
+                )
+
+                `when`("findUndelivered runs for IMMEDIATE") {
+                    val result = undelivered(mode = CveDeliveryMode.IMMEDIATE).filter { it.userId == "U_SUB_SAME" }
+
+                    then("the pair is delivered — the comparison is inclusive") {
+                        result.map { it.eventId } shouldContainExactly listOf(eventId)
+                    }
+                }
+            }
+
             given("a DONE event summarized at or after the visibility cutoff") {
                 val topicId = saveTopic(topicKey = "cutoff")
-                saveEvent(topicId = topicId, externalId = "cutoff-late")
                 subscribe(userId = "U_CUTOFF", topicId = topicId)
+                saveEvent(topicId = topicId, externalId = "cutoff-late")
 
                 `when`("findUndelivered runs with a cutoff before the event was summarized") {
                     val result =
@@ -217,10 +282,10 @@ class JpaCveDeliveryRepositoryTest
 
             given("two DIGEST events on a topic with two subscribers") {
                 val topicId = saveTopic(topicKey = "by-user", deliveryMode = CveDeliveryMode.DIGEST)
-                val first = saveEvent(topicId = topicId, externalId = "by-user-1")
-                val second = saveEvent(topicId = topicId, externalId = "by-user-2")
                 subscribe(userId = "U_BYUSER_A", topicId = topicId)
                 subscribe(userId = "U_BYUSER_B", topicId = topicId)
+                val first = saveEvent(topicId = topicId, externalId = "by-user-1")
+                val second = saveEvent(topicId = topicId, externalId = "by-user-2")
 
                 `when`("the event-major, user-major and single-user reads run for DIGEST") {
                     fun List<UndeliveredCveEvent>.scoped() =
@@ -272,10 +337,10 @@ class JpaCveDeliveryRepositoryTest
 
             given("more undelivered pairs than the requested limit") {
                 val topicId = saveTopic(topicKey = "limit")
+                subscribe(userId = "U_LIMIT", topicId = topicId)
                 saveEvent(topicId = topicId, externalId = "limit-1")
                 saveEvent(topicId = topicId, externalId = "limit-2")
                 saveEvent(topicId = topicId, externalId = "limit-3")
-                subscribe(userId = "U_LIMIT", topicId = topicId)
 
                 `when`("findUndelivered runs with a limit of two") {
                     val result = undelivered(mode = CveDeliveryMode.IMMEDIATE, pageable = PageRequest.of(0, 2))

@@ -23,6 +23,7 @@ private const val UNDELIVERED_SELECT = """
       AND t.deliveryMode = :deliveryMode
       AND t.active = true
       AND e.createdAt >= :since
+      AND e.createdAt >= s.createdAt
       AND e.updatedAt < :doneBefore
       AND d.id IS NULL
 """

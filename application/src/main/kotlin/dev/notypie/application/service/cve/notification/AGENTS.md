@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-28 | Updated: 2026-10-15 -->
+<!-- Generated: 2026-08-28 | Updated: 2026-12-09 -->
 
 # application/service/cve/notification
 
@@ -21,6 +21,11 @@ bundled into one DM per user per day after a configured local send time. Feature
 - Claim and outbox save share one transaction (`runInTx`), and `CveDeliveryRepository.claim` must stay
   `REQUIRED` so it joins it. A save failure rolls the claim back and the pair (or the whole user bundle
   for digests) re-drives next tick; the ledger never records a delivery that did not enqueue.
+- **A subscriber gets only events collected at or after their subscription (2026-12-09).** The three
+  undelivered reads add `e.createdAt >= s.createdAt` (both DB-stamped), so subscribing no longer delivers the
+  topic's last `deliveryHorizonDays` of events at once; `/latest` is the way to read those. An event collected
+  just before the subscription and summarized after it is not delivered either — `updated_at` is app-stamped and
+  cannot be compared with the subscription's DB-stamped `created_at` (`docs/wiki/decisions.md` #71).
 - Two clocks on purpose: the `since` horizon bounds DB-stamped `created_at`, so it uses
   `cveDeliveryRepository.dbNow()`; `doneBefore` bounds app-stamped `updated_at`, so it uses the app
   clock. Do not "simplify" to one clock.
