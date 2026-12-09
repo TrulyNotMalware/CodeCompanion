@@ -1,16 +1,19 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-25 | Updated: 2026-10-13 -->
+<!-- Generated: 2026-08-25 | Updated: 2026-12-09 -->
 
 # scripts
 
 ## Purpose
-Shell scripts run by hand, not part of the Gradle build or CI: a smoke probe against a live application and
-the launcher that runs the `local` profile in containers for live testing.
+Shell scripts outside the Gradle build: a smoke probe against a live application, the launcher that runs the
+`local` profile in containers for live testing, and the migration replay — the one script here that CI also
+runs (`.github/workflows/migration_check.yaml`).
 
 ## Key Files
 | File | Description |
 |------|-------------|
 | `mcp-smoke.sh` | Smoke-probes the MCP domain-tools endpoint: (1) unauthenticated `initialize` must return 401, (2) `initialize` with a minted token must return HTTP 200 with a `serverInfo` result, (3) `tools/list` on that session must expose `get_status`, `list_meetings`, `list_roles`, `list_standups`, `list_cve_subscriptions`, `cve_latest`, `get_ai_usage` (each matched as a `"name"` value). Each step exits 1 with a `FAIL:` line on a mismatch; the last line is `OK: all three steps passed` |
+| `verify-migrations.sh` | Replays the hand-applied migrations on a scratch MariaDB database: `./scripts/verify-migrations.sh <client command…>` (password from `MYSQL_PWD`). Refuses a database that already holds tables, creates `migration_check` (`MIGRATION_CHECK_DATABASE`), applies `migration-baseline.sql` and every `application/src/main/resources/db/migration/V<n>__*.sql` in numeric order, then every script outside `NOT_RERUNNABLE` (`V6`, `V11`) a second time. One `FAIL:` line with the client's error on the first script that fails; the last line is `OK: <n> scripts applied …` |
+| `migration-baseline.sql` | The replay's starting point: `outbox_message`, `meetings` and `meeting_participants`, the three tables no migration creates, as they stood before `V1`. A reconstruction from the 2026-04-08 mappings (116755b), never to be applied to a real environment |
 | `local-container.sh` | Runs the `local` profile as two containers against the shared `~/infra` stack: `up [--no-build] [--no-sidecar]` builds the boot jar and image `codecompanion-app:local` (`PROFILES=local`, port 9000), creates network `codecompanion-local`, starts the agent sidecar `codecompanion-sidecar` and the app `codecompanion-app` (published on `127.0.0.1:9000` only) and waits up to 180 s for `/api/actuator/health`, printing the last health response when it gives up; `down` removes both containers and keeps the sidecar volume `codecompanion-sidecar-state`; `status`; `logs [app\|sidecar]`. When and why to use it: `docs/wiki/dev-environment.md` (E) |
 
 ## For AI Agents
@@ -86,7 +89,29 @@ the launcher that runs the `local` profile in containers for live testing.
   (`SLACK_APP_MCP_*`, `SPRING_AI_MCP_SERVER_*`, `SPRING_KAFKA_BOOTSTRAPSERVERS`); renaming a key there needs this
   script changed in the same commit, or the container starts with the default silently.
 
-#### Both scripts
+#### `verify-migrations.sh`
+- Usage (the arguments are the client command, so the same script drives a local client and one inside a
+  container):
+  ```bash
+  MYSQL_PWD=... ./scripts/verify-migrations.sh mariadb -h127.0.0.1 -uroot
+  MYSQL_PWD=... ./scripts/verify-migrations.sh docker exec -i -e MYSQL_PWD <container> mariadb -uroot
+  ```
+  The password is read from `MYSQL_PWD` by the client; do not add a `-p<password>` form to the examples.
+- **It drops nothing.** A database that already holds tables is refused with a `FAIL:` line, so pointing it at a
+  real schema by mistake changes nothing; drop the scratch database yourself before a second run.
+- `NOT_RERUNNABLE` is the contract with `db/migration/`: every other script must survive a second application.
+  Add a version there only together with a header note in that script saying why it cannot be guarded.
+- Two scripts with one number fail the run (`FAIL: 2 scripts are numbered V<n>`). Numeric order is the replay
+  order; it is not the order a release applies them in (`db/migration/AGENTS.md`, the V18–V23 checklist).
+- The schema it leaves is the input of `MigratedSchemaValidationTest`; the header comment carries that Gradle
+  command. What the pair checks and what it cannot: `application/src/main/resources/db/migration/AGENTS.md`.
+- `migration-baseline.sql` changes only when a script cannot run on it for a reason a real pre-`V1` schema
+  would share. Editing it to make a new script pass hides the problem the replay exists to find.
+- Measured 2026-12-09 with the `mariadb` 10.11.14 client and server: a fresh run ends `OK: 29 scripts applied to
+  migration_check on top of the baseline, 27 of them twice`; a broken statement, a plain `ADD COLUMN` in a new
+  script (second run) and a duplicated number each end in one `FAIL:` line. The `docker exec` form has not run.
+
+#### All scripts
 - **They must run on macOS's bash 3.2** (`/bin/bash -n` checks the syntax). There an empty `"${arr[@]}"` under
   `set -u` is an unbound-variable error.
 - `set -euo pipefail`, defaults via `${1:-...}` / `${VAR:-...}`, required env asserted with `${VAR:?message}`, and
@@ -99,9 +124,13 @@ the launcher that runs the `local` profile in containers for live testing.
 - `application/src/main/kotlin/dev/notypie/application/mcp/` — the tools `mcp-smoke.sh` lists
 - `application/Dockerfile`, `application/src/main/resources/application-local.yaml` — the image and the profile
   `local-container.sh` runs
+- `application/src/main/resources/db/migration/` — the scripts `verify-migrations.sh` replays;
+  `infrastructure/src/test/kotlin/dev/notypie/repository/MigratedSchemaValidationTest.kt` — the spec that reads
+  the result; `.github/workflows/migration_check.yaml` — the CI job that runs both
 
 ### External
 `bash`, `curl`, `openssl`, `uuidgen`; `mcp-smoke.sh` also needs `perl` with the core `Digest::SHA` module;
-`local-container.sh` also needs `docker`, `nc` and `git`.
+`local-container.sh` also needs `docker`, `nc` and `git`; `verify-migrations.sh` needs only `bash` and a `mariadb`
+client (or `docker` to reach one inside a container).
 
 <!-- MANUAL: Any manually added notes below this line are preserved on regeneration -->

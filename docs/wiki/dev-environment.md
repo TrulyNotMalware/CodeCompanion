@@ -283,6 +283,19 @@ could not be checked" 페이지로 끝난다(코드에서 추론, 미측정). 2�
   컬럼인데 스크립트는 `VARCHAR(16)`이라 테스트가 본 DDL과 이 스크립트는 같은 것이 아니다. 결정 #40.
 - 새 엔티티는 JPA 스키마 클래스(`infrastructure/repository/*/schema/`)와 마이그레이션을 **둘 다** 추가한다. H2/`ddl-auto` 테스트는
   MariaDB 전용 문법 오류를 잡지 못하므로 `slack-live` DB에 한 번 적용해 본다.
+- **스크립트는 CI에서 재생된다 (2026-12-09, 결정 #76).** `Migration check` 워크플로가 MariaDB 서비스 컨테이너에
+  `scripts/migration-baseline.sql`(스크립트가 만들지 않는 `outbox_message`·`meetings`·`meeting_participants`의 V1 이전 모습을
+  재구성한 것)과 `V1`…`Vn`을 번호순으로 적용하고, 재실행 가능한 스크립트는 한 번 더 적용한 뒤, `MigratedSchemaValidationTest`가 그
+  스키마를 JPA 매핑과 대조한다 — 매핑된 컬럼이 빠졌는지, 기본값 없는 `NOT NULL` 컬럼이 매핑에 없는지, 매핑이 선언한 인덱스·유니크
+  키가 같은 컬럼·같은 이름으로 있는지. 타입·길이·nullable은 보지 않는다. 스크립트는 UUID를 `CHAR(36)`/`VARCHAR(36)`, enum을
+  `VARCHAR`로 두는데 Hibernate는 `uuid`/`enum`을 기대해서, `ddl-auto: validate`는 스크립트로 만든 스키마에서 `meetings.meeting_uid`에
+  걸려 실패한다(2026-12-09 실측, MariaDB 10.11.14·Hibernate 7.4.15). 로컬에서 돌리는 법:
+  ```bash
+  MYSQL_PWD=... ./scripts/verify-migrations.sh mariadb -h127.0.0.1 -uroot    # 빈 DB migration_check를 만든다. 지우는 것은 없다
+  MIGRATED_SCHEMA_JDBC_URL=jdbc:mariadb://127.0.0.1:3306/migration_check MIGRATED_SCHEMA_USERNAME=root \
+  MIGRATED_SCHEMA_PASSWORD=... ./gradlew :infrastructure:test --tests '*MigratedSchemaValidationTest'
+  ```
+  재실행할 수 없는 스크립트를 새로 쓰면 헤더에 이유를 적고 `verify-migrations.sh`의 `NOT_RERUNNABLE`에 번호를 넣는다(지금은 V6, V11).
 
 ## 시크릿 취급
 

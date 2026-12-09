@@ -1,11 +1,11 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-25 | Updated: 2026-12-03 -->
+<!-- Generated: 2026-08-25 | Updated: 2026-12-09 -->
 
 # .github
 
 ## Purpose
-CI, CD and supply-chain hygiene. Six workflows — lint and test on feature-branch pushes, security
-scanning around `main`, a full build-image-deploy-verify pipeline when a PR merges into `main`, and the
+CI, CD and supply-chain hygiene. Seven workflows — lint, test and the migration replay on feature-branch pushes,
+security scanning around `main`, a full build-image-deploy-verify pipeline when a PR merges into `main`, and the
 `@claude` mention handler and PR review — plus the Dependabot configuration that keeps Gradle plugins, Actions and the Docker base image current.
 
 ## Key Files
@@ -13,6 +13,7 @@ scanning around `main`, a full build-image-deploy-verify pipeline when a PR merg
 |------|-------------|
 | `workflows/lint.yaml` | `ktlintCheck` on pushes to `feature/*`, `feat/*`, `features/*`, `dependabot/**` and on every PR into `main` |
 | `workflows/simple_test_action.yaml` | Dependency-aware module tests on the same triggers; applies `gradle-config/apply.sh ci` first; uploads `build-reports.zip` on failure |
+| `workflows/migration_check.yaml` | On the same triggers as lint and test, when a migration script, anything under `infrastructure/`, the replay script or its baseline, a Gradle file or the workflow itself changed: replays `db/migration/V*.sql` on a `mariadb` service container (`scripts/verify-migrations.sh`) and compares the result with the JPA mappings (`MigratedSchemaValidationTest`); uploads `build-reports.zip` on failure |
 | `workflows/security_check.yaml` | On push/PR to `main`, weekly and on demand: CodeQL (`java-kotlin`, manual Gradle compile), Gradle dependency-graph submission (every push to `main`, source-filtered on PRs) + dependency review on PRs, gitleaks secret scan (`GITLEAKS_VERSION` pinned) |
 | `workflows/claude-code-review.yml` | Claude Code review on every non-Dependabot PR (`anthropics/claude-code-action@v1`, `code-review` plugin, inline comments), authenticated with the `ANTHROPIC_API_KEY` repository secret (API billing); skipped for Dependabot because those runs only receive Dependabot secrets. The step sets `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`: the plugin drives every step through subagents and expects them to return synchronously, but Claude Code 2.1.x launches subagents in the background, so without the switch the headless run ended at the first "waiting for the agent" turn and never reviewed anything (PR #36–#39 had zero comments; root-caused 2026-10-14). The action skips itself on a PR whose copy of this workflow file differs from the default branch's ("Workflow validation failed … identical content", a guard against PRs rewriting the action's inputs), so a change to this file is only exercised by the first non-Dependabot PR after it merges — PR #40, which added the switch, was skipped in 9 s |
 | `workflows/claude.yml` | `@claude` mentions in issues, PR comments and reviews start an interactive Claude Code run, authenticated with the `ANTHROPIC_API_KEY` repository secret |
@@ -24,7 +25,7 @@ scanning around `main`, a full build-image-deploy-verify pipeline when a PR merg
 ## Subdirectories
 | Directory | Purpose |
 |-----------|---------|
-| `workflows/` | The six workflow files, one row each (see `workflows/AGENTS.md`) |
+| `workflows/` | The seven workflow files, one row each (see `workflows/AGENTS.md`) |
 
 ## For AI Agents
 
@@ -38,6 +39,25 @@ scanning around `main`, a full build-image-deploy-verify pipeline when a PR merg
   required check that never triggers stays pending and blocks the merge): a docs-only PR runs a full
   `ktlintCheck` and a test job that selects zero modules. A new top-level source directory will be silently
   skipped by CI until it is added to every filter, and to the `source` filter in `security_check.yaml`.
+- **`migration_check.yaml` is the only automated run of the migration scripts** (2026-12-09,
+  `docs/wiki/decisions.md` #76; what it checks and what it cannot is in
+  `application/src/main/resources/db/migration/AGENTS.md`). Its `changes` job filters paths as
+  `security_check.yaml` does (`some-with-excludes`), and the `migrations` job is skipped by `if`, so a PR that
+  touches none of them starts no database and leaves no check pending. Three things to keep:
+  - the service image tag is the one the cluster runs
+    (`application/src/main/resources/cdc/k8s/yamls/mariadb/mariadb-sts.yaml`, `mariadb:12.0.2`); no Dependabot
+    ecosystem updates a workflow's `services.*.image`, so bump the two together by hand;
+  - the client runs inside the service container (`docker exec -i -e MYSQL_PWD … mariadb`), so it is the
+    server's own version and the runner needs no MariaDB client; the root password `root` belongs to a
+    container that lives for one job, and it stays that short on purpose: a longer literal beside the word
+    `PASSWORD` is the kind of line a generic secret rule matches (gitleaks was not run on this file);
+  - the Gradle step needs no `--rerun` or `--no-build-cache`: `infrastructure/build.gradle.kts` marks the test
+    task never up to date and never cacheable while `MIGRATED_SCHEMA_JDBC_URL` is set. Without that a run whose
+    only change is a migration script would restore the previous test result from the build cache
+    (`org.gradle.caching=true` in the CI preset) and never look at the database.
+  The workflow has not run yet: it was written on a branch outside its push filter, and the replay and the spec
+  were exercised on a local MariaDB 10.11.14 only. Read its first run on a PR before relying on it, the service
+  health check (`healthcheck.sh --connect --innodb_initialized`) and the `docker exec` form in particular.
 - **Concurrency:** lint and test cancel the in-progress run for the same workflow and ref. The deploy
   workflow's group is `deploy-production` for a merged PR and `deploy-skip-<run_id>` for a closed-but-unmerged
   one (a workflow-level `concurrency` expression may read the `github` context), with `cancel-in-progress: false`,

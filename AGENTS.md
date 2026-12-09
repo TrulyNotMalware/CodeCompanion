@@ -34,7 +34,7 @@ flow **application → infrastructure → domain** (and **application → domain
 | `application/` | Spring Boot bootstrap, controllers, use-case services (see `application/AGENTS.md`) |
 | `infrastructure/` | Concrete adapters: Slack, JPA, Kafka, AI sidecar (see `infrastructure/AGENTS.md`) |
 | `gradle-config/` | OS-specific and CI (`apply.sh ci`) `gradle.properties` presets and `apply.sh` (see `gradle-config/AGENTS.md`) |
-| `scripts/` | Hand-run shell scripts: the MCP smoke probe and the local container launcher (see `scripts/AGENTS.md`) |
+| `scripts/` | Shell scripts outside the Gradle build: the MCP smoke probe, the local container launcher and the migration replay CI runs (see `scripts/AGENTS.md`) |
 | `.github/` | CI/CD and security workflows plus Dependabot config (see `.github/AGENTS.md`) |
 | `docs/wiki/` | Design philosophy and decision records for humans; complements, does not duplicate, the `AGENTS.md` tree |
 | `gradle/wrapper/` | Gradle wrapper jar and distribution descriptor — do not hand-edit |
@@ -79,6 +79,9 @@ flow **application → infrastructure → domain** (and **application → domain
 ./gradlew ktlintFormat          # autofix
 ```
 Integration tests are self-contained: `EmbeddedKafka` + H2, no external infrastructure needed.
+The one exception is `MigratedSchemaValidationTest`, which is skipped unless `MIGRATED_SCHEMA_JDBC_URL` names a
+MariaDB database built by `./scripts/verify-migrations.sh`; the `Migration check` workflow runs that pair
+(`application/src/main/resources/db/migration/AGENTS.md`).
 Tests run on JUnit Platform with `-Xmx` from the `testMaxHeap` Gradle property (default `4g`; the CI preset sets `2g`) and `--add-opens` for `java.base/java.lang` and
 `java.base/java.util` (MockK requirement) — configured once in the root build.
 

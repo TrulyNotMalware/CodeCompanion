@@ -1,0 +1,117 @@
+name: Migration check
+on:
+  push:
+    branches: ["feature/*", "feat/*", "features/*", "dependabot/**"]
+    paths:
+      - "application/src/main/resources/db/migration/**"
+      - "infrastructure/**"
+      - "scripts/verify-migrations.sh"
+      - "scripts/migration-baseline.sql"
+      - "*.gradle.kts"
+      - "gradle/**"
+      - "gradle-config/**"
+      - ".github/workflows/migration_check.yaml"
+      - "!**/*.md"
+  # No `paths` filter here, as in lint and test: the `changes` job decides, and a job skipped by `if`
+  # reports as passed instead of leaving a required check pending.
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # paths-filter lists PR files through the REST API, which needs this scope.
+      pull-requests: read
+    outputs:
+      schema: ${{ steps.filter.outputs.schema }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dorny/paths-filter@v4
+        id: filter
+        with:
+          # 'some-with-excludes' is what makes '!**/*.md' effective (see security_check.yaml).
+          predicate-quantifier: some-with-excludes
+          filters: |
+            schema:
+              - "application/src/main/resources/db/migration/**"
+              - "infrastructure/**"
+              - "scripts/verify-migrations.sh"
+              - "scripts/migration-baseline.sql"
+              - "*.gradle.kts"
+              - "gradle/**"
+              - "gradle-config/**"
+              - ".github/workflows/migration_check.yaml"
+              - "!**/*.md"
+
+  migrations:
+    needs: changes
+    if: needs.changes.outputs.schema == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      mariadb:
+        # Keep this tag the one the cluster runs: application/src/main/resources/cdc/k8s/yamls/mariadb/mariadb-sts.yaml.
+        image: mariadb:12.0.2
+        env:
+          # A container that lives for this job only; the value is not a secret.
+          MARIADB_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=24
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          java-version: "25"
+          distribution: "temurin"
+          cache: "gradle"
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Apply Gradle configuration for CI
+        run: |
+          chmod +x gradle-config/apply.sh
+          ./gradle-config/apply.sh ci
+
+      # The client runs inside the service container, so it is the server's own version, as on a hand-applied
+      # release. Baseline, then every V<n> script in order, then every re-runnable one a second time.
+      - name: Replay the migration scripts
+        env:
+          MYSQL_PWD: root
+        run: |
+          chmod +x scripts/verify-migrations.sh
+          ./scripts/verify-migrations.sh docker exec -i -e MYSQL_PWD "${{ job.services.mariadb.id }}" mariadb -uroot
+
+      - name: Compare the migrated schema with the JPA mappings
+        env:
+          MIGRATED_SCHEMA_JDBC_URL: jdbc:mariadb://127.0.0.1:3306/migration_check
+          MIGRATED_SCHEMA_USERNAME: root
+          MIGRATED_SCHEMA_PASSWORD: root
+        run: ./gradlew :infrastructure:test --tests '*MigratedSchemaValidationTest'
+
+      # The console names only the failed case; the columns or indexes it found are in the report.
+      - name: Bundle the build report
+        if: failure()
+        run: find . -type d -name 'reports' | zip -@ -r build-reports.zip
+
+      - name: Upload the build report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: migration-check-report
+          path: build-reports.zip

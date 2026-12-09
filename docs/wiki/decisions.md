@@ -1229,6 +1229,30 @@ _type: decision · updated: 2026-12-09_
     근거: `application/src/main/resources/cdc/docker-compose/{docker-compose.yml,debezium/connect_mariadb.sh}`,
     debezium.io/releases/3.7(Tested versions·Versions), hub.docker.com/r/debezium/connect, quay.io `debezium/connect` 태그 API와
     매니페스트(linux/amd64·arm64, 2026-12-04 조회), 실측 출력(`.omc/handoffs/2026-12-04-followups/dbz/`, git-ignored).
+76. **마이그레이션 스크립트는 CI에서 재생하고 매핑과 이름으로 대조한다 — Flyway도 `ddl-auto: validate`도 쓰지 않는다 (2026-12-09).**
+    `V1`~`V29`는 사람이 적용하고 테스트는 Hibernate가 H2에 만든 스키마만 써서, 스크립트가 MariaDB에서 실행되는지도 매핑과 맞는지도
+    자동으로 확인된 적이 없었다. `Migration check` 워크플로(`.github/workflows/migration_check.yaml`)가 두 단계를 돈다.
+    (1) `scripts/verify-migrations.sh`가 빈 MariaDB에 `scripts/migration-baseline.sql`과 모든 스크립트를 번호순으로 적용하고,
+    `NOT_RERUNNABLE`(V6, V11) 밖의 스크립트는 한 번 더 적용한다. (2) `MigratedSchemaValidationTest`가 그 DB의
+    `INFORMATION_SCHEMA`를 읽어 매핑된 컬럼 누락, 매핑에 없는 필수(`NOT NULL`·기본값 없음) 컬럼, 매핑이 선언한 인덱스·유니크 키의
+    누락·컬럼 불일치·이름 불일치를 잡는다.
+    선택의 이유. **baseline**: 스크립트가 만들지 않는 테이블은 `outbox_message`·`meetings`·`meeting_participants` 셋뿐이고
+    V1·V2·V3·V8·V11·V18~V23이 그것을 고치기만 한다. 스크립트가 처음 들어온 커밋 직전(116755b, 2026-04-08)의 매핑에서 세 테이블을
+    재구성했고, 스크립트가 일을 하도록 두 군데를 맞췄다(`meetings.end_at` 제외, V11이 고치는 `outbox_message.schema_version` 포함).
+    운영 DB의 덤프가 아니다. **Flyway를 들이지 않는 이유**는 그대로다 — 환경마다 수동 적용 위치가 달라 baseline 선언이 먼저
+    필요하다(`db/migration/AGENTS.md`). **`ddl-auto: validate`를 쓰지 않는 이유**: 재생한 스키마에서 Hibernate 7.4.15는
+    `meetings.meeting_uid`("found [char], but expecting [uuid]")에서 멈춘다. 스크립트는 UUID 4개를 `CHAR(36)`/`VARCHAR(36)`, enum
+    15개를 `VARCHAR`, boolean 2개를 `TINYINT(1)`로 두는데 매핑은 `uuid`/`enum`/`bit`를 만든다 — 21개 컬럼이 타입만 다르고 이름은
+    194개 전부 일치한다. 그래서 대조는 이름·인덱스 수준에서 하고 타입·길이·nullable은 사람이 `SHOW CREATE TABLE`로 본다.
+    **Gradle 캐시**: 스펙은 Gradle이 볼 수 없는 DB를 읽으므로 `infrastructure/build.gradle.kts`가 `MIGRATED_SCHEMA_JDBC_URL`이
+    있는 실행을 항상 out-of-date·캐시 불가로 만든다(없으면 스크립트만 바뀐 실행이 빌드 캐시에서 이전 결과를 꺼낸다).
+    확인한 것(2026-12-09, 로컬 MariaDB 10.11.14): 29개 전부 baseline 위에서 적용되고 두 번째 적용은 V6(1060)·V11(1091)만
+    실패하며, 스펙 3건이 통과하고, 컬럼 삭제·매핑 없는 `NOT NULL` 컬럼 추가·유니크 키를 일반 인덱스로 교체·인덱스 이름 변경을
+    각각 넣으면 해당 케이스가 실패한다. 확인하지 못한 것: 워크플로 자체(이 브랜치는 push 필터 밖이라 한 번도 돌지 않았다),
+    서비스 이미지 `mariadb:12.0.2`에서의 재생, 운영 DB의 실제 베이스 테이블이 baseline과 같은지. 대조가 못 보는 것: 타입·길이·
+    nullable·기본값·FK, 행이 있는 테이블에서의 백필, 배포 대비 적용 순서. 상태: 유지.
+    근거: `scripts/verify-migrations.sh`, `scripts/migration-baseline.sql`, `MigratedSchemaValidationTest.kt`,
+    `application/src/main/resources/db/migration/AGENTS.md`(Testing Requirements).
 
 ## 연혁 — 마일스톤과 전환점
 

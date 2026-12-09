@@ -1,6 +1,6 @@
 # 테스트 가이드
 
-_type: guide · updated: 2026-12-04_
+_type: guide · updated: 2026-12-09_
 
 > Spring 없는 Kotest `BehaviorSpec` + MockK를 기본으로, `testFixtures` 팩토리와 가드 테스트로 리팩토링을 지키는
 > 이 프로젝트만의 테스트 관례.
@@ -118,6 +118,9 @@ _type: guide · updated: 2026-12-04_
   모듈**을 돌린다(`infrastructure` → infrastructure + application, `domain`·`*.gradle.kts`·`gradle/**`·`gradle-config/**` → 전체 `test`). `**/*.md`는
   push 트리거에서만 제외된다(PR 트리거는 필터 없음, 문서만 바뀐 PR은 모듈 0개로 끝남). 테스트 전에 `./gradle-config/apply.sh ci`로
   16GB 러너용 데몬 힙을 깔고, 잡 타임아웃은 30분이다.
+- `MigratedSchemaValidationTest`만은 외부 DB를 읽는다. `MIGRATED_SCHEMA_JDBC_URL`이 없으면 컨텍스트도 띄우지 않고 건너뛰므로 평소
+  `./gradlew test`에는 영향이 없다. `Migration check` 워크플로가 `scripts/verify-migrations.sh`로 마이그레이션 스크립트를 MariaDB에
+  재생한 뒤 이 스펙으로 매핑과 대조한다(결정 #76, 로컬 실행법은 [dev-environment.md](dev-environment.md)의 "데이터베이스와 마이그레이션").
 
 ## 지워서는 안 되는 스펙(가드·회귀)
 

@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-28 | Updated: 2026-10-26 -->
+<!-- Generated: 2026-08-28 | Updated: 2026-12-09 -->
 
 # db/migration
 
@@ -71,17 +71,24 @@ the release checklist below decide the order.
 - **Every script is MariaDB dialect.** `ADD COLUMN IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS`,
   `DROP INDEX IF EXISTS … ON`, inline `INDEX` clauses inside `CREATE TABLE`, `ENUM`, `DATETIME(6)`,
   `ON UPDATE CURRENT_TIMESTAMP` and `INSERT IGNORE` semantics are all assumed. They will not run on H2 (the
-  test profile) or unmodified MySQL, and no test ever executes them.
+  test profile) or unmodified MySQL. No spec in the ordinary test run executes them; since 2026-12-09 the
+  `Migration check` workflow replays every one on a MariaDB service container (Testing Requirements below).
 - **A new entity needs both halves:** a JPA schema class under `infrastructure/repository/<area>/schema/`
   and a script here whose column names, types and constraint names match it. `ddl-auto: update` covers local
   runs, so a missing script only surfaces in prod as a startup failure or a runtime SQL error.
 - **ALTER-only scripts presume the Hibernate-created base table.** `V1`, `V2`, `V3`, `V6`, `V8` and `V11`
   patch tables `ddl-auto: update` already created; on a fresh local schema Hibernate has usually applied the
   end state already, so running them by hand is a no-op at best and an error at worst (`V11` drops columns a
-  fresh schema never had).
+  fresh schema never had). The replay gets that base from `scripts/migration-baseline.sql`: the three tables no
+  script creates (`outbox_message`, `meetings`, `meeting_participants`) as the 2026-04-08 mappings (116755b, the
+  last commit before the scripts) would have generated them, without `meetings.end_at` (so `V3` adds it) and with
+  `outbox_message.schema_version` (which `V11` modifies and no script adds). It is a reconstruction, not a dump
+  of any environment.
 - **Idempotency is uneven.** Most scripts guard with `IF NOT EXISTS`; `V6` (`ADD COLUMN`) and `V11`
   (`DROP COLUMN`, `MODIFY`) fail on a second run. Prefer the guarded forms in new scripts, and say so in the
-  header when a step cannot be guarded.
+  header when a step cannot be guarded. The replay applies every script twice except the `NOT_RERUNNABLE` list
+  in `scripts/verify-migrations.sh` (`V6`, `V11`): a new script that cannot be guarded joins that list in the
+  same commit, or the workflow fails on its second run.
 - **Ordering assumptions live in the headers.** `V1` expects an `outbox_message` with an `idempotency_key`
   PK; `V11` expects the outbox to be drained first; `V17` supersedes the status-only index from `V14` for
   the `/latest` query. Read the "Apply … BEFORE rolling out" line before sequencing a deploy.
@@ -117,12 +124,43 @@ the release checklist below decide the order.
 - Files here are packaged into the boot jar by `processResources` although the app never reads them.
 
 ### Testing Requirements
-- Apply a new script against a real MariaDB (the `local` orbstack instance or a `slack-live`-profile database)
-  with the `mariadb` client and compare `SHOW CREATE TABLE` with the JPA mapping; a `ddl-auto: validate`
-  boot against that database is the closest thing to an automated check.
-- Run the script twice when it is meant to be re-runnable; `IF NOT EXISTS` guards are the contract.
+- **The `Migration check` workflow replays every script** (`.github/workflows/migration_check.yaml`, 2026-12-09,
+  `docs/wiki/decisions.md` #76). `scripts/verify-migrations.sh` applies `scripts/migration-baseline.sql` and then
+  `V1`…`Vn` in numeric order to an empty MariaDB database, then every script outside `NOT_RERUNNABLE` a second
+  time; `MigratedSchemaValidationTest` (`infrastructure/src/test/.../repository/`) then reads that database's
+  `INFORMATION_SCHEMA` and fails when
+  - a mapped column is missing (a mapping change without its script, or a script that names it differently),
+  - a `NOT NULL` column without a default is not mapped (an insert from the application would fail),
+  - an index or unique key the mappings declare (`@Table(indexes, uniqueConstraints)`, `@Column(unique = true)`)
+    is missing, sits on other columns, is not unique, or carries another name than the mapping gives it.
+  It does **not** compare column types, lengths, nullability, defaults or foreign keys, it runs the scripts in
+  numeric order on empty tables (so it says nothing about a backfill over real rows or about ordering against a
+  deploy), and the base of the three pre-`V1` tables is the reconstructed baseline, not production's.
+- Locally, against a throwaway MariaDB (the script creates the database and refuses one that already holds
+  tables; it never drops anything):
+  ```bash
+  MYSQL_PWD=... ./scripts/verify-migrations.sh mariadb -h127.0.0.1 -uroot
+  MIGRATED_SCHEMA_JDBC_URL=jdbc:mariadb://127.0.0.1:3306/migration_check MIGRATED_SCHEMA_USERNAME=root \
+  MIGRATED_SCHEMA_PASSWORD=... ./gradlew :infrastructure:test --tests '*MigratedSchemaValidationTest'
+  ```
+- Measured 2026-12-09 on MariaDB 10.11.14 (a local instance; the workflow's `mariadb:12.0.2` container has not
+  run yet): all 29 scripts apply on the baseline, the second run fails only `V6` (1060) and `V11` (1091), and
+  the three spec cases pass. Against the schema Hibernate 7.4.15 creates from the mappings on the same server,
+  the replayed one has the same 23 tables and 194 columns, none on one side only, and 21 columns of another
+  type: 15 `enum` properties stored as `VARCHAR` (`VARCHAR(16)`, `cve_topic.source_type` `VARCHAR(32)`, the
+  baseline's `meeting_participants.absent_reason` `VARCHAR(255)`), 4 UUID properties stored as text
+  (`meetings.meeting_uid` `CHAR(36)`; `standup_routine.routine_uid`, `standup_session.routine_uid` and
+  `.session_uid` `VARCHAR(36)`) and 2 booleans as `TINYINT(1)` (`cve_topic.active`,
+  `standup_routine.is_active`).
+- **`ddl-auto: validate` cannot be the check.** On the replayed schema Hibernate stops at
+  `meetings.meeting_uid` ("found [char], but expecting [uuid]"), so a database built from these scripts never
+  passes it. That is also why a `local` database (`ddl-auto: update`, native `uuid` and `enum` columns) and a
+  hand-applied one differ in those 21 column types.
+- Still apply a new script by hand to a real MariaDB (the `local` orbstack instance or a `slack-live`-profile
+  database) and compare `SHOW CREATE TABLE` with the JPA mapping: types, lengths and nullability are yours to
+  check.
 - Infrastructure tests use H2 with schema generated from the mappings, so a green test suite says nothing
-  about these files.
+  about these files; only the workflow above does.
 
 ### Common Patterns
 - Naming: `V<n>__<snake_case_description>.sql`, one concern per script.
@@ -149,8 +187,11 @@ the release checklist below decide the order.
 - `infrastructure/repository/cve/schema/` — `V14`–`V17`
 - `infrastructure/repository/calendar/schema/` — `V24`, `V25`, `V27`, `V28`
 - `../../application-*.yaml` — `ddl-auto` per profile decides whether a script is applied by hand
+- `scripts/verify-migrations.sh`, `scripts/migration-baseline.sql`,
+  `infrastructure/src/test/kotlin/dev/notypie/repository/MigratedSchemaValidationTest.kt`,
+  `.github/workflows/migration_check.yaml` — the replay and the comparison with the mappings
 
 ### External
-MariaDB (`mariadb` CLI for manual application). No migration tool.
+MariaDB (`mariadb` CLI for manual application and for the replay). No migration tool.
 
 <!-- MANUAL: Any manually added notes below this line are preserved on regeneration -->
