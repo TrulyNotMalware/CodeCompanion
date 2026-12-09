@@ -1,7 +1,6 @@
 package dev.notypie.impl.command
 
 import dev.notypie.domain.TEST_BASE_URL
-import dev.notypie.domain.TEST_BOT_TOKEN
 import dev.notypie.domain.command.createApprovalContents
 import dev.notypie.domain.command.createCommandBasicInfo
 import dev.notypie.domain.command.entity.CommandDetailType
@@ -28,11 +27,7 @@ class SlackApiEventConstructorTest :
         val templateBuilder = mockk<SlackTemplateBuilder>()
         val emptyLayout = LayoutBlocks(template = emptyList())
 
-        val constructor =
-            SlackApiEventConstructor(
-                botToken = TEST_BOT_TOKEN,
-                templateBuilder = templateBuilder,
-            )
+        val constructor = SlackApiEventConstructor(templateBuilder = templateBuilder)
 
         beforeContainer { testCase -> if (testCase.parent == null) clearMocks(templateBuilder) }
 
@@ -350,6 +345,45 @@ class SlackApiEventConstructorTest :
                 then("calls templateBuilder with the provided approvalContents") {
                     verify(exactly = 1) {
                         templateBuilder.requestMeetingFormTemplate(approvalContents = approvalContents)
+                    }
+                }
+            }
+        }
+
+        given("the form bodies of a chat.postMessage, a chat.postEphemeral and a chat.update") {
+            every {
+                templateBuilder.simpleTextResponseTemplate(headLineText = any(), body = any(), isMarkDown = any())
+            } returns emptyLayout
+            every { templateBuilder.onlyTextTemplate(message = any(), isMarkDown = any()) } returns emptyLayout
+
+            `when`("each request is built") {
+                val bodies =
+                    listOf(
+                        constructor.simpleTextRequest(
+                            commandDetailType = CommandDetailType.SIMPLE_TEXT,
+                            headLineText = "Title",
+                            commandBasicInfo = commandBasicInfo,
+                            simpleString = "Hello",
+                        ),
+                        constructor.simpleEphemeralTextRequest(
+                            headLineText = null,
+                            textMessage = "Ephemeral",
+                            commandBasicInfo = commandBasicInfo,
+                            commandDetailType = CommandDetailType.SIMPLE_TEXT,
+                        ),
+                        constructor.updateNoticeMessageRequest(
+                            commandBasicInfo = commandBasicInfo,
+                            commandDetailType = CommandDetailType.STANDUP_ANSWER_SUBMIT,
+                            channel = commandBasicInfo.channel,
+                            messageTs = "1700000000.000100",
+                            markdownText = "Updated",
+                        ),
+                    ).map { event -> event.payload.shouldBeInstanceOf<PostEventPayloadContents>().body }
+
+                then("every body names its channel and none carries a token key") {
+                    bodies.forEach { body ->
+                        body["channel"] shouldBe commandBasicInfo.channel
+                        body.containsKey("token") shouldBe false
                     }
                 }
             }

@@ -22,8 +22,8 @@ import dev.notypie.repository.outbox.OutboundMessagePort
 import dev.notypie.repository.outbox.dto.MessagePublishSuccessEvent
 import dev.notypie.repository.outbox.schema.OutboxMessage
 import dev.notypie.repository.standup.StandupRepository
-import dev.notypie.templates.ModalTemplateBuilder
 import dev.notypie.templates.SlackBlockLimits
+import dev.notypie.templates.createModalTemplateBuilder
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.ints.shouldBeLessThanOrEqual
 import io.kotest.matchers.shouldBe
@@ -89,7 +89,7 @@ class StandupSummaryServiceTest :
                     questions = questions,
                 )
             every { repo.markSessionSummarized(sessionId = 21L, messageTs = any()) } returns true
-            val templateBuilder = ModalTemplateBuilder(slackApiToken = "xoxb-test")
+            val templateBuilder = createModalTemplateBuilder()
 
             `when`("the summary is posted") {
                 StandupSummaryService(
@@ -261,7 +261,7 @@ class StandupSummaryServiceTest :
                 }
 
                 then("it renders the skip, the answer given after a skip, and the silent member") {
-                    ModalTemplateBuilder(slackApiToken = "xoxb-test")
+                    createModalTemplateBuilder()
                         .standupSummaryTemplate(
                             routineName = content.routineName,
                             sessionDate = content.sessionDate,

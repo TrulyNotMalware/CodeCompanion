@@ -3,7 +3,6 @@ package dev.notypie.repository.outbox
 import dev.notypie.domain.command.createAgentQuestionMessage
 import dev.notypie.domain.command.createApprovalContents
 import dev.notypie.domain.command.createCommandBasicInfo
-import dev.notypie.domain.command.dto.modals.TimeScheduleInfo
 import dev.notypie.domain.command.entity.CommandDetailType
 import dev.notypie.domain.command.outbound.ConversationTarget
 import dev.notypie.domain.command.outbound.DirectReply
@@ -23,7 +22,6 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import java.time.LocalDate
-import java.time.LocalDateTime
 import java.util.UUID
 
 class OutboundMessageCodecTest :
@@ -97,27 +95,15 @@ class OutboundMessageCodecTest :
             )
         }
 
-        "ChannelMessage with Schedule round-trips field-wise" {
-            val original =
-                TimeScheduleInfo(
-                    scheduleName = "Team sync",
-                    startTime = LocalDateTime.of(2026, 7, 10, 15, 0),
-                    endTime = LocalDateTime.of(2026, 7, 10, 16, 0),
-                )
-            val decoded =
-                roundTrip(
-                    message =
-                        OutboundMessage.ChannelMessage(
-                            target = target,
-                            content = MessageContent.Schedule(headline = "Schedule", info = original),
-                        ),
-                ).message as OutboundMessage.ChannelMessage
-            val info = (decoded.content as MessageContent.Schedule).info
-            info.scheduleName shouldBe original.scheduleName
-            info.startTime shouldBe original.startTime
-            info.endTime shouldBe original.endTime
-            info.timeZone shouldBe original.timeZone
-            info.toString() shouldBe original.toString()
+        "a row whose content is the retired Schedule type fails fast instead of decoding" {
+            val scheduleRow =
+                "{\"message\":{\"@type\":\"ChannelMessage\",\"target\":\"C012ABCDEFG\"," +
+                    "\"content\":{\"@type\":\"Schedule\",\"headline\":\"Schedule\",\"info\":{\"scheduleName\":" +
+                    "\"Team sync\",\"startTime\":\"2026-07-10T15:00:00\",\"endTime\":\"2026-07-10T16:00:00\"," +
+                    "\"timeZone\":\"Asia/Seoul\"}},\"detailType\":null,\"threadId\":null},$basicInfoJson}"
+
+            shouldThrow<OutboundMessageCodecException> { OutboundMessageCodec.decode(json = scheduleRow) }
+                .message shouldContain "'Schedule'"
         }
 
         "ChannelMessage with MeetingRequest round-trips" {
@@ -454,6 +440,39 @@ class OutboundMessageCodecTest :
             decoded shouldBe expected
             OutboundMessageCodec.encode(envelope = decoded) shouldNotContain "appToken"
             OutboundMessageCodec.encode(envelope = decoded) shouldNotContain "I_AM_TEST_TOKEN"
+        }
+
+        "an Approval row with the removed ApprovalContents.time decodes, and re-encodes as that row without it" {
+            val timeEntry = ",\"time\":\"2026-12-03T09:15:30.123456\""
+            val preRemovalRow =
+                "{\"message\":{\"@type\":\"Approval\",\"target\":\"C012ABCDEFG\",\"recipient\":\"U_MEMBER\"," +
+                    "\"approval\":{\"headLineText\":\"Approval Requests\",\"type\":\"SIMPLE_REQUEST_FORM\"," +
+                    "\"reason\":\"Test reason\",\"subTitle\":\"\",\"publisherId\":\"U012ABCDEFG\"," +
+                    "\"approvalButtonName\":\"Approval\",\"rejectButtonName\":\"Deny\"," +
+                    "\"idempotencyKey\":\"00000000-0000-0000-0000-000000000002\"," +
+                    "\"commandDetailType\":\"STANDUP_PROMPT\"$timeEntry}," +
+                    "\"routingExtras\":[\"session-uid\",\"routine-uid\"]},$basicInfoJson}"
+            val expected =
+                OutboundEnvelope(
+                    message =
+                        OutboundMessage.Approval(
+                            target = target,
+                            recipient = UserRef(id = "U_MEMBER"),
+                            approval =
+                                createApprovalContents(
+                                    idempotencyKey = UUID.fromString("00000000-0000-0000-0000-000000000002"),
+                                    commandDetailType = CommandDetailType.STANDUP_PROMPT,
+                                    publisherId = "U012ABCDEFG",
+                                ),
+                            routingExtras = listOf("session-uid", "routine-uid"),
+                        ),
+                    basicInfo = fixtureBasicInfo,
+                )
+
+            val decoded = OutboundMessageCodec.decode(json = preRemovalRow)
+
+            decoded shouldBe expected
+            OutboundMessageCodec.encode(envelope = decoded) shouldBe preRemovalRow.replace(timeEntry, "")
         }
 
         "an envelope carrying the rest of a chain round-trips every part with its subtype" {

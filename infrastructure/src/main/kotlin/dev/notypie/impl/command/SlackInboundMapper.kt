@@ -170,7 +170,6 @@ fun States.toInboundAction(): InboundAction =
                 ActionElementTypes.DATE_PICKER,
                 ActionElementTypes.TIME_PICKER,
                 ActionElementTypes.CHECKBOX,
-                ActionElementTypes.RADIO_BUTTONS,
                 ActionElementTypes.PLAIN_TEXT_INPUT,
                 ActionElementTypes.UNKNOWN,
                 -> InboundActionRole.PASSIVE
@@ -181,7 +180,7 @@ fun States.toInboundAction(): InboundAction =
 private fun ActionElementTypes.toInboundFieldKind(): InboundFieldKind =
     when (this) {
         ActionElementTypes.PLAIN_TEXT_INPUT -> InboundFieldKind.TEXT
-        ActionElementTypes.STATIC_SELECT, ActionElementTypes.RADIO_BUTTONS -> InboundFieldKind.CHOICE
+        ActionElementTypes.STATIC_SELECT -> InboundFieldKind.CHOICE
         ActionElementTypes.MULTI_STATIC_SELECT -> InboundFieldKind.MULTI_CHOICE
         ActionElementTypes.MULTI_USERS_SELECT -> InboundFieldKind.USERS
         ActionElementTypes.CONVERSATIONS_SELECT -> InboundFieldKind.CONVERSATION

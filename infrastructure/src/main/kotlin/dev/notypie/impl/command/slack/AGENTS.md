@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-28 | Updated: 2026-10-27 -->
+<!-- Generated: 2026-08-28 | Updated: 2026-12-04 -->
 
 # infrastructure/impl/command/slack
 
@@ -12,11 +12,11 @@ Nothing here is a Spring bean.
 ## Key Files
 | File | Description |
 |------|-------------|
-| `InteractionPayload.kt` | `InteractionPayload(type: CommandDetailType, team, user, triggerId, isEnterprise, enterprise?, idempotencyKey, apiAppId, botId, container, channel, responseUrl, states, currentAction, routingExtras = [], privateMetadata?)`; a hand-written `toString()` prints every field except `responseUrl`, `routingExtras` and `privateMetadata` (shown as `redacted`: the reply URL, and on a reschedule / add-participant submit the `/meetup list` URL in `routingExtras[2]` and URL-encoded in the metadata; 2026-10-20, `docs/wiki/decisions.md` #50) — a new field must be added to it by hand; extensions `isCompleted()`, `isPrimary()`, `isCanceled()`. The parser no longer copies the payload's verification `token` (the SDK payload still parses it) |
+| `InteractionPayload.kt` | `InteractionPayload(type: CommandDetailType, team, user, triggerId, isEnterprise, enterprise?, idempotencyKey, apiAppId, botId, container, channel, responseUrl, states, currentAction, routingExtras = [], privateMetadata?)`; a hand-written `toString()` prints every field except `responseUrl`, `routingExtras` and `privateMetadata` (shown as `redacted`: the reply URL, and on a reschedule / add-participant submit the `/meetup list` URL in `routingExtras[2]` and URL-encoded in the metadata; 2026-10-20, `docs/wiki/decisions.md` #50) — a new field must be added to it by hand; extensions `isPrimary()`, `isCanceled()`. The parser no longer copies the payload's verification `token` (the SDK payload still parses it) |
 | `States.kt` | `States(isSelected = false, type: ActionElementTypes, selectedValue = "", blockId?)` — one per form element; `blockId` is set by the view_submission parser only |
-| `ActionElementTypes.kt` | `enum (elementName, isPrimary)`: `APPLY_BUTTON`, `REJECT_BUTTON`, `BUTTON` are primary (`"button"`); selects, pickers, `CHECKBOX`, `RADIO_BUTTONS`, `PLAIN_TEXT_INPUT`, `UNKNOWN` are not |
+| `ActionElementTypes.kt` | `enum (elementName, isPrimary)`: `APPLY_BUTTON`, `REJECT_BUTTON`, `BUTTON` are primary (`"button"`); selects, pickers, `CHECKBOX`, `PLAIN_TEXT_INPUT`, `UNKNOWN` are not |
 | `InteractionTypes.kt` | `VIEW_SUBMISSION = "view_submission"`, `BLOCK_ACTIONS = "block_actions"` |
-| `Container.kt` | `Container(type, messageTime: Instant, isEphemeral, …, viewId?, messageTs?)`, `Channel(id, name)`, `Enterprise(id, name)` |
+| `Container.kt` | `Container(type, isEphemeral, …, viewId?, messageTs?)` (`messageTs` is `null` when the payload has no `container.message_ts`), `Channel(id, name)`, `Enterprise(id, name)` |
 | `Users.kt` | `User(id, userName, name, teamId)`, `Team(id, domain)` |
 | `SlackEventCallBackRequest.kt` | Events API envelope (the body's `token` is not bound: an unknown key, ignored by Jackson 3's default, 2026-10-20): `team_id`, `api_app_id`, `event: EventCallbackData`, `type`, `event_id`, `event_time`, `authorizations: List<Authorization>`, `is_ext_shared_channel`, `event_context` |
 | `EventCallbackData.kt` | `app_mention` body: `client_msg_id?`, `type`, `text`, `user?` (absent on mentions posted by a workflow or another app, which carry `bot_id`; non-null, such a callback failed deserialization and Slack retried the 500), `app_id?` / `bot_id?` / `bot_profile?`, `ts: String`, `thread_ts?`, `blocks: List<Block> = emptyList()` (absent on text-only posts), `team`, `channel`, `event_ts: Double`, `channel_type?`; plus `BotProfile`, `Icons` |
@@ -33,7 +33,7 @@ Nothing here is a Spring bean.
   round-trip mangles the fixed-point form. `event_ts` is already a `Double` and is only used by fixtures.
 - **`InteractionPayload.type` comes from `CommandDetailType.valueOf`** in the parser; renaming a
   `CommandDetailType` constant breaks routing for messages already posted with the old name in their text.
-- **`isCompleted()` has no callers**; `isPrimary()` / `isCanceled()` gate `SlackInteractionHandlerImpl`.
+- `isPrimary()` / `isCanceled()` gate `SlackInteractionHandlerImpl`.
   `Enterprise` is declared but never constructed.
 - **`SlashCommandRequestBody.subCommandList()` splits on a single space without dropping blanks**, unlike
   the mention mapper — a double space or a trailing space yields empty tokens for the slash services.

@@ -42,14 +42,6 @@ class SlackOutboundRenderer(
                             commandBasicInfo = basicInfo,
                         )
 
-                    is MessageContent.Schedule ->
-                        slackEventBuilder.simpleTimeScheduleRequest(
-                            commandDetailType = message.detailType ?: CommandDetailType.SIMPLE_TEXT,
-                            headLineText = content.headline,
-                            commandBasicInfo = basicInfo,
-                            timeScheduleInfo = content.info,
-                        )
-
                     is MessageContent.MeetingRequest ->
                         slackEventBuilder.requestMeetingFormRequest(
                             commandBasicInfo = basicInfo,
@@ -100,7 +92,6 @@ class SlackOutboundRenderer(
                         )
 
                     is MessageContent.ErrorNotice,
-                    is MessageContent.Schedule,
                     is MessageContent.MeetingRequest,
                     is MessageContent.StandupSummary,
                     is MessageContent.AgentQuestion,

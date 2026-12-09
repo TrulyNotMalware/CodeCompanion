@@ -1,19 +1,18 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-30 | Updated: 2026-10-27 -->
+<!-- Generated: 2026-08-30 | Updated: 2026-12-04 -->
 
 # domain/command/dto/modals
 
 ## Purpose
-Transport-neutral descriptions of interactive message content — approval prompts, user pickers, text
-inputs, schedule blocks. Contexts put them inside `MessageContent` / `OutboundMessage.Approval`; the
+Transport-neutral descriptions of interactive message content — approval prompts, user pickers and text
+inputs. Contexts put them inside `MessageContent` / `OutboundMessage.Approval`; the
 infrastructure template builders turn them into Block Kit.
 
 ## Key Files
 | File | Description |
 |------|-------------|
-| `ApprovalContents.kt` | `ApprovalContents(headLineText = "Approval Requests", type = SIMPLE_REQUEST_FORM, reason, subTitle = "", publisherId, approvalButtonName = "Approval", rejectButtonName = "Deny", idempotencyKey, commandDetailType, time = now())`; `ApprovalContentType` (`SIMPLE_REQUEST_FORM`, `FINAL_CONFIRM_FORM` — the latter unused) |
+| `ApprovalContents.kt` | `ApprovalContents(headLineText = "Approval Requests", type = SIMPLE_REQUEST_FORM, reason, subTitle = "", publisherId, approvalButtonName = "Approval", rejectButtonName = "Deny", idempotencyKey, commandDetailType)`; `ApprovalContentType` (`SIMPLE_REQUEST_FORM`, `FINAL_CONFIRM_FORM` — the latter unused) |
 | `InputContents.kt` | `MultiUserSelectContents(title, placeholderText)` — used only by infrastructure templates; `TextInputContents(title, placeholderText)` |
-| `TimeScheduleInfo.kt` | `TimeScheduleInfo(scheduleName, startTime, endTime, timeZone = Asia/Seoul, timeFormatter = "yyyy-MM-dd HH:mm")`; `toString()` renders `"name\nstart ~ end"` |
 
 ## For AI Agents
 
@@ -21,13 +20,10 @@ infrastructure template builders turn them into Block Kit.
 - `ApprovalContents.idempotencyKey` + `commandDetailType` become the button value that routes the
   click back to a context. `RequestMeetingContext.sendNotice` sets `MEETING_APPROVAL_REQUEST` here — this
   value, not the `runCommand` detail type, is what `SlackInteractionRequestParser` reads.
-- `time` defaults to `LocalDateTime.now()` at construction, so two otherwise-identical instances are
-  not equal. Pass it explicitly in specs and anywhere equality or idempotency matters.
-- These DTOs travel inside `MessageContent.Schedule` / `MeetingRequest` and `OutboundMessage.Approval`,
+- `ApprovalContents` has no `time` field (removed 2026-12-04: nothing read it, and its `now()` default made
+  equal approvals unequal). Outbox rows written before still carry a `time` key, which the codec ignores.
+- These DTOs travel inside `MessageContent.MeetingRequest` and `OutboundMessage.Approval`,
   which the outbox codec persists as JSON; renaming any field here changes stored outbox rows.
-- `TimeScheduleInfo.toString()` is user-facing text (`MessageContent.Schedule` renders it). The
-  `java.util.TimeZone` default is `Asia/Seoul` and is currently informational only — the formatter
-  does not apply it.
 - Renderers: `infrastructure/templates/SlackTemplateBuilder.kt` and `ModalTemplateBuilder.kt`. Add a
   DTO here only when a new Block Kit element needs domain-side data; otherwise extend `MessageContent`.
 
@@ -47,6 +43,6 @@ Rendering is pinned by `:infrastructure:test --tests '*ModalTemplateBuilderTest'
 - `command/entity/CommandDetailType`
 
 ### External
-`java.time`, `java.util.UUID`, `java.util.TimeZone` only.
+`java.util.UUID` only.
 
 <!-- MANUAL: Any manually added notes below this line are preserved on regeneration -->

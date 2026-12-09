@@ -10,12 +10,8 @@ import dev.notypie.domain.meet.entity.RejectReason
 import dev.notypie.domain.standup.dto.RoutineMemberDto
 import dev.notypie.domain.standup.dto.StandupAnswerDto
 import dev.notypie.domain.standup.entity.Routine
-import dev.notypie.impl.command.RestClientRequester
-import dev.notypie.impl.command.RestClientRequester.Companion.SLACK_API_BASE_URL
-import dev.notypie.impl.command.RestRequester
 import dev.notypie.templates.dto.CheckBoxOptions
 import dev.notypie.templates.dto.LayoutBlocks
-import dev.notypie.templates.dto.TimeScheduleAlertContents
 import io.github.oshai.kotlinlogging.KotlinLogging
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
@@ -33,13 +29,7 @@ private fun String.encodedRoutingTokenOrNull(): String? =
 class ModalTemplateBuilder(
     private val modalBlockBuilder: ModalBlockBuilder =
         ModalBlockBuilder(),
-    private val restRequester: RestRequester =
-        RestClientRequester(
-            baseUrl = SLACK_API_BASE_URL,
-        ),
-    private val slackApiToken: String,
-    private val profileResolver: SlackUserProfileResolver =
-        SlackUserProfileResolver(restRequester = restRequester, slackApiToken = slackApiToken),
+    private val profileResolver: SlackUserProfileResolver,
 ) : SlackTemplateBuilder {
     companion object {
         const val DEFAULT_PLACEHOLDER_TEXT = "SELECT"
@@ -183,19 +173,7 @@ class ModalTemplateBuilder(
         }
     }
 
-    override fun simpleScheduleNoticeTemplate(headLineText: String, timeScheduleInfo: TimeScheduleInfo): LayoutBlocks =
-        layoutBlocks {
-            add(block = modalBlockBuilder.headerBlock(text = headLineText))
-            add(block = modalBlockBuilder.dividerBlock())
-            add(block = modalBlockBuilder.timeScheduleBlock(timeScheduleInfo = timeScheduleInfo))
-        }
-
-    override fun approvalTemplate(
-        headLineText: String,
-        approvalContents: ApprovalContents,
-        idempotencyKey: UUID,
-        commandDetailType: CommandDetailType,
-    ): LayoutBlocks {
+    override fun approvalTemplate(headLineText: String, approvalContents: ApprovalContents): LayoutBlocks {
         val publisher = profileResolver.resolve(userId = approvalContents.publisherId)
         val publisherName =
             publisher.displayName.takeIf { it == "<@${approvalContents.publisherId}>" }
@@ -759,34 +737,4 @@ class ModalTemplateBuilder(
             }
         }
     }
-
-    override fun timeScheduleNoticeTemplate(
-        timeScheduleInfo: TimeScheduleAlertContents,
-        approvalContents: ApprovalContents,
-    ): LayoutBlocks =
-        layoutBlocks {
-            add(block = modalBlockBuilder.headerBlock(text = "Time Schedule Notice"))
-            add(block = modalBlockBuilder.dividerBlock())
-            add(
-                block =
-                    modalBlockBuilder.calendarThumbnailBlock(
-                        title = timeScheduleInfo.title,
-                        markdownBody = timeScheduleInfo.description,
-                    ),
-            )
-            add(
-                layout =
-                    modalBlockBuilder.radioButtonBlock(
-                        *timeScheduleInfo.rejectReasons.toTypedArray(),
-                        description = "Capturing reasons for meeting absence",
-                    ),
-            )
-            add(
-                block =
-                    modalBlockBuilder.plainTextInputBlock(
-                        contents = TextInputContents(title = "detail reason", placeholderText = ""),
-                    ),
-            )
-            add(layout = modalBlockBuilder.approvalBlock(approvalContents = approvalContents))
-        }
 }

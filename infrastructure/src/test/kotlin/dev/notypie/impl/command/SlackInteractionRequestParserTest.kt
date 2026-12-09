@@ -517,7 +517,7 @@ class SlackInteractionRequestParserTest :
         }
 
         given("parseStringPayload for view_submission") {
-            `when`("a decline-reason modal submission arrives with a selected radio value") {
+            `when`("a decline-reason modal submission arrives with a selected reason") {
                 val meetingKey = UUID.randomUUID()
                 val participantUserId = "U_PARTICIPANT_A"
                 val payload =
@@ -550,7 +550,7 @@ class SlackInteractionRequestParserTest :
                 }
             }
 
-            `when`("a submission arrives with no radio selection") {
+            `when`("a submission arrives with no reason selected") {
                 val meetingKey = UUID.randomUUID()
                 val payload =
                     createDeclineReasonViewSubmissionJson(
@@ -701,6 +701,25 @@ class SlackInteractionRequestParserTest :
 
                 then("Container.messageTs carries the raw ts string so chat.update can use it later") {
                     result.container.messageTs shouldBe "1234567890.123"
+                }
+            }
+
+            `when`("an ephemeral block_actions arrives without a message_ts") {
+                val idempotencyKey = UUID.randomUUID()
+                val payload =
+                    createBlockActionPayloadJson(
+                        idempotencyKey = idempotencyKey,
+                        commandDetailType = CommandDetailType.MEETING_APPROVAL_REQUEST,
+                        isEphemeral = true,
+                        messageTs = null,
+                    )
+
+                val result = parser.parseStringPayload(payload = payload)
+
+                then("the payload still parses: routing comes from the button value and messageTs stays null") {
+                    result.container.messageTs shouldBe null
+                    result.idempotencyKey shouldBe idempotencyKey.toString()
+                    result.type shouldBe CommandDetailType.MEETING_APPROVAL_REQUEST
                 }
             }
         }

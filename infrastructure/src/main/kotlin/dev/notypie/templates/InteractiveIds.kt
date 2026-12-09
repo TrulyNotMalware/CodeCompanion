@@ -65,7 +65,6 @@ object MeetingActionIds {
     const val CANCEL_BLOCK_ID: String = "meeting_cancel_block"
     const val CANCEL_ACTION_ID: String = "meeting_cancel_button"
 
-    const val RESCHEDULE_BLOCK_ID: String = "meeting_reschedule_block"
     const val RESCHEDULE_ACTION_ID: String = "meeting_reschedule_button"
 
     const val ADD_PARTICIPANT_ACTION_ID: String = "meeting_add_participant_button"
