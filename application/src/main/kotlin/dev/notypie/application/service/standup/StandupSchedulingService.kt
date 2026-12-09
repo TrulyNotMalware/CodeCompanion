@@ -88,6 +88,10 @@ class StandupSchedulingService(
         val cutoffAnchor =
             memberDispatches.maxOfOrNull { it.dmTriggerAt } ?: routineFallbackTrigger
         val cutoffAt = cutoffAnchor.plus(routine.cutoffOffset)
+        if (!now.isBefore(cutoffAt)) {
+            log.debug { "Standup session not opened, cutoff already passed: routine=${routine.routineUid} date=$today" }
+            return
+        }
 
         val session =
             StandupSession(

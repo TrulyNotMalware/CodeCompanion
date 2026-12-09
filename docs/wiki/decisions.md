@@ -821,6 +821,16 @@ _type: decision · updated: 2026-12-09_
     `SlackTemplateBuilderClockWiringTest`, `SlackApiEventConstructorTest`, testFixtures `createModalTemplateBuilder`, 2026-12-04 후속
     triage I-04·O-06·G-13.
 
+70. **컷오프가 이미 지난 날에는 스탠드업 세션을 열지 않는다 (2026-12-09).** `openSessionForRoutine`이 `cutoffAt`을 계산한 뒤
+    `!now.isBefore(cutoffAt)`이면 세션을 만들지 않고 돌아간다. 전에는 오늘 컷오프가 지난 뒤 만든 루틴이나, 컷오프를 넘겨 내려가 있던
+    앱이 다음 틱에 세션을 열었다 — `sendPendingDispatches`는 같은 비교로 프롬프트를 보내지 않고(`markDispatchSkipped`),
+    `detectCutoffs`가 곧바로 컷오프를 알려 아무도 질문을 받지 못한 채 전원 미응답인 요약이 채널에 올라갔다. 이제 그날은 세션도 요약도
+    없다. 트리거는 지났고 컷오프가 남은 경우는 그대로 열어 늦은 프롬프트를 보낸다. 건너뜀은 루틴 시간대의 자정까지 틱마다 반복되므로
+    DEBUG로만 남긴다. 기각: 요약 쪽에서 "프롬프트가 한 건도 나가지 않은 세션"을 거르는 안 — 빈 세션 행과 `FAILED` dispatch 행이
+    날마다 남고, 판단 근거가 dispatch 상태 집계로 옮겨 간다. 상태: 유지.
+    근거: `StandupSchedulingService.kt`, `StandupSchedulingServiceTest`("the cutoff for today has already passed" · "is exactly now" ·
+    "the trigger has passed but the cutoff is still ahead" — 가드를 끄면 앞의 둘이 실패한다).
+
 ## 빌드·런타임
 
 19. **`io.spring.dependency-management` 플러그인을 쓰지 않는다.** 이유: BOM 버전(kotlinx-coroutines 등)을

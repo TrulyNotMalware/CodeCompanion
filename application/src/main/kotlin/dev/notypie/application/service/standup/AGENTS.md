@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-30 | Updated: 2026-10-27 -->
+<!-- Generated: 2026-08-30 | Updated: 2026-12-09 -->
 
 # application/service/standup
 
@@ -30,6 +30,12 @@ is written back onto the session row once the relay has posted it.
   `openSessionForRoutine` is idempotent through the unique `(routine_uid, session_date)` constraint; the
   `DataIntegrityViolationException` is swallowed only after `findSession` confirms the row exists — any
   other violation must surface, and it does, but only for its own routine.
+- **A session whose cutoff has already passed is not opened (2026-12-09).** `openSessionForRoutine` returns
+  when `!now.isBefore(cutoffAt)` — a routine created after today's cutoff, or an app that was down across it,
+  would otherwise get a session whose prompts `sendPendingDispatches` refuses to send (same comparison) and
+  whose summary lists every member as unanswered. That day has no session and no summary; the skip is logged
+  at DEBUG because it repeats on every tick until midnight in the routine's zone. A trigger that has passed
+  with the cutoff still ahead opens as before, so the late prompt goes out (`docs/wiki/decisions.md` #70).
 - **Failures are contained per routine, per session and per phase, never per `Throwable`.**
   `containFailure` (public `inline`, `infrastructure/.../common/ExceptionBoundary.kt` since 2026-10-15; it was
   `internal` in `StandupSchedulingService.kt`) logs an `Exception` and moves on;
