@@ -76,15 +76,10 @@ spring:
 
 server:
   port: 80
-  servlet:
-    session:
-      timeout: 5000
   shutdown: graceful
 
 management:
   endpoint:
-    logfile:
-      external-file: ./logback.log
     health:
       show-details: when_authorized
       # Caches the aggregate /actuator/health only (probe groups are not cached); the outbox indicator runs 7 queries.
@@ -100,9 +95,6 @@ management:
         include: health,info,metrics,prometheus
       # Fixed: k8s/deployment.yaml probes and the deploy workflow health check hard-code /actuator.
       base-path: /actuator
-      path-mapping:
-        loggers: logs
-        httptrace: trace
   info:
     build:
       enabled: true

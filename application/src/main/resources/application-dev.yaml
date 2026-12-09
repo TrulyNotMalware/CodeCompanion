@@ -50,9 +50,6 @@ spring:
 
 server:
   port: 9000
-  servlet:
-    session:
-      timeout: 5000
 
 logging:
   level:
@@ -61,8 +58,6 @@ logging:
 
 management:
   endpoint:
-    logfile:
-      external-file: ~/logback.log
     health:
       show-details: when_authorized
   endpoints:
@@ -71,9 +66,6 @@ management:
         # dev is reachable over HTTP without authentication: no heapdump, loggers (writable), threaddump.
         include: health,info,metrics,prometheus
       base-path: /api/actuator
-      path-mapping:
-        loggers: logs
-        httptrace: trace
   info:
     build:
       enabled: true
