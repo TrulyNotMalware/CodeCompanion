@@ -910,6 +910,7 @@ _type: decision · updated: 2026-12-09_
     넣을 것). 상태: 유지. 주의: 루트 `build.gradle.kts`의 `java { toolchain }` / `kotlin { compilerOptions }` 블록은
     `subprojects` 밖이라 세 모듈에 적용되지 않는다(2026-09-22 실측: 모듈 `freeCompilerArgs=[]`, 로컬 데몬 JDK 21로
     컴파일). `subprojects`로 옮기는 작업은 `-Xjsr305=strict` 활성화 파급 때문에 단독 PR로 남겨 둔다(review.md C6). 근거: `build.gradle.kts`, `gradle/wrapper/gradle-wrapper.properties`.
+    **보완(2026-12-09)**: 그 주의는 해소됐다 — 툴체인과 플래그를 `subprojects` 안으로 옮겼다(결정 #75).
 26. **`gradle.properties`는 생성물(git-ignore). 공유 설정은 `gradle-config/` 프리셋을 고친다.** 상태: 유지.
     근거: `gradle-config/README.md`.
 35. **Jackson 버전은 Boot BOM이 아니라 루트 `extra["jacksonVersion"]`(3.3.0 — 2026-12-03, 결정 #61. 3.2.4는 2026-11-05 Dependabot #58, 3.2.3은 2026-10-06 #20의 jackson-core·databind High 권고 GHSA-7hhh-6rmp-j9qf·GHSA-cxp5-3px4-pw24·GHSA-wv8q-qhhj-9h54 수정판)이 정한다.** Boot 4.2.0 BOM은 3.1.8을(2026-12-03 BOM POM 확인)
@@ -994,6 +995,18 @@ _type: decision · updated: 2026-12-09_
     (기본값도 `false`). 상태: 유지. 근거: `infrastructure/build.gradle.kts`, `application/build.gradle.kts`,
     `:application:dependencies --configuration runtimeClasspath`(h2 없음), `bootJar`의 `BOOT-INF/lib`(h2 없음,
     `mariadb-java-client` 있음), `:infrastructure:test`·`:application:test` 통과.
+75. **툴체인(Adoptium 25)과 컴파일러 플래그는 `subprojects` 안에 둔다 — 세 모듈이 실제로 받는 것만 선언한다(2026-12-09).**
+    루트 프로젝트에 걸려 있던 `java { toolchain }` / `kotlin { compilerOptions }` 블록을 `subprojects`로 옮겼다. 그 전에는
+    소스가 없는 루트 프로젝트만 툴체인과 플래그를 받았고, 세 모듈은 플래그 없이 Gradle 데몬 JDK로 컴파일됐다(결정 #25의 주의).
+    옮긴 것은 `-Xjsr305=strict`와 `-java-parameters` 둘이다. 나머지 둘은 버렸다 — Kotlin 2.4.21 컴파일러가
+    `-Xjvm-default=all`은 "deprecated since Kotlin 2.2.0", `-Xannotation-default-target=param-property`는 "redundant for the
+    current language version 2.4"라고 경고한다. `sourceCompatibility`/`targetCompatibility`와 `jvmToolchain(25)`도 뺐다 —
+    `java.toolchain`이 셋 다 정한다. 이유: 문서가 "적용된다"고 읽히는 설정이 실제로는 아무 모듈에도 닿지 않는 상태가 두 달 넘게
+    열려 있었고, 툴체인이 닿지 않으면 로컬 빌드가 CI(Temurin 25)와 다른 JDK로 컴파일된다. 우려했던 `-Xjsr305=strict` 파급은
+    없었다 — 세 모듈이 오류 0·경고 0으로 컴파일되고 테스트 3,004개가 전부 통과한다(이 변경을 만든 환경에는 JDK 21뿐이라
+    툴체인 버전만 임시로 21로 낮춰 `./gradlew build --rerun-tasks`로 확인했다. Temurin 25에서의 실행은 CI가 처음이다).
+    대가: Temurin 25가 없고 foojay 내려받기도 막힌 환경에서는 이제 모듈 컴파일이 실패한다(전에는 루트 `:compileKotlin`만
+    실패했다). 상태: 유지. 근거: `build.gradle.kts`.
 
 ## CI/CD와 공급망
 

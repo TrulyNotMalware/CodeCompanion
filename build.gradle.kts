@@ -10,15 +10,6 @@ plugins {
     kotlin("plugin.jpa") version "2.4.21" apply false
 }
 
-java {
-    sourceCompatibility = JavaVersion.VERSION_25
-    targetCompatibility = JavaVersion.VERSION_25
-    toolchain {
-        languageVersion = JavaLanguageVersion.of(25)
-        vendor = JvmVendorSpec.ADOPTIUM
-    }
-}
-
 // Dependabot's Gradle parser only reads `extra["x"] = "…"` / `extra.set` declarations, not an `ext {}` block.
 extra["kotestVersion"] = "6.2.7"
 extra["slackSdkVersion"] = "1.56.0"
@@ -34,18 +25,6 @@ extra["snappyJavaVersion"] = "1.1.10.12"
 val kotestVersion = extra["kotestVersion"] as String
 val mockkVersion = extra["mockkVersion"] as String
 val kotlinLoggingVersion = extra["kotlinLoggingVersion"] as String
-
-kotlin {
-    jvmToolchain(25)
-    compilerOptions {
-        freeCompilerArgs.addAll(
-            "-Xjsr305=strict",
-            "-Xannotation-default-target=param-property",
-            "-java-parameters",
-            "-Xjvm-default=all",
-        )
-    }
-}
 
 allprojects {
     group = "dev.notypie"
@@ -98,6 +77,22 @@ subprojects {
     apply(plugin = "java-library")
     apply(plugin = "java-test-fixtures")
     apply(plugin = "org.jetbrains.kotlin.plugin.jpa")
+
+    java {
+        toolchain {
+            languageVersion = JavaLanguageVersion.of(25)
+            vendor = JvmVendorSpec.ADOPTIUM
+        }
+    }
+
+    kotlin {
+        compilerOptions {
+            freeCompilerArgs.addAll(
+                "-Xjsr305=strict",
+                "-java-parameters",
+            )
+        }
+    }
 
     dependencies {
         testImplementation(platform("io.kotest:kotest-bom:$kotestVersion"))
