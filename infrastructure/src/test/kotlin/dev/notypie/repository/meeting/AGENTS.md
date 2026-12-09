@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-30 | Updated: 2026-12-04 -->
+<!-- Generated: 2026-08-30 | Updated: 2026-12-09 -->
 
 # infrastructure/src/test/kotlin/dev/notypie/repository/meeting
 
@@ -18,6 +18,7 @@ classifier.
 | `MeetingRepositoryWriteTest.kt` | `@DataJpaTest` injecting `JpaMeetingRepository` + `PlatformTransactionManager`, constructing `MeetingRepositoryImpl` by hand and wrapping each call in a `TransactionTemplate` (the proxy-less instance has no `@Transactional`). `addParticipants`: new user only / host never inserted / version bumped to 1; first participant on a zero-participant meeting; non-host → `NOT_AUTHORIZED`, nothing persisted, version 0; started → `MEETING_STARTED`; 20 + 1 → `OVER_CAPACITY`. `rescheduleMeeting`: `Rescheduled`, duration preserved and version 1; inverted stored end → `endAt` null; resubmitted with the time it already has → `AlreadyAtRequestedTime`, times and version 1 unchanged; non-host / canceled / unknown → `NotAuthorized` with version 0. Resubmitted add of the same user → `NO_NEW_PARTICIPANTS`, version stays 1. `markMeetingCanceled`: flag + version 1 and the canceled `MeetingDto` returned, resubmitted call `null` with version still 1; non-host → `null`, unchanged, version 0; unknown → `null`. Races via `raceAfterBothRead` (both workers load the row, latch, then the first writes and commits before the second writes): add vs add at 19/20, reschedule vs reschedule, cancel vs add — the second always fails with `ObjectOptimisticLockingFailureException` and the first's state wins; add vs add of the **same** user — the second fails on the participant unique key with `DataIntegrityViolationException`, which `isMeetingWriteConflict()` classifies as retryable |
 | `MeetingWriteConflictTest.kt` | Plain `BehaviorSpec`. `isMeetingWriteConflict`: `ObjectOptimisticLockingFailureException`, `PessimisticLockingFailureException`, `CannotAcquireLockException` → `true`; `DataIntegrityViolationException` naming `uk_meeting_participants_meeting_user` in a cause (MariaDB wording) or in its own message (H2 wording) → `true`, a not-null violation → `false`; a non-integrity exception whose message names the key, and `IllegalStateException` → `false` A MariaDB 1020 as the repository proxy hands it over (`createSnapshotIsolationFailure`, translated by the production translator) is a conflict. |
 | `MeetingRepositoryImplTest.kt` | MockK `JpaMeetingRepository`. `findMeetingId` passes the id or `null` through; `participantExists` true / false pass through; `rescheduleMeeting` mutates the loaded schema (90-minute duration kept, null end kept null) and `saveAndFlush`es it, non-host and missing → `NotAuthorized` without a flush, already at the requested time → `AlreadyAtRequestedTime` without a flush; `markMeetingCanceled` flags, flushes and returns `toMeetingDto()` of the row, already canceled → `null` |
+| `JpaAgendaDispatchRepositoryTest.kt` | `@DataJpaTest` on its own H2 URL (`agenda_dispatch_mariadb;MODE=MariaDB`, `@AutoConfigureTestDatabase(replace = NONE)`). `claimAgenda` twice for one date and once for the next day: `1`, `0`, `1`, two rows. Sequential calls on the entity-declared primary key — not the production DDL and not a two-transaction race |
 | `MeetingReadQueriesTest.kt` | `@DataJpaTest` on its own H2 URL (`meeting_reads`, `@AutoConfigureTestDatabase(replace = NONE)`), the `StandupReadQueriesTest` pattern: `MeetingRepositoryImpl` and `MeetingReminderRepositoryImpl` built by hand and called outside any transaction, so a read that stops fetching participants fails with `LazyInitializationException`. Six meetings around the window 2032-04-05T00:00 to 2032-04-06T00:00 (`crowded` exactly at its start with attendees `U_A`, `U_B` and the decliner `U_D`, `solo` with none, a canceled one, `foreign` of another host, `early` a minute before the start and `later` exactly at the exclusive end, both with `U_A`; so `>=` / `<` flips fail): `findActiveMeetingsInWindow` over that day → `crowded`, `solo`, `foreign` by start, `crowded` listing `U_A` / `U_B` only and `solo` nobody; `getMeetingsByUserIdInRange(U_A)` over the same day → `crowded` then the canceled one, `crowded` with all three participants and their `isAttending` |
 
 ## For AI Agents
@@ -40,8 +41,8 @@ classifier.
   call inside `inTx` would hide a missing fetch join).
   `OVER_CAPACITY` depends on `Meeting.MAX_PARTICIPANTS` in `:domain` (the fixture fills 20 rows first); a
   limit change breaks this spec by design.
-- **Not covered here**: the reminder claim race / foreign-token cases and `AgendaDispatchRepository`
-  (`claimAgenda`), which is `INSERT IGNORE` and cannot run on H2.
+- **Not covered here**: the reminder claim race / foreign-token cases, and two instances racing on
+  `claimAgenda` (`JpaAgendaDispatchRepositoryTest` runs the `INSERT IGNORE` sequentially).
 - `updateParticipantAttendance` returning `0` for a no-op happens only on a MariaDB URL with
   `useAffectedRows=true` (Connector/J 3.5.10 defaults to found rows); H2 does not reproduce it, so do not add
   an assertion that depends on it.

@@ -842,6 +842,18 @@ _type: decision · updated: 2026-12-09_
     between two users' subscriptions" — 조건을 빼면 실패, "collected at the very instant the user subscribed"),
     `CveSubscriptionService.kt`, `CveSubscriptionServiceTest`.
 
+72. **`INSERT IGNORE` claim 다섯 문장은 `MODE=MariaDB` H2에서 실행해 고정한다 (2026-12-09).** `JpaCveEventRepository.insertIgnore`,
+    `JpaCveSubscriptionRepository.insertIgnore`, `JpaCveDeliveryRepository.claim`, `JpaCveCollectLedgerRepository.claimWindow`,
+    `JpaAgendaDispatchRepository.claimAgenda`는 "H2에서 돌릴 수 없다"는 전제로 MockK 위임 스펙만 있었다 — 문장의 열 이름이나
+    문법이 틀려도 테스트는 초록이었다. H2 2.5는 `MODE=MariaDB`에서 `INSERT IGNORE`를 받아들이고 영향 행 수도 같다(첫 호출 `1`, 중복 키
+    `0`). `CveInsertIgnoreClaimTest`와 `JpaAgendaDispatchRepositoryTest`가 각자의 H2 URL에서 문장마다 같은 키 두 번과 이웃 키 한 번을
+    불러 `1`·`0`·`1`과 남은 행을 단언한다. 이벤트 삽입은 스펙이 `cve_event.updated_at`의 `NOT NULL`을 먼저 푼다 — `V14`는 그 열을
+    `NULL`로 두고 문장도 값을 넣지 않는데, Hibernate가 만든 DDL은 `@UpdateTimestamp` 열을 모두 `NOT NULL`로 만든다(생성 스키마와
+    마이그레이션이 갈리는 지점). 고정하는 것은 문장이 파싱되고 실제 열을 가리키며 엔티티가 선언한 유니크 제약 위에서 행 수 계약을
+    지킨다는 것까지다. 손으로 적용하는 운영 DDL, MariaDB 엔진 자체, 두 트랜잭션의 동시 경합은 고정하지 않는다(호출은 순차다).
+    상태: 유지. 근거: `CveInsertIgnoreClaimTest`(`cve_delivery` 문장에서 `IGNORE`를 빼면 실패), `JpaAgendaDispatchRepositoryTest`,
+    `repository/cve/AGENTS.md`(main·test), `repository/meeting/AGENTS.md`(main·test).
+
 ## 빌드·런타임
 
 19. **`io.spring.dependency-management` 플러그인을 쓰지 않는다.** 이유: BOM 버전(kotlinx-coroutines 등)을
