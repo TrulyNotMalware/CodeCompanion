@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-25 | Updated: 2026-10-13 -->
+<!-- Generated: 2026-08-25 | Updated: 2026-12-15 -->
 
 # scripts
 
@@ -102,6 +102,6 @@ the launcher that runs the `local` profile in containers for live testing.
 
 ### External
 `bash`, `curl`, `openssl`, `uuidgen`; `mcp-smoke.sh` also needs `perl` with the core `Digest::SHA` module;
-`local-container.sh` also needs `docker`, `nc` and `git`.
+`local-container.sh` also needs `docker`, `nc` and `git`, and the Alpine package repository (the image build runs `apk upgrade`).
 
 <!-- MANUAL: Any manually added notes below this line are preserved on regeneration -->
