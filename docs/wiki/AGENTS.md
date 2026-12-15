@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-28 | Updated: 2026-12-04 -->
+<!-- Generated: 2026-08-28 | Updated: 2026-12-15 -->
 
 # docs/wiki
 

@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-25 | Updated: 2026-12-03 -->
+<!-- Generated: 2026-08-25 | Updated: 2026-12-15 -->
 
 # .github
 
@@ -252,6 +252,6 @@ Workflows are only exercised by pushing. Before changing one:
 
 ### External
 GitHub Actions, Harbor registry (`harbor.registry.notypie.dev`), Oracle OKE + OCI CLI, Docker Buildx/QEMU,
-GitHub code scanning (CodeQL) and dependency graph APIs, gitleaks.
+GitHub code scanning (CodeQL) and dependency graph APIs, gitleaks, the Alpine package repository (`apk upgrade` in the image build).
 
 <!-- MANUAL: Any manually added notes below this line are preserved on regeneration -->

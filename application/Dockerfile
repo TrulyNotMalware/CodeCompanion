@@ -13,6 +13,9 @@ ENV BUILD_DATE=${BUILD_DATE}
 ENV BUILD_NUMBER=${BUILD_NUMBER}
 ENV VERSION=${VERSION}
 ENV GIT_REF=${GIT_REF}
+# The Temurin image is rebuilt less often than Alpine publishes package fixes. Keep this after the ARGs: the
+# build args change on every deploy, so the layer cache does not replay an upgrade from an earlier deploy.
+RUN apk upgrade --no-cache
 COPY ./build/libs/$JAR_FILE_NAME.jar /app.jar
 
 EXPOSE $SERVER_PORT

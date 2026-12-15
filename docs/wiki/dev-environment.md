@@ -1,6 +1,6 @@
 # 개발 환경과 배포 파이프라인
 
-_type: guide · updated: 2026-12-04_
+_type: guide · updated: 2026-12-15_
 
 > JDK 25 · Gradle 9.9.3 툴체인, 프로파일 배선, 로컬 실행 레시피, 수동 마이그레이션·시크릿 관례, `main` 머지 → OKE 배포 경로.
 
@@ -330,6 +330,7 @@ could not be checked" 페이지로 끝난다(코드에서 추론, 미측정). 2�
 ## 운영 토폴로지와 `run` 스크립트
 
 - 이미지: `application/Dockerfile` — `eclipse-temurin` 25 JRE alpine, 빌드 인자 `PROFILES` 기본 `prod`, `-Duser.timezone=Asia/Seoul`.
+  빌드할 때 `apk upgrade`로 Alpine 패키지 수정판을 받는다(베이스 이미지가 Alpine 수정보다 늦게 재빌드된다, [decisions.md](decisions.md) #73).
   `./build/libs/$JAR_FILE_NAME.jar`를 복사하므로 CI의 `-PjarName`과 `JAR_FILE_NAME`이 일치해야 한다(`application/build.gradle.kts`가
   `jarName` 프로퍼티로 bootJar 파일명을 바꾼다).
 - k8s(`application/src/main/resources/k8s/`): Deployment 2 replicas, 컨테이너 포트 80, `envFrom`으로 ConfigMap + Secret 주입,
