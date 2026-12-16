@@ -1,6 +1,6 @@
 # 개발 환경과 배포 파이프라인
 
-_type: guide · updated: 2026-12-15_
+_type: guide · updated: 2026-12-16_
 
 > JDK 25 · Gradle 9.9.3 툴체인, 프로파일 배선, 로컬 실행 레시피, 수동 마이그레이션·시크릿 관례, `main` 머지 → OKE 배포 경로.
 
@@ -26,7 +26,7 @@ _type: guide · updated: 2026-12-15_
 ## 프로파일 매트릭스
 
 `application.yaml`은 안전 기본값만 갖는다 — `spring.ai.mcp.server.enabled`와 `slack.app.mcp.enabled`를 끄고
-`spring.task.scheduling.pool.size`를 4로 둔다. 환경별 배선은 각 `application-<profile>.yaml`이 소유한다.
+`spring.task.scheduling.pool.size`를 5로 둔다. 환경별 배선은 각 `application-<profile>.yaml`이 소유한다.
 
 | 프로파일 | DB / `spring.jpa.hibernate.ddl-auto` | `outbox-reading-strategy` / `event-publisher` | 인바운드 |
 |---|---|---|---|

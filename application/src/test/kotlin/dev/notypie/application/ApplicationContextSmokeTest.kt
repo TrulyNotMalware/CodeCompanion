@@ -148,10 +148,10 @@ class ApplicationContextSmokeTest
                         context.getBeansOfType(SlackRequestVerificationFilter::class.java).size shouldBe 1
                     }
 
-                    then("@Scheduled jobs run on a 4-thread ThreadPoolTaskScheduler") {
+                    then("@Scheduled jobs run on a 5-thread ThreadPoolTaskScheduler") {
                         val scheduler = context.getBean(TaskScheduler::class.java)
                         scheduler.shouldBeInstanceOf<ThreadPoolTaskScheduler>()
-                        scheduler.scheduledThreadPoolExecutor.corePoolSize shouldBe 4
+                        scheduler.scheduledThreadPoolExecutor.corePoolSize shouldBe 5
                     }
 
                     then("the /ask resume sweep is a fixed-delay task that first runs one period after start") {

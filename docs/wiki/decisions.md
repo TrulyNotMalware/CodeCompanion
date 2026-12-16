@@ -1,6 +1,6 @@
 # 기술 결정 기록
 
-_type: decision · updated: 2026-12-15_
+_type: decision · updated: 2026-12-16_
 
 > 근거가 있는 결정과 2024-06부터의 연혁(마일스톤·설계 전환점)·폐기 목록을 남기며, 결정이 뒤집히면 항목을 지우지
 > 말고 상태를 바꾸고 이력을 덧붙인다.
@@ -820,6 +820,30 @@ _type: decision · updated: 2026-12-15_
     가드 스펙을 두었다(동작 고정이 아니라, 폼 본문 맵에 `token` 키가 다시 들어오는 변경 대비). 상태: 유지. 근거:
     `SlackTemplateBuilderClockWiringTest`, `SlackApiEventConstructorTest`, testFixtures `createModalTemplateBuilder`, 2026-12-04 후속
     triage I-04·O-06·G-13.
+
+78. **스탠드업 AI 요약은 기존 요약이 전달된 뒤 그 스레드에 따로 올리고, 진행 상태는 전용 레저 `standup_digest`(V30)에 둔다 (2026-12-16).**
+    컷오프 요약은 답변을 나열만 해서 막힌 점과 겹치는 일이 묻힌다. `StandupDigestWorker`가 60초마다 세션 하나를 골라 사이드카에 한 번 묻고,
+    결과를 요약 메시지의 스레드에 올린다. `slack.app.standup.digest.enabled`(기본 `false`)일 때만 빈이 생긴다.
+    - **기존 요약은 이 기능을 모른다.** 요약 트랜잭션에서 할 일을 적지 않고, 워커가 `SUMMARIZED`이고 `summary_message_ts`가 실제 ts인 세션을
+      직접 찾는다. V30이 없거나 사이드카가 죽어도 요약은 그대로 나간다. 기각: 요약 트랜잭션에서 레저 행을 쓰는 안 — 그 INSERT가 실패하면 요약까지
+      롤백된다; `standup_session`에 열을 더하는 안 — 플래그가 꺼진 배포도 마이그레이션을 먼저 적용해야 한다.
+    - **lease 하나로 재시도까지 처리한다.** claim이 `next_attempt_at`을 사이드카 제한 시간 + 60초 뒤로 옮기므로, 실패하거나 죽은 시도는 그 시각이
+      지나면 다시 대상이 된다(모두 3회). 사이드카가 바쁘면 시도를 돌려주고 2분 뒤 다시 묻는다. 재시도와
+      반납은 `attempt_count`를 비교하므로, lease를 잃은 실행이 새 실행의 시도를 건드리지 못한다. 게시는 `completed_at` CAS와 아웃박스 행을 한
+      트랜잭션에 묶어 세션당 한 번이다.
+    - **모델 출력은 전부 이스케이프하고, 답한 멤버의 `@ID`만 멘션으로 되돌린다.** 답변에 섞인 지시로 `<!channel>`이나 팀 밖 사람을 부르지 못한다.
+      입력은 질문·루틴 이름까지 JSON 하나로 만들어 `fenceUntrustedData` 울타리 안에 넣는다 — 평문이면 줄바꿈과 `@ID`를 넣은 답변이 다른 멤버의
+      답변처럼 읽힌다. 턴에는 MCP 토큰을 싣지 않는다.
+    - **대상은 답이 둘 이상이고 컷오프가 24시간 안인 세션이다.** 답이 하나면 요약과 같은 내용이고, 24시간은 아웃박스의 포기 시각과 같다.
+    - 스케줄러 풀은 4에서 5로 늘렸다 — 사이드카 호출이 스레드를 최대 제한 시간(120초)만큼 잡는다.
+    - 한계: 요약의 Slack ts는 아웃박스 행이 성공으로 커밋된 뒤 이벤트로 기록된다. 그 사이에 프로세스가 죽거나 기록이 실패하면 `outbox:` 마커가
+      남아 그 세션의 AI 요약만 빠진다. ts를 아웃박스에 함께 남기면 막을 수 있지만, 모든 메시지가 지나는 테이블에 열을 더할 값은 아니라고 봤다.
+    - 한계: "세션당 한 번"은 아웃박스 행 기준이다. Slack 전송 자체는 다른 메시지와 같은 릴레이의 보장을 따른다.
+    - 한계: 마지막 시도 중에 프로세스가 죽으면 포기 로그 없이 끝난다. 이 턴은 CVE 요약처럼 `agent_turn_history`에 남지 않는다.
+    상태: 유지. 근거: `StandupDigestRepositoryTest`, `StandupDigestWorkerTest`, `StandupDigestPromptTest`, `StandupDigestConfigurationTest`,
+    `service/standup/AGENTS.md`, `repository/standup/AGENTS.md`, V30 헤더. MariaDB 12.3.4 실측(2026-12-16, REPEATABLE-READ,
+    `innodb_snapshot_isolation=ON`): V30 재적용은 Note 1050만, 두 연결의 첫 claim·재시도·완료 경합 각 50회에서 늘 하나만 이기고 오류 없음, 세션 2만 건에서
+    대상 조회는 `idx_standup_session_cutoff` range.
 
 ## 빌드·런타임
 

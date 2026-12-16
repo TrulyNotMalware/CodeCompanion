@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-25 | Updated: 2026-12-15 -->
+<!-- Generated: 2026-08-25 | Updated: 2026-12-16 -->
 
 # application
 
@@ -96,7 +96,7 @@ This module also consumes `testFixtures(project(":domain"))` and `testFixtures(p
   (standup, meeting reminder, daily agenda, calendar sync) is the shape of four jobs: the scheduler's
   tick wraps each service phase in `containFailure`. Consider it when one tick runs several phases that must fail
   independently; it is not an invariant — unsplit jobs contain failures per step as well.
-- The scheduler pool is sized to 4 in `application.yaml` — Spring's single-thread default would let one
+- The scheduler pool is sized to 5 in `application.yaml` — Spring's single-thread default would let one
   slow job (e.g. the CVE collector's outbound HTTP) starve every other job. The size applies only because
   `SchedulingConfig` declares a `ThreadPoolTaskScheduler`: with virtual threads on, Boot's default is
   `SimpleAsyncTaskScheduler`, which ignores `pool.size` and runs every fixedDelay job on a single thread.

@@ -138,6 +138,7 @@ data class AppConfig(
     data class Standup(
         val scheduler: Scheduler = Scheduler(),
         val nudge: Nudge = Nudge(),
+        val digest: Digest = Digest(),
     ) {
         data class Scheduler(
             val stuckSendingThresholdMinutes: Long = 5L,
@@ -146,6 +147,10 @@ data class AppConfig(
 
         data class Nudge(
             val offsetMinutes: Long = 30L,
+        )
+
+        data class Digest(
+            val enabled: Boolean = false,
         )
     }
 

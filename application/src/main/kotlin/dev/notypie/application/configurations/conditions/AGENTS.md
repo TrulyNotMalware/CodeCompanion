@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-28 | Updated: 2026-12-04 -->
+<!-- Generated: 2026-08-28 | Updated: 2026-12-16 -->
 
 # application/configurations/conditions
 
@@ -8,14 +8,15 @@ The custom Spring `Condition`s that pick a deployment mode at context-refresh ti
 `Environment.extractAppConfig()` helper they share. Each condition binds `slack.app` itself (via
 `Binder`) because conditions are evaluated before any `@ConfigurationProperties` bean exists, then
 reads one field of the bound `AppConfig`: a `Mode` enum (consumed by `../ConsumerConfig.kt` and
-`../KafkaConsumerConfiguration.kt`) or an on/off Boolean (`OnCveEnabled` → `../CveConfiguration.kt`;
+`../KafkaConsumerConfiguration.kt`) or an on/off Boolean (`OnStandupDigestEnabled` →
+`../StandupDigestConfiguration.kt`; `OnCveEnabled` → `../CveConfiguration.kt`;
 `OnGoogleCalendarEnabled`/`Disabled` → `../CalendarConfiguration.kt`, the calendar schedulers and
 `GoogleOAuthCallbackController`).
 
 ## Key Files
 | File | Description |
 |------|-------------|
-| `Conditions.kt` | `OnCveEnabled` (2026-10-26: the bound `cve.enabled` Boolean, gating `CveConfiguration`; the former `@ConditionalOnProperty(havingValue = "true")` left every CVE bean out for `1`/`yes`/`on` while the services saw CVE as on); `OnGoogleCalendarEnabled` / `OnGoogleCalendarDisabled` (2026-10-07): the bound `calendar.google.enabled` Boolean and its negation, so `yes`/`on`/`1` and `true` agree with `AppConfig` and exactly one of `CalendarConfiguration` / `CalendarDisabledConfiguration` loads (a `@ConditionalOnProperty` string compare would have matched neither for `yes`); `Environment.extractAppConfig(): AppConfig` — `Binder.get(this).bind(APP_CONFIG_PROPERTIES_PREFIX, AppConfig::class.java).orElseGet { AppConfig() }`. Four `Condition`s whose `matches(context, metadata)` read `context.environment.extractAppConfig().mode`: `OnPollingConsumer` (`outboxReadingStrategy == OutboxReaderStrategy.POLLING`), `OnCdcConsumer` (`== CDC`), `OnKafkaEventPublisher` (`eventPublisher == EventPublisherType.KAFKA`), `OnApplicationEventPublisher` (`== APPLICATION_EVENT`) |
+| `Conditions.kt` | `OnStandupDigestEnabled` (2026-12-16: the bound `standup.digest.enabled` Boolean, gating `StandupDigestConfiguration`); `OnCveEnabled` (2026-10-26: the bound `cve.enabled` Boolean, gating `CveConfiguration`; the former `@ConditionalOnProperty(havingValue = "true")` left every CVE bean out for `1`/`yes`/`on` while the services saw CVE as on); `OnGoogleCalendarEnabled` / `OnGoogleCalendarDisabled` (2026-10-07): the bound `calendar.google.enabled` Boolean and its negation, so `yes`/`on`/`1` and `true` agree with `AppConfig` and exactly one of `CalendarConfiguration` / `CalendarDisabledConfiguration` loads (a `@ConditionalOnProperty` string compare would have matched neither for `yes`); `Environment.extractAppConfig(): AppConfig` — `Binder.get(this).bind(APP_CONFIG_PROPERTIES_PREFIX, AppConfig::class.java).orElseGet { AppConfig() }`. Four `Condition`s whose `matches(context, metadata)` read `context.environment.extractAppConfig().mode`: `OnPollingConsumer` (`outboxReadingStrategy == OutboxReaderStrategy.POLLING`), `OnCdcConsumer` (`== CDC`), `OnKafkaEventPublisher` (`eventPublisher == EventPublisherType.KAFKA`), `OnApplicationEventPublisher` (`== APPLICATION_EVENT`) |
 
 ## For AI Agents
 
