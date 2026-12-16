@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-30 | Updated: 2026-12-04 -->
+<!-- Generated: 2026-08-30 | Updated: 2026-12-16 -->
 
 # infrastructure/repository/standup
 
@@ -16,6 +16,7 @@ port (`StandupRepository`) fronts three Spring Data interfaces.
 | `JpaRoutineRepository.kt` | JPQL with `LEFT JOIN FETCH r.members`: `findByRoutineUid`, `findActiveByCommandChannel(channel)` (`DISTINCT`, `isActive = true`), `findAllActive()`; `@Lock(PESSIMISTIC_WRITE)` `findLockedActiveByCommandChannel(channel)` — no fetch join (a `FOR UPDATE` over a join would lock member rows too), `isActive = true`, `ORDER BY r.id`; `@Modifying markInactive(routineUid)` guarded by `isActive = true` (soft delete, returns the row count) |
 | `JpaStandupSessionRepository.kt` | JPQL fetching `dispatches` + `answers`: `findByRoutineUidAndSessionDate`, `findBySessionUid`, `findCollectingPastCutoff(before)`, `findCollectingForNudge(now, nudgeWindowEnd)` (`nudgedAt IS NULL AND cutoffAt > :now AND cutoffAt <= :nudgeWindowEnd`); `@Lock(PESSIMISTIC_WRITE)` `findLockedBySessionUid` (session row only, collections lazy), native `findLockedStatus(id)` (`SELECT status … FOR UPDATE`), native `upsertAnswer(sessionId, userId, responses, submittedAt)` (`INSERT … ON DUPLICATE KEY UPDATE` on `uk_standup_answer_session_user`, MariaDB syntax), native CAS `markSummarized(id, messageTs)` (COLLECTING→SUMMARIZED), `claimNudge(id)` (`nudged_at IS NULL AND status = 'COLLECTING'`), `replaceSummaryMessageTs(currentMessageTs, messageTs)` (`WHERE summary_message_ts = :currentMessageTs AND status = 'SUMMARIZED'`) |
 | `JpaSessionDispatchRepository.kt` | JPQL `findPendingBefore(before, pageable)` (`JOIN FETCH d.session`, `PENDING`, `dmTriggerAt <= :before`); native CAS `claimDispatch(id, token, now)` (PENDING→SENDING), `markSent(id, token, sentAt)`, `recordFailure(id, reason, now)` (`failure_reason` on a row that is `PENDING` again after a rolled-back claim), `markSkipped(id, reason, now)` (`PENDING → FAILED`, guarded by `dm_status = 'PENDING'`), `markMemberSkipped(sessionId, userId, now)` (the member's Skip: `skipped_at`/`updated_at = :now` where `skipped_at IS NULL`, any `dm_status`; unrelated to `markSkipped`), `resetStuckSending(olderThan, now)` |
+| `StandupDigestRepository.kt` | Spring Data interface over `standup_digest`, the claim and retry ledger of the AI digest (2026-12-16, decision #78), plus `StandupDigestCandidate(sessionId, sessionUid, summaryMessageTs, attemptCount)` (`attempt` = the one a claim starts). JPQL `findNextDue(now, closedAfter, minAnswers, maxAttempts)`: the earliest-closed `SUMMARIZED` session inside the window whose `summary_message_ts` no longer starts with `UNDELIVERED_SUMMARY_PREFIX`, with enough answers and no row, or an uncompleted row that is due and has attempts left. Native CAS: `startFirstAttempt` (`INSERT IGNORE`), `startRetry`, `giveAttemptBack`, `complete` (`completed_at IS NULL`, once). Extension `claim(candidate, now, leaseUntil)` = first attempt or retry; a retry and `giveAttemptBack` compare `attempt_count`, so a run that lost its lease cannot touch the attempt of the run that took over. `next_attempt_at` is the running attempt's lease, so there is no stuck sweep |
 
 ## Subdirectories
 | Directory | Purpose |
@@ -73,7 +74,8 @@ port (`StandupRepository`) fronts three Spring Data interfaces.
 - Beans: `JpaConfiguration.standupRepository`. Consumers in `:application`: `StandupRoutineSetupService`,
   `StandupSchedulingService`, `StandupAnswerService`, `StandupSummaryService`; also `SlackOutboundStager` in
   `impl/command` (loads routine + session to open the fill modal). Migrations: `V4__add_standup_tables.sql`,
-  `V6__add_standup_session_nudged_at.sql`, `V29__add_standup_session_dispatch_skipped_at.sql` (`skipped_at`, decision #52).
+  `V6__add_standup_session_nudged_at.sql`, `V29__add_standup_session_dispatch_skipped_at.sql` (`skipped_at`, decision #52),
+  `V30__add_standup_digest_table.sql` (decision #78).
 
 ### Testing Requirements
 ```bash
@@ -82,6 +84,8 @@ port (`StandupRepository`) fronts three Spring Data interfaces.
 `JpaStandupSessionRepositoryTest` (H2) pins that a session fetched with both collections maps each answer once;
 `StandupRepositoryImplTest` (H2 in `MODE=MariaDB`, real transactions on two threads) covers the answer upsert,
 the closed-session rejection, the stale managed session and the answer/summary lock handshake;
+`StandupDigestRepositoryTest` (H2 in `MODE=MariaDB`) covers which sessions are due for a digest and its lease,
+retry budget and once-only completion;
 `StandupDispatchSweepTest` (`@DataJpaTest`) covers that the stuck sweep compares against the claim time the
 caller bound. **Not provable on H2**: InnoDB `REPEATABLE READ` snapshots, gap/next-key locking and the real
 `ON DUPLICATE KEY UPDATE` path need MariaDB. The CAS guards and the routine / session mapping are only exercised from

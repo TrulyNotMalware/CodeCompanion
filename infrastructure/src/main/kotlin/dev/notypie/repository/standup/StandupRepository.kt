@@ -10,6 +10,8 @@ import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 
+const val UNDELIVERED_SUMMARY_PREFIX: String = "outbox:"
+
 data class ReadyDispatch(
     val dispatch: SessionDispatchDto,
     val sessionUid: UUID,
