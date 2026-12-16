@@ -20,6 +20,8 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
 import org.springframework.util.MultiValueMap
+import java.time.Clock
+import java.time.LocalDateTime
 import java.util.UUID
 
 private val log = KotlinLogging.logger {}
@@ -29,6 +31,7 @@ class SlackMentionEventHandlerImpl(
     private val commandExecutor: CommandExecutor,
     private val commandRoleResolver: CommandRoleResolver,
     transactionManager: PlatformTransactionManager,
+    private val clock: Clock,
 ) : AppMentionEventHandler {
     companion object {
         const val SLACK_APPID_KEY_NAME = "api_app_id"
@@ -74,6 +77,7 @@ class SlackMentionEventHandlerImpl(
             idempotencyKey = idempotencyKey,
             commandData = commandData,
             actorRole = commandRoleResolver.resolve(userId = commandData.actorId),
+            now = LocalDateTime.now(clock),
         )
 
     override fun handleEvent(commandData: InboundCommand): CommandOutput {

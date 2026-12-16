@@ -13,6 +13,7 @@ import com.slack.api.model.block.element.StaticSelectElement
 import com.slack.api.model.block.element.TimePickerElement
 import com.slack.api.model.view.View
 import com.slack.api.util.json.GsonFactory
+import dev.notypie.domain.TEST_NOW
 import dev.notypie.domain.TEST_USER_ID
 import dev.notypie.domain.command.authorization.UserRole
 import dev.notypie.domain.command.createCommandBasicInfo
@@ -73,6 +74,7 @@ class ViewSubmissionChannelRoutingRegressionTest :
                     idempotencyKey = UUID.randomUUID(),
                     commandData = interactionPayload.toInboundCommand(),
                     actorRole = UserRole.USER,
+                    now = TEST_NOW,
                 )
             val output = command.handleEvent()
             return output to command.drainIntents()

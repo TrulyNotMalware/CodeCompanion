@@ -17,6 +17,7 @@ import dev.notypie.domain.command.inbound.MentionInvocation
 import dev.notypie.domain.command.inbound.SlashInvocation
 import dev.notypie.domain.command.inbound.SubmissionParseObserver
 import dev.notypie.domain.common.error.exceptionDetails
+import java.time.LocalDateTime
 import java.util.UUID
 
 class InteractionCommand(
@@ -24,6 +25,7 @@ class InteractionCommand(
     idempotencyKey: UUID,
     commandData: InboundCommand,
     private val actorRole: UserRole,
+    private val now: LocalDateTime,
     private val parseObserver: SubmissionParseObserver = SubmissionParseObserver.NONE,
 ) : Command<SubCommandDefinition>(
         idempotencyKey = idempotencyKey,
@@ -65,6 +67,7 @@ class InteractionCommand(
                             interaction = payload,
                             idempotencyKey = idempotencyKey,
                             intents = intents,
+                            now = now,
                             observer = parseObserver,
                         ),
                     subCommandDefinition =

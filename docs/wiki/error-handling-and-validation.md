@@ -30,6 +30,8 @@ _type: pattern · updated: 2026-12-04_
 - **누적 후 일괄 throw.** 연산자는 `errors`에 쌓기만 하고 블록 끝의 `ValidationBuilder.validate(className)`이 한 번 던진다.
   `className`이 비어 있지 않으면 `ValidationExceptionWithName(className, ...)`, 아니면 `ValidationException`. 둘 다
   `internal`이고 `CommonErrorCode.VALIDATION_FAILED`를 담으므로 모듈 밖에서는 `CodeCompanionRuntimeException`으로 잡는다.
+  예외 하나: `Meeting.schedule`은 시작 시각이 `now`보다 뒤인지만 자기 블록에서 먼저 던지고, 그다음에 생성자의 `init` 검증이
+  돈다(결정 #70). 그래서 지난 시작과 너무 긴 제목이 함께 오면 시작 시각 오류만 나간다.
 - 연산자는 프로덕션이 쓰는 것만 있다(2026-12-04, 결정 #63): `of`·`notBlank`·`shouldBeShorterThan`,
   `shouldBeLessThanOrEqualTo`·`shouldBeGreaterThan`, `shouldBeAfter`, `shouldHaveMinSize`·`shouldHaveMaxSize`·`shouldNotBeEmpty`,
   `shouldSatisfy(message) { }`. 각각 `ValidationBuilderTest`가 고정한다. 호출자가 없던 체이닝(`and`/`or`/`shouldNotBeNullAnd`/
@@ -67,7 +69,7 @@ _type: pattern · updated: 2026-12-04_
    (`target = commandBasicInfo.channel`, `recipient = null`, `MessageContent.Text(markdown = errMessage)`)을 큐에 넣고
    `CommandOutput.fail(reason)`을 돌려준다. `results` 오버로드는 이미 만들어진 출력(예: 회의는 생성됐지만 공지 실패)을
    그대로 반환하면서 ephemeral만 추가한다. `CommandExecutor.execute`가 **성공 여부와 무관하게** `drainIntents()`를
-   발행하므로 에러 ephemeral은 항상 Slack에 도달한다. `RequestMeetingContext`는 `formInput.toMeeting()`을
+   발행하므로 에러 ephemeral은 항상 Slack에 도달한다. `RequestMeetingContext`는 `formInput.toMeeting(now = now)`를
    `catch (exception: CodeCompanionRuntimeException)`으로 감싸 `details`를 이 경로로 보낸다.
 2. **컨텍스트 안의 예외 → `ERROR_RESPONSE` + WARN (슬래시면 ephemeral도).** `Command.handleEvent()`는
    `catch (exception: Exception)`으로 예외를 `CommandOutput.fail(commandDetailType = ERROR_RESPONSE, reason =

@@ -1,6 +1,7 @@
 package dev.notypie.domain.command
 
 import dev.notypie.domain.TEST_LIST_HANDLE
+import dev.notypie.domain.TEST_NOW
 import dev.notypie.domain.TEST_USER_ID
 import dev.notypie.domain.command.authorization.UserRole
 import dev.notypie.domain.command.dto.response.CommandOutput
@@ -43,6 +44,7 @@ private fun execute(
             idempotencyKey = UUID.randomUUID(),
             commandData = createInteractionResponseInboundCommand(interaction = interaction),
             actorRole = UserRole.USER,
+            now = TEST_NOW,
         )
     val output = command.handleEvent()
     return output to command.drainIntents()

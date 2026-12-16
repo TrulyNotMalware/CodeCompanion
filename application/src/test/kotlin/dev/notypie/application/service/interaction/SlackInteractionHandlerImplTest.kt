@@ -7,7 +7,9 @@ import dev.notypie.application.service.meeting.CommitRecordingEventPublisher
 import dev.notypie.application.service.meeting.MeetingServiceImpl
 import dev.notypie.application.service.meeting.MeetingWriteDeferral
 import dev.notypie.application.service.meeting.createBoundedH2DataSource
+import dev.notypie.application.service.meeting.createFixedClock
 import dev.notypie.application.service.meeting.createH2TransactionManager
+import dev.notypie.domain.TEST_NOW
 import dev.notypie.domain.command.authorization.UserRole
 import dev.notypie.domain.command.dto.response.CommandOutput
 import dev.notypie.domain.command.dto.response.Status
@@ -15,7 +17,10 @@ import dev.notypie.domain.command.entity.Command
 import dev.notypie.domain.command.entity.CommandDetailType
 import dev.notypie.domain.command.entity.InteractionCommand
 import dev.notypie.domain.command.entity.ReplaceTextResponseCommand
+import dev.notypie.domain.command.entity.slash.RequestMeetingContextResult
 import dev.notypie.domain.command.inbound.SubmissionParseObserver
+import dev.notypie.domain.command.outbound.MessageContent
+import dev.notypie.domain.command.outbound.OutboundMessage
 import dev.notypie.domain.meet.createAddParticipantEvent
 import dev.notypie.domain.meet.createMeetingDto
 import dev.notypie.domain.meet.createRequestMeetingContextResult
@@ -28,6 +33,7 @@ import dev.notypie.impl.command.event.createOpenViewEvent
 import dev.notypie.impl.command.slack.ActionElementTypes
 import dev.notypie.impl.command.slack.States
 import dev.notypie.impl.command.slack.createInteractionPayloadInput
+import dev.notypie.impl.command.slack.meetingFormStates
 import dev.notypie.impl.command.slack.selectedApplyButtonStates
 import dev.notypie.impl.command.slack.selectedRejectButtonStates
 import dev.notypie.repository.meeting.AddParticipantResult
@@ -43,6 +49,7 @@ import io.kotest.matchers.types.shouldBeInstanceOf
 import io.mockk.clearMocks
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.slot
 import io.mockk.verify
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.transaction.PlatformTransactionManager
@@ -52,6 +59,9 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.transaction.support.TransactionTemplate
 import org.springframework.util.LinkedMultiValueMap
 import java.io.IOException
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CyclicBarrier
@@ -65,6 +75,7 @@ class SlackInteractionHandlerImplTest :
         val commandExecutor = mockk<CommandExecutor>(relaxed = true)
         val commandRoleResolver = mockk<CommandRoleResolver>()
         every { commandRoleResolver.resolve(userId = any()) } returns UserRole.USER
+        val clock = createFixedClock(now = TEST_NOW)
         val handler =
             SlackInteractionHandlerImpl(
                 interactionPayloadParser = payloadParser,
@@ -73,6 +84,7 @@ class SlackInteractionHandlerImplTest :
                 submissionParseObserver = SubmissionParseObserver.NONE,
                 commandRoleResolver = commandRoleResolver,
                 transactionManager = createH2TransactionManager(),
+                clock = clock,
             )
 
         val poolSize = 3
@@ -101,6 +113,7 @@ class SlackInteractionHandlerImplTest :
                 submissionParseObserver = SubmissionParseObserver.NONE,
                 commandRoleResolver = roleResolver,
                 transactionManager = transactionManager,
+                clock = clock,
             )
         }
 
@@ -293,6 +306,7 @@ class SlackInteractionHandlerImplTest :
                     eventPublisher = publisher,
                     transactionManager = transactionManager,
                     calendarMirror = NoopMeetingCalendarMirror,
+                    clock = clock,
                 )
             val event = createAddParticipantEvent(participantUserIds = listOf("U_A"))
 
@@ -501,6 +515,59 @@ class SlackInteractionHandlerImplTest :
                         commandExecutor.execute(command = match<Command<*>> { it is ReplaceTextResponseCommand })
                     }
                     verify(exactly = 0) { applicationEventPublisher.publishEvent(any<Any>()) }
+                }
+            }
+        }
+
+        given("a meeting form submitted through handleInteraction") {
+            fun submitForm(startTime: LocalTime): Command<*> {
+                clearMocks(payloadParser, commandExecutor, applicationEventPublisher)
+                every { payloadParser.parseStringPayload(payload = any()) } returns
+                    createInteractionPayloadInput(
+                        commandDetailType = CommandDetailType.MEETING_CREATE_REQUEST,
+                        currentAction = selectedApplyButtonStates(),
+                        states =
+                            meetingFormStates(
+                                participantIds = listOf("U_A"),
+                                date = TEST_NOW.toLocalDate().toString(),
+                                time = startTime.format(DateTimeFormatter.ofPattern("HH:mm")),
+                            ) + selectedApplyButtonStates(),
+                        idempotencyKey = UUID.randomUUID(),
+                    )
+                val executed = slot<Command<*>>()
+                every { commandExecutor.execute(command = capture(executed)) } answers {
+                    executed.captured.handleEvent()
+                }
+                handler.handleInteraction(headers = LinkedMultiValueMap(), payload = "dummy-payload")
+                return executed.captured
+            }
+
+            `when`("the start is the minute after the handler's clock") {
+                then("the meeting is created and published for the listener") {
+                    val startTime = TEST_NOW.toLocalTime().plusMinutes(1L)
+                    submitForm(startTime = startTime)
+
+                    val published = slot<Any>()
+                    verify(exactly = 1) { applicationEventPublisher.publishEvent(capture(published)) }
+                    published.captured
+                        .shouldBeInstanceOf<RequestMeetingContextResult>()
+                        .meeting
+                        .startAt shouldBe LocalDateTime.of(TEST_NOW.toLocalDate(), startTime)
+                }
+            }
+
+            `when`("the start is the handler's clock minute itself") {
+                then("the form is rejected with the future-time hint and nothing is published") {
+                    val command = submitForm(startTime = TEST_NOW.toLocalTime())
+
+                    verify(exactly = 0) { applicationEventPublisher.publishEvent(any<Any>()) }
+                    command
+                        .drainIntents()
+                        .single()
+                        .shouldBeInstanceOf<OutboundMessage.Ephemeral>()
+                        .content
+                        .shouldBeInstanceOf<MessageContent.Text>()
+                        .markdown shouldBe "Make sure to choose a time in the *future* rather than now."
                 }
             }
         }

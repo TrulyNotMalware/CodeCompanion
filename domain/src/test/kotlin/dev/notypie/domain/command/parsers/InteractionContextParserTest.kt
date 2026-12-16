@@ -1,5 +1,6 @@
 package dev.notypie.domain.command.parsers
 
+import dev.notypie.domain.TEST_NOW
 import dev.notypie.domain.command.createInboundInteraction
 import dev.notypie.domain.command.createIntentQueue
 import dev.notypie.domain.command.createInteractionResponseInboundCommand
@@ -39,6 +40,7 @@ class InteractionContextParserTest :
                 interaction = interaction,
                 idempotencyKey = idempotencyKey,
                 intents = intents,
+                now = TEST_NOW,
             )
         }
 
@@ -131,6 +133,7 @@ class InteractionContextParserTest :
                         interaction = interaction,
                         idempotencyKey = idempotencyKey,
                         intents = intents,
+                        now = TEST_NOW,
                     )
 
                 val result = parser.parseContext(idempotencyKey = idempotencyKey)

@@ -40,6 +40,8 @@ import org.springframework.transaction.event.TransactionPhase
 import org.springframework.transaction.event.TransactionalEventListener
 import org.springframework.transaction.support.TransactionTemplate
 import org.springframework.util.MultiValueMap
+import java.time.Clock
+import java.time.LocalDateTime
 
 private val log = KotlinLogging.logger {}
 
@@ -51,6 +53,7 @@ class MeetingServiceImpl(
     private val eventPublisher: EventPublisher,
     transactionManager: PlatformTransactionManager,
     private val calendarMirror: MeetingCalendarMirror,
+    private val clock: Clock,
 ) : MeetingService {
     private val writeTemplate = isolatedWriteTemplate(transactionManager = transactionManager)
     private val replyTemplate = TransactionTemplate(transactionManager)
@@ -66,6 +69,7 @@ class MeetingServiceImpl(
             RequestMeetingCommand(
                 commandData = commandData,
                 idempotencyKey = idempotencyKey,
+                now = LocalDateTime.now(clock),
             )
         commandExecutor.execute(command = command)
     }
