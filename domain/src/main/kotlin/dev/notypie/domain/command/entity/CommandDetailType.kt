@@ -16,6 +16,7 @@ import dev.notypie.domain.command.entity.context.form.StandupFillContext
 import dev.notypie.domain.command.entity.context.form.StandupSlashContext
 import dev.notypie.domain.command.entity.slash.MeetingSubCommandDefinition
 import dev.notypie.domain.command.intent.IntentQueue
+import java.time.LocalDateTime
 
 // Renaming a value breaks persisted rows and invalidates buttons already posted to Slack.
 enum class CommandDetailType {
@@ -62,6 +63,7 @@ internal fun CommandDetailType.createContext(
     commandBasicInfo: CommandBasicInfo,
     subCommand: SubCommand<NoSubCommands>,
     intents: IntentQueue,
+    now: LocalDateTime,
 ): CommandContext<out SubCommandDefinition> =
     when (this) {
         CommandDetailType.MEETING_CREATE_REQUEST -> {
@@ -72,6 +74,7 @@ internal fun CommandDetailType.createContext(
                         subCommandDefinition = MeetingSubCommandDefinition.NONE,
                     ),
                 intents = intents,
+                now = now,
             )
         }
 

@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-25 | Updated: 2026-12-09 -->
+<!-- Generated: 2026-08-25 | Updated: 2026-12-22 -->
 
 # application/resources
 
@@ -21,7 +21,7 @@ stand up change-data-capture locally and in-cluster.
 ## Subdirectories
 | Directory | Purpose |
 |-----------|---------|
-| `db/migration/` | `V1__` … `V29__` SQL migrations (outbox and its indexes/attempt and send counts, meeting, standup, agenda dispatch, agent session/turn history, user command roles, MCP tool call history, CVE tables and indexes, data fixes, Google Calendar connection (and its optimistic-lock version)/OAuth state (and its per-user index) and mirror queue, the `/ask` turn ledger) — see `db/migration/AGENTS.md` |
+| `db/migration/` | `V1__` … `V30__` SQL migrations (outbox and its indexes/attempt and send counts, meeting, standup, agenda dispatch, agent session/turn history, user command roles, MCP tool call history, CVE tables and indexes, data fixes, Google Calendar connection (and its optimistic-lock version)/OAuth state (and its per-user index) and mirror queue, the `/ask` turn ledger, the standup AI digest ledger) — see `db/migration/AGENTS.md` |
 | `k8s/` | `deployment.yaml`, `service.yaml`, `configmap.yaml`, `secret.yaml` + `route/` (`ingress.yaml`, `httpRoute.yaml`) — see `k8s/README.md` (see `k8s/AGENTS.md`) |
 | `cdc/docker-compose/` | Local Debezium + MariaDB stack (`docker-compose.yml`, `debezium/connect_mariadb.sh`, `mariadb/my.cnf`) — see its `README.md` |
 | `cdc/k8s/yamls/mariadb/` | In-cluster MariaDB StatefulSet, service, config, and init job |
@@ -38,8 +38,8 @@ stand up change-data-capture locally and in-cluster.
   `ddl-auto: update` to create base tables, then the `V*` scripts patch them. Prod runs `ddl-auto: none`.
   So: a new migration must be additive and safe against a Hibernate-created base table, and any new
   entity needs *both* a JPA schema class and a migration.
-- **Never renumber or edit an applied migration.** The highest number in the working tree on 2026-10-26 is
-  `V29__`, so the next free one is `V30__`. Check the highest existing `V*` here and on `origin/main` before
+- **Never renumber or edit an applied migration.** The highest number in the working tree on 2026-12-22 is
+  `V30__`, so the next free one is `V31__`. Check the highest existing `V*` here and on `origin/main` before
   naming a new one.
 - **Prod config is env-var only** (`${SQL_DATABASE_URL}`, `${MCP_ENABLED}`, ...). Do not commit a literal
   secret or host here; add the variable to `k8s/configmap.yaml` / `k8s/secret.yaml` instead.
@@ -62,7 +62,7 @@ stand up change-data-capture locally and in-cluster.
   dispatching thread with no surrounding transaction, one connection at a time, and the ask sweep runs on a
   scheduler thread the same way (by reading the code; not measured). The relay executor, the schedulers and
   the CDC listener share the same pool. Size it as: concurrent meeting interactions + mentions rejected at the same
-  moment x 2 + relay workers (`relayTaskExecutor`, 4) + scheduler threads (`spring.task.scheduling.pool.size`, 4) + CDC listener threads
+  moment x 2 + relay workers (`relayTaskExecutor`, 4) + scheduler threads (`spring.task.scheduling.pool.size`, 5) + CDC listener threads
   (1) + AI turns that use the DB (`agentTurnExecutor`, `slack.app.agent.turns.max-concurrent`, 4). Request threads are virtual,
   so the pool, not a thread limit, is what bounds concurrent interactions; a request that cannot get a connection
   fails after `connection-timeout`. MariaDB must allow pool size x Pods: 2 replicas x 20 = 40 (the ceiling while

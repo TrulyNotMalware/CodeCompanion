@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-25 | Updated: 2026-10-27 -->
+<!-- Generated: 2026-08-25 | Updated: 2026-12-16 -->
 
 # domain/meet
 
@@ -12,7 +12,7 @@ Pure Kotlin: no persistence annotations, no Slack types. JPA schemas mirroring t
 ## Key Files
 | File | Description |
 |------|-------------|
-| `entity/Meeting.kt` | `Meeting` aggregate root + `Member`; enforces `MAX_PARTICIPANTS = 20`, `MAX_TITLE_LENGTH = 20`, `MAX_REASON_LENGTH = 200`, future `startAt`, `endAt > startAt` |
+| `entity/Meeting.kt` | `Meeting` aggregate root + `Member`; enforces `MAX_PARTICIPANTS = 20`, `MAX_TITLE_LENGTH = 20`, `MAX_REASON_LENGTH = 200`, `endAt > startAt`; the start-after-now rule is only in `Meeting.schedule(now, …)`, so rebuilding a past meeting from storage still works (decision #70) |
 | `entity/MeetingReminder.kt` | One reminder batch per `(meetingId, offsetMinutes)`; carries the pre-computed absolute UTC `scheduledAt` and a `PENDING → SENDING → SENT/FAILED` state machine |
 | `entity/RejectReason.kt` | Reason enum for a participant declining attendance |
 | `entity/enums/MeetingReminderStatus.kt` | `PENDING` / `SENDING` / `SENT` / `FAILED` |
@@ -29,7 +29,9 @@ Pure Kotlin: no persistence annotations, no Slack types. JPA schemas mirroring t
 ### Working In This Directory
 - **Invariants live in `init { validate { ... } }`**, not at call sites. This is deliberate: JPA loads
   go through the same constructor, so a logically-impossible row cannot be resurrected from disk.
-  When you add a state field, add the corresponding `shouldSatisfy` guard here.
+  When you add a state field, add the corresponding `shouldSatisfy` guard here. A rule that compares
+  with the current time is the exception: it belongs in `Meeting.schedule`, because a stored meeting
+  may have started already (decision #70).
 - `Meeting` exposes `participants` only through `memberSnapshot()` / `memberIdSnapshot()` copies —
   never widen that to a mutable reference.
 - **Host-only authorization is *not* enforced here.** Cancel / reschedule / add-participant checks are

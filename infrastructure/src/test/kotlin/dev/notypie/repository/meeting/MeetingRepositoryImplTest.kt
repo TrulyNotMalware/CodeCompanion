@@ -1,6 +1,8 @@
 package dev.notypie.repository.meeting
 
+import dev.notypie.domain.TEST_CHANNEL_ID
 import dev.notypie.domain.TEST_USER_ID
+import dev.notypie.domain.meet.createMeeting
 import dev.notypie.repository.meeting.schema.MeetingSchema
 import dev.notypie.repository.meeting.schema.toMeetingDto
 import dev.notypie.schema.createMeetingSchema
@@ -19,6 +21,26 @@ class MeetingRepositoryImplTest :
         val jpaMeetingRepository = mockk<JpaMeetingRepository>()
         val repository =
             MeetingRepositoryImpl(jpaMeetingRepository = jpaMeetingRepository, clock = Clock.systemDefaultZone())
+
+        given("createNewMeeting") {
+            `when`("the saved row's start has passed by the time it is read back") {
+                val passedStart = LocalDateTime.of(2026, 1, 5, 9, 0)
+                val savedRow = createMeetingSchema(startAt = passedStart)
+                every { jpaMeetingRepository.save(any<MeetingSchema>()) } returns savedRow
+
+                val persisted =
+                    repository.createNewMeeting(
+                        meeting = createMeeting(),
+                        idempotencyKey = UUID.randomUUID(),
+                        channel = TEST_CHANNEL_ID,
+                    )
+
+                then("it is rebuilt into a meeting without the future-start check") {
+                    persisted.startAt shouldBe passedStart
+                    persisted.meetingUid shouldBe savedRow.meetingUid
+                }
+            }
+        }
 
         given("findMeetingId") {
             val knownKey = UUID.fromString("0b6f1c2a-5d3e-4f7a-9b8c-1d2e3f4a5b6c")

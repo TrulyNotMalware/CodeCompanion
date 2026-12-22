@@ -1,5 +1,6 @@
 package dev.notypie.repository.calendar
 
+import dev.notypie.domain.meet.entity.Meeting
 import dev.notypie.repository.calendar.schema.CalendarSyncStatus
 import dev.notypie.repository.calendar.schema.MeetingCalendarEvent
 import dev.notypie.repository.calendar.schema.toMeetingCalendarEvent
@@ -174,7 +175,9 @@ open class MeetingCalendarEventRepositoryImpl(
                 title = meeting.name,
                 reason = meeting.reason ?: "",
                 startAt = meeting.startAt,
-                endAt = meeting.endAt?.takeIf { it.isAfter(meeting.startAt) } ?: meeting.startAt.plusHours(1L),
+                endAt =
+                    meeting.endAt?.takeIf { it.isAfter(meeting.startAt) }
+                        ?: meeting.startAt.plus(Meeting.DEFAULT_DURATION),
                 isCanceled = meeting.isCanceled,
                 hostId = meeting.publisherId,
                 attendingUserIds =

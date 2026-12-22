@@ -1,5 +1,6 @@
 package dev.notypie.domain.command.entity
 
+import dev.notypie.domain.TEST_NOW
 import dev.notypie.domain.command.NoSubCommands
 import dev.notypie.domain.command.approveAction
 import dev.notypie.domain.command.authorization.UserRole
@@ -26,6 +27,7 @@ class InteractionCommandTest :
                     idempotencyKey = idempotencyKey,
                     commandData = commandData,
                     actorRole = UserRole.ADMIN,
+                    now = TEST_NOW,
                 )
 
             `when`("handleEvent") {
@@ -55,6 +57,7 @@ class InteractionCommandTest :
                     idempotencyKey = idempotencyKey,
                     commandData = commandData,
                     actorRole = UserRole.ADMIN,
+                    now = TEST_NOW,
                 )
 
             `when`("handleEvent") {
@@ -83,6 +86,7 @@ class InteractionCommandTest :
                     idempotencyKey = idempotencyKey,
                     commandData = commandData,
                     actorRole = UserRole.ADMIN,
+                    now = TEST_NOW,
                 )
 
             `when`("handleEvent") {
@@ -114,6 +118,7 @@ class InteractionCommandTest :
                         idempotencyKey = idempotencyKey,
                         commandData = commandData,
                         actorRole = UserRole.ADMIN,
+                        now = TEST_NOW,
                     )
 
                 val definition = command.findSubCommandDefinition()
@@ -138,6 +143,7 @@ class InteractionCommandTest :
                         idempotencyKey = idempotencyKey,
                         commandData = createInteractionResponseInboundCommand(interaction = interactionPayload),
                         actorRole = UserRole.ADMIN,
+                        now = TEST_NOW,
                     )
 
                 then("should return MeetingSubCommandDefinition.NONE") {
@@ -159,6 +165,7 @@ class InteractionCommandTest :
                         idempotencyKey = idempotencyKey,
                         commandData = createInteractionResponseInboundCommand(interaction = interactionPayload),
                         actorRole = UserRole.ADMIN,
+                        now = TEST_NOW,
                     )
 
                 then("should return NoSubCommands") {
@@ -176,6 +183,7 @@ class InteractionCommandTest :
                         idempotencyKey = idempotencyKey,
                         commandData = commandData,
                         actorRole = UserRole.ADMIN,
+                        now = TEST_NOW,
                     )
 
                 val definition = command.findSubCommandDefinition()

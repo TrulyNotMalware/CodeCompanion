@@ -1,6 +1,7 @@
 package dev.notypie.domain.meet.entity
 
 import dev.notypie.domain.common.validate
+import java.time.Duration
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -10,7 +11,7 @@ class Meeting(
     members: Set<String>,
     val reason: String,
     val startAt: LocalDateTime,
-    val endAt: LocalDateTime = startAt.plusHours(1),
+    val endAt: LocalDateTime = startAt.plus(DEFAULT_DURATION),
     val isCanceled: Boolean = false,
     val meetingUid: UUID = UUID.randomUUID(),
 ) {
@@ -27,7 +28,6 @@ class Meeting(
             "meeting participants" of members.size shouldBeLessThanOrEqualTo MAX_PARTICIPANTS
             "meeting title length" of title shouldBeShorterThan MAX_TITLE_LENGTH
             "meeting reason" of reason shouldBeShorterThan MAX_REASON_LENGTH
-            "meeting start time" of startAt shouldBeAfter LocalDateTime.now()
             "meeting end time" of endAt shouldBeAfter startAt
         }
         host = Member(userId = publisher, isHost = true)
@@ -38,6 +38,29 @@ class Meeting(
         const val MAX_PARTICIPANTS = 20
         const val MAX_TITLE_LENGTH = 20
         const val MAX_REASON_LENGTH = 200
+        val DEFAULT_DURATION: Duration = Duration.ofHours(1L)
+
+        fun schedule(
+            now: LocalDateTime,
+            title: String,
+            publisher: String,
+            members: Set<String>,
+            reason: String,
+            startAt: LocalDateTime,
+            endAt: LocalDateTime,
+        ): Meeting {
+            validate(className = Meeting::class.java.simpleName) {
+                "meeting start time" of startAt shouldBeAfter now
+            }
+            return Meeting(
+                title = title,
+                publisher = publisher,
+                members = members,
+                reason = reason,
+                startAt = startAt,
+                endAt = endAt,
+            )
+        }
     }
 
     fun memberSnapshot(): List<Member> = participants.toList()

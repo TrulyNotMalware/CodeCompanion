@@ -1,5 +1,7 @@
 package dev.notypie.domain
 
+import java.time.LocalDateTime
+
 const val TEST_APP_ID = "A12ABCDEFG"
 const val TEST_USER_ID = "U012ABCDEFG"
 const val TEST_USER_NAME = "I_AM_TEST_USER"
@@ -16,3 +18,5 @@ const val TEST_SLACK_RESPONSE_URL = "https://hooks.slack.com/actions/T012ABCDEFG
 const val TEST_MESSAGE_TS = "1712345678.000100"
 const val TEST_THREAD_TS = "1712345600.000200"
 const val UNKNOWN_SUB_COMMAND_IDENTIFIER = "I_AM_ONLY_FOR_TEST_UNKNOWN_COMMAND"
+
+val TEST_NOW: LocalDateTime = LocalDateTime.of(2026, 4, 28, 12, 0)

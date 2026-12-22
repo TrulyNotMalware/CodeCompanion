@@ -1,6 +1,6 @@
 # DDD와 계층 원칙 — 도메인 순수성과 전송 중립성
 
-_type: decision · updated: 2026-10-26_
+_type: decision · updated: 2026-12-04_
 
 > 도메인 순수성은 규율이 아니라 **빌드 제약과 가드 테스트**로 강제하고, 전송 중립성은 **각 단계가 그 자체로
 > 이득을 낼 때만** 점진적으로 밀어붙인다.
@@ -37,6 +37,11 @@ _type: decision · updated: 2026-10-26_
 - 도메인 엔티티(`Meeting`, `Routine`, `StandupSession`, …)는 JDK와 자체 `validate {}` DSL만 쓰고 불변식을
   `init`에서 검증한다. JPA `@Entity`는 `infrastructure/repository/<lane>/schema/`의 `*Schema` 클래스이며,
   `*RepositoryImpl`이 둘 사이를 매핑한다.
+- `init`의 규칙은 저장된 행을 다시 세울 때(`toDomainEntity()`)도 돈다. 그래서 지금 시각에 기대는 생성 규칙은 `init`이 아니라
+  생성 팩토리에 둔다 — 회의 시작이 지금보다 뒤여야 한다는 규칙은 `Meeting.schedule(now = …)`에 있고, 생성자로 다시 세우는
+  `toDomainEntity()`는 그 규칙을 건너뛴다. 그 `now`는 도메인이 시계에서 읽지 않는다: 응용 서비스가 컨텍스트 `Clock`으로
+  `LocalDateTime.now(clock)`을 만들어 명령(`InteractionCommand`, `RequestMeetingCommand`)에 넘기고, 컨텍스트와 `Meeting.schedule`이
+  같은 값을 쓴다(2026-12-04, 결정 #70).
 - "도메인 객체와 스키마가 사실상 같은데 변환 계층이 필요한가"라는 유혹은 시간이 지나며 스스로 답이 났다.
   스키마 쪽에만 자동 생성 PK, `idempotency_key`, `created_at`/`updated_at`, 연관관계 페치 전략 같은
   **영속성 관심사**가 계속 쌓였고, 도메인 모델에는 그것들이 없어야 한다. 변환 계층은 그 차이를 흡수하는

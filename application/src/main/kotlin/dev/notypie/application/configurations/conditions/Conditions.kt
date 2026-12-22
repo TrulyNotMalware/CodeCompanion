@@ -57,6 +57,13 @@ class OnCveEnabled : Condition {
             .cve.enabled
 }
 
+class OnStandupDigestEnabled : Condition {
+    override fun matches(context: ConditionContext, metadata: AnnotatedTypeMetadata) =
+        context.environment
+            .extractAppConfig()
+            .standup.digest.enabled
+}
+
 class OnApplicationEventPublisher : Condition {
     override fun matches(context: ConditionContext, metadata: AnnotatedTypeMetadata) =
         context.environment

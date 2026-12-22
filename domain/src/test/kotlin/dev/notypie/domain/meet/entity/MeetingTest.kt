@@ -1,5 +1,6 @@
 package dev.notypie.domain.meet.entity
 
+import dev.notypie.domain.TEST_NOW
 import dev.notypie.domain.common.error.ValidationExceptionWithName
 import dev.notypie.domain.meet.createMeeting
 import io.kotest.assertions.throwables.shouldThrow
@@ -11,7 +12,7 @@ import java.util.UUID
 
 class MeetingTest :
     BehaviorSpec({
-        val futureStart = LocalDateTime.now().plusDays(1)
+        val futureStart = TEST_NOW.plusDays(1)
         val futureEnd = futureStart.plusHours(1)
 
         given("Meeting creation with valid data") {
@@ -129,17 +130,6 @@ class MeetingTest :
                 }
             }
 
-            `when`("startAt is in the past") {
-                then("should throw ValidationExceptionWithName") {
-                    shouldThrow<ValidationExceptionWithName> {
-                        createMeeting(
-                            startAt = LocalDateTime.now().minusDays(1),
-                            endAt = LocalDateTime.now(),
-                        )
-                    }
-                }
-            }
-
             `when`("endAt is before startAt") {
                 then("should throw ValidationExceptionWithName") {
                     shouldThrow<ValidationExceptionWithName> {
@@ -148,6 +138,52 @@ class MeetingTest :
                             endAt = futureStart.minusHours(1),
                         )
                     }
+                }
+            }
+        }
+
+        given("Meeting.schedule at a fixed now") {
+            fun schedule(startAt: LocalDateTime): Meeting =
+                Meeting.schedule(
+                    now = TEST_NOW,
+                    title = "Standup",
+                    publisher = "U001",
+                    members = setOf("U002"),
+                    reason = "Daily sync",
+                    startAt = startAt,
+                    endAt = TEST_NOW.plusHours(2L),
+                )
+
+            `when`("the start is one nanosecond after now") {
+                val meeting = schedule(startAt = TEST_NOW.plusNanos(1L))
+
+                then("the meeting is created with that start and the given end") {
+                    meeting.startAt shouldBe TEST_NOW.plusNanos(1L)
+                    meeting.endAt shouldBe TEST_NOW.plusHours(2L)
+                }
+            }
+
+            listOf(
+                "equals now" to TEST_NOW,
+                "is one nanosecond before now" to TEST_NOW.minusNanos(1L),
+            ).forEach { (label, startAt) ->
+                `when`("the start $label") {
+                    then("it is rejected on the meeting start time") {
+                        shouldThrow<ValidationExceptionWithName> { schedule(startAt = startAt) }
+                            .details
+                            .map { it.fieldName } shouldBe listOf("meeting start time")
+                    }
+                }
+            }
+        }
+
+        given("a meeting rebuilt from storage whose start has passed") {
+            `when`("it is constructed directly, as the persistence mapping does") {
+                val pastStart = TEST_NOW.minusDays(1L)
+                val meeting = createMeeting(startAt = pastStart, endAt = pastStart.plusHours(1L))
+
+                then("it loads without the future-start check") {
+                    meeting.startAt shouldBe pastStart
                 }
             }
         }

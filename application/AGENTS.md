@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-25 | Updated: 2026-12-09 -->
+<!-- Generated: 2026-08-25 | Updated: 2026-12-22 -->
 
 # application
 
@@ -17,7 +17,7 @@ This is the only module that produces a runnable `bootJar`. It depends on both `
 |------|-------------|
 | `build.gradle.kts` | Spring Boot BOM, Jetty (Tomcat excluded), Actuator with the Micrometer Prometheus registry (`/actuator/prometheus` in `dev`/`prod`), AOP/AspectJ, Spring AI MCP server (declared as its four modules, not the `spring-ai-starter-mcp-server-webmvc` starter, which re-imports `starter-web` and leaks Tomcat past the exclude), Slack Socket Mode client + tyrus, `spring-boot-starter-restclient` (Boot's observed `RestClient.Builder` for the `restRequester` bean), H2 as `testRuntimeOnly` (the specs and testFixtures open `jdbc:h2:mem:` themselves; the boot jar carries no H2, 2026-12-09), `-PjarName=` override for `bootJar` |
 | `src/main/kotlin/dev/notypie/CodeCompanion.kt` | `@SpringBootApplication @ConfigurationPropertiesScan` entry point and `main()` |
-| `Dockerfile` | `eclipse-temurin:25.0.5.1_2-jre-alpine` (stays on the Java 25 line the Gradle toolchain compiles for — `dependabot.yml` ignores major updates of this image after a rebase re-resolved a 25.x bump to 27); copies `build/libs/$JAR_FILE_NAME.jar`, runs `java -XX:MaxRAMPercentage=50.0 -XX:+ExitOnOutOfMemoryError -Dspring.profiles.active=$PROFILE -Duser.timezone=Asia/Seoul -jar /app.jar` (heap = 50% of the k8s memory limit; the Pod's memory request covers heap plus non-heap; the JVM exits on OOM because Boot's liveness state does not reflect one, so the kubelet restarts the Pod instead of leaving it Ready). Runs as root because it binds port 80 (open item in `src/main/resources/k8s/AGENTS.md`). Build context for the deploy workflow |
+| `Dockerfile` | `eclipse-temurin:25.0.5.1_2-jre-alpine` (stays on the Java 25 line the Gradle toolchain compiles for — `dependabot.yml` ignores major updates of this image after a rebase re-resolved a 25.x bump to 27); runs `apk upgrade --no-cache` after the `ARG`s, because the Temurin image lags Alpine's package fixes and the per-deploy build args (`BUILD_DATE`, `VERSION`, `BUILD_NUMBER`, `GIT_REF`) keep a GHA layer cache from replaying an old upgrade (`docs/wiki/decisions.md` #73); copies `build/libs/$JAR_FILE_NAME.jar`, runs `java -XX:MaxRAMPercentage=50.0 -XX:+ExitOnOutOfMemoryError -Dspring.profiles.active=$PROFILE -Duser.timezone=Asia/Seoul -jar /app.jar` (heap = 50% of the k8s memory limit; the Pod's memory request covers heap plus non-heap; the JVM exits on OOM because Boot's liveness state does not reflect one, so the kubelet restarts the Pod instead of leaving it Ready). Runs as root because it binds port 80 (open item in `src/main/resources/k8s/AGENTS.md`). Build context for the deploy workflow |
 
 ## Subdirectories
 | Directory | Purpose |
@@ -96,7 +96,7 @@ This module also consumes `testFixtures(project(":domain"))` and `testFixtures(p
   (standup, meeting reminder, daily agenda, calendar sync) is the shape of four jobs: the scheduler's
   tick wraps each service phase in `containFailure`. Consider it when one tick runs several phases that must fail
   independently; it is not an invariant — unsplit jobs contain failures per step as well.
-- The scheduler pool is sized to 4 in `application.yaml` — Spring's single-thread default would let one
+- The scheduler pool is sized to 5 in `application.yaml` — Spring's single-thread default would let one
   slow job (e.g. the CVE collector's outbound HTTP) starve every other job. The size applies only because
   `SchedulingConfig` declares a `ThreadPoolTaskScheduler`: with virtual threads on, Boot's default is
   `SimpleAsyncTaskScheduler`, which ignores `pool.size` and runs every fixedDelay job on a single thread.

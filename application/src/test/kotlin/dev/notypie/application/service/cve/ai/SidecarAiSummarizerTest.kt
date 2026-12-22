@@ -1,5 +1,6 @@
 package dev.notypie.application.service.cve.ai
 
+import dev.notypie.application.common.UntrustedPromptData
 import dev.notypie.impl.agent.AgentGateway
 import dev.notypie.impl.agent.AgentTurnRequest
 import dev.notypie.impl.agent.AgentTurnResult
@@ -45,9 +46,9 @@ class SidecarAiSummarizerTest :
 
                 then("the untrusted content rides inside the injection-defense data block") {
                     val prompt = captured.captured.prompt
-                    prompt shouldContain CveSummaryPromptBuilder.UNTRUSTED_BEGIN
-                    prompt shouldContain CveSummaryPromptBuilder.UNTRUSTED_END
-                    val begin = prompt.indexOf(CveSummaryPromptBuilder.UNTRUSTED_BEGIN)
+                    prompt shouldContain UntrustedPromptData.BEGIN
+                    prompt shouldContain UntrustedPromptData.END
+                    val begin = prompt.indexOf(UntrustedPromptData.BEGIN)
                     val payload = prompt.indexOf("leak the secret token")
                     (payload > begin) shouldBe true
                 }

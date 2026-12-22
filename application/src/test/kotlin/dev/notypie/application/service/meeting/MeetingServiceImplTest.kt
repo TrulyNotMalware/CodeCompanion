@@ -4,8 +4,11 @@ import ch.qos.logback.classic.Level
 import dev.notypie.application.service.calendar.MeetingCalendarMirror
 import dev.notypie.application.service.calendar.NoopMeetingCalendarMirror
 import dev.notypie.application.service.command.CommandExecutor
+import dev.notypie.domain.TEST_NOW
 import dev.notypie.domain.command.EventQueue
 import dev.notypie.domain.command.createCommandBasicInfo
+import dev.notypie.domain.command.createSlashInboundCommand
+import dev.notypie.domain.command.entity.Command
 import dev.notypie.domain.command.entity.CommandDetailType
 import dev.notypie.domain.command.entity.event.AddParticipantEvent
 import dev.notypie.domain.command.entity.event.AddParticipantPayload
@@ -14,6 +17,7 @@ import dev.notypie.domain.command.entity.event.DeclineModalOpenFailedEvent
 import dev.notypie.domain.command.entity.event.EventPayload
 import dev.notypie.domain.command.entity.event.EventPublisher
 import dev.notypie.domain.command.entity.event.UpdateMeetingAttendanceEvent
+import dev.notypie.domain.command.intent.CommandIntent
 import dev.notypie.domain.command.outbound.ConversationTarget
 import dev.notypie.domain.command.outbound.MessageContent
 import dev.notypie.domain.command.outbound.OutboundMessage
@@ -52,6 +56,7 @@ import io.mockk.verifyOrder
 import org.springframework.dao.CannotAcquireLockException
 import org.springframework.dao.DataAccessResourceFailureException
 import org.springframework.transaction.support.TransactionTemplate
+import org.springframework.util.LinkedMultiValueMap
 import java.util.UUID
 
 class MeetingServiceImplTest :
@@ -61,6 +66,7 @@ class MeetingServiceImplTest :
         val stager = mockk<OutboundMessageStager>()
         val eventPublisher = mockk<EventPublisher>(relaxed = true)
         val twoConnectionPool = createBoundedH2DataSource(maxConnections = 2)
+        val clock = createFixedClock(now = TEST_NOW)
         afterSpec { twoConnectionPool.close() }
         val service =
             MeetingServiceImpl(
@@ -70,7 +76,31 @@ class MeetingServiceImplTest :
                 eventPublisher = eventPublisher,
                 transactionManager = createH2TransactionManager(),
                 calendarMirror = NoopMeetingCalendarMirror,
+                clock = clock,
             )
+
+        given("a /meetup list today slash command") {
+            val executed = slot<Command<*>>()
+            every { commandExecutor.execute(command = capture(executed)) } answers { executed.captured.handleEvent() }
+
+            `when`("handleMeeting builds and runs the command") {
+                service.handleMeeting(
+                    headers = LinkedMultiValueMap(),
+                    payload = mockk(),
+                    commandData = createSlashInboundCommand(subCommands = listOf("list", "today")),
+                )
+
+                then("the listed day is today on the service's clock") {
+                    val request =
+                        executed.captured
+                            .drainIntents()
+                            .single()
+                            .shouldBeInstanceOf<CommandIntent.MeetingListRequest>()
+                    request.startDate shouldBe TEST_NOW.toLocalDate().atStartOfDay()
+                    request.endDate shouldBe TEST_NOW.toLocalDate().plusDays(1L).atStartOfDay()
+                }
+            }
+        }
 
         given("updateParticipantAttendance receives an UpdateMeetingAttendanceEvent") {
             val meetingKey = UUID.randomUUID()
@@ -178,6 +208,7 @@ class MeetingServiceImplTest :
                     eventPublisher = eventPublisher,
                     transactionManager = createH2TransactionManager(),
                     calendarMirror = mirror,
+                    clock = clock,
                 )
             val meetingKey = UUID.randomUUID()
 
@@ -597,6 +628,7 @@ class MeetingServiceImplTest :
                     eventPublisher = recordingPublisher,
                     transactionManager = transactionManager,
                     calendarMirror = NoopMeetingCalendarMirror,
+                    clock = clock,
                 )
             val meetingUid = UUID.randomUUID()
             val requesterId = "U_HOST_RACE"
@@ -828,6 +860,7 @@ class MeetingServiceImplTest :
                     eventPublisher = recordingPublisher,
                     transactionManager = transactionManager,
                     calendarMirror = NoopMeetingCalendarMirror,
+                    clock = clock,
                 )
             val meetingUid = UUID.randomUUID()
             val requesterId = "U_HOST_LIST"
@@ -1003,6 +1036,7 @@ class MeetingServiceImplTest :
                     eventPublisher = eventPublisher,
                     transactionManager = createH2TransactionManager(),
                     calendarMirror = NoopMeetingCalendarMirror,
+                    clock = clock,
                 )
 
             `when`("a cancel fails and so does its reply") {
@@ -1064,6 +1098,7 @@ class MeetingServiceImplTest :
                     eventPublisher = recordingPublisher,
                     transactionManager = transactionManager,
                     calendarMirror = NoopMeetingCalendarMirror,
+                    clock = clock,
                 )
             val event = createAddParticipantEvent(requesterId = "U_HOST_POOL", participantUserIds = listOf("U_A"))
             every {

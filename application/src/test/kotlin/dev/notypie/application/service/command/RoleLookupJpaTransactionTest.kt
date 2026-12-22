@@ -2,8 +2,10 @@ package dev.notypie.application.service.command
 
 import dev.notypie.application.configurations.AppConfig
 import dev.notypie.application.service.interaction.SlackInteractionHandlerImpl
+import dev.notypie.application.service.meeting.createFixedClock
 import dev.notypie.application.service.meeting.createH2DataSource
 import dev.notypie.application.service.mention.SlackMentionEventHandlerImpl
+import dev.notypie.domain.TEST_NOW
 import dev.notypie.domain.TEST_USER_ID
 import dev.notypie.domain.command.authorization.UserRole
 import dev.notypie.domain.command.createMentionInboundCommand
@@ -84,6 +86,7 @@ class RoleLookupJpaTransactionTest :
                 submissionParseObserver = SubmissionParseObserver.NONE,
                 commandRoleResolver = store.resolver,
                 transactionManager = store.transactionManager,
+                clock = createFixedClock(now = TEST_NOW),
             )
         }
 
@@ -92,6 +95,7 @@ class RoleLookupJpaTransactionTest :
                 commandExecutor = executor,
                 commandRoleResolver = store.resolver,
                 transactionManager = store.transactionManager,
+                clock = createFixedClock(now = TEST_NOW),
             )
 
         given("a role lookup that fails in SQL because the role table is missing") {

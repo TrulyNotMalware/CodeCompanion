@@ -73,7 +73,7 @@ validate(className = this.javaClass.simpleName) {
     }
     "meeting participants" of members.size shouldBeLessThanOrEqualTo MAX_PARTICIPANTS
     "meeting title length" of title shouldBeShorterThan MAX_TITLE_LENGTH
-    "meeting start time" of startAt shouldBeAfter LocalDateTime.now()
+    "meeting end time" of endAt shouldBeAfter startAt
     "questions" of questions shouldHaveMinSize MIN_QUESTIONS
     ("weekdays" of weekdays).shouldNotBeEmpty(message = "weekdays must include at least one day")
     ("cutoffOffset" of cutoffOffset).shouldSatisfy("must be positive") { it > Duration.ZERO }

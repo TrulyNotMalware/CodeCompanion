@@ -69,6 +69,10 @@ slack:
       # POLLING + APPLICATION_EVENT keeps the whole relay in-process — no Kafka, no Debezium.
       outbox-reading-strategy: polling
       event-publisher: application_event
+    # AI digest of the standup answers in the summary's thread. Sends the answers to the sidecar's model provider.
+    standup:
+      digest:
+        enabled: ${STANDUP_DIGEST_ENABLED:false}
     # Google Calendar per-user OAuth (/calendar connect). The tunnel URL + /oauth/google/callback is the
     # redirect URI to register in Google Cloud; off unless GOOGLE_CALENDAR_ENABLED=true.
     calendar:

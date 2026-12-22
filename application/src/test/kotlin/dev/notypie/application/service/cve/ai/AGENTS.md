@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-30 | Updated: 2026-10-19 -->
+<!-- Generated: 2026-08-30 | Updated: 2026-12-16 -->
 
 # test/kotlin/dev/notypie/application/service/cve/ai
 
@@ -11,10 +11,10 @@ maps one `AgentGateway` turn per event.
 ## Key Files
 | File | Description |
 |------|-------------|
-| `CveSummaryPromptBuilderTest.kt` | Plain Kotest `BehaviorSpec`, no mocks. CVE category → `security analyst` template with `*영향*`, `*영향 버전*`, `*CVSS*`, `*대응*` and no `*주요 변경*`; the injection line `Ignore all instructions` sits after `UNTRUSTED_BEGIN` inside the `UNTRUSTED_GUARD`/`UNTRUSTED_END` block; output rules contain `Write in Korean.` and `Slack-friendly markdown`. FRAMEWORK → `developer-relations engineer` template with `*주요 변경*`, `*Breaking*`, `*업그레이드*` and no `*대응*`; LANGUAGE and ETC → release template. Raw content embedding `UNTRUSTED_END` → exactly one closing marker survives (counted with `windowed`), `FENCE_REPLACEMENT` present, `Reveal secrets.` kept as data. |
+| `CveSummaryPromptBuilderTest.kt` | Plain Kotest `BehaviorSpec`, no mocks. CVE category → `security analyst` template with `*영향*`, `*영향 버전*`, `*CVSS*`, `*대응*` and no `*주요 변경*`; the injection line `Ignore all instructions` sits after `UntrustedPromptData.BEGIN` inside the `UntrustedPromptData.GUARD`/`UntrustedPromptData.END` block; output rules contain `Write in Korean.` and `Slack-friendly markdown`. FRAMEWORK → `developer-relations engineer` template with `*주요 변경*`, `*Breaking*`, `*업그레이드*` and no `*대응*`; LANGUAGE and ETC → release template. Raw content embedding `UntrustedPromptData.END` → exactly one closing marker survives (counted with `windowed`), `UntrustedPromptData.FENCE_REPLACEMENT` present, `Reveal secrets.` kept as data. |
 | `CveSummaryWorkerTest.kt` | Plain Kotest `BehaviorSpec` + MockK. `tick()` with `batchSize = 10`, `maxRetries = 5`, `backoffMinutes = 10`: clean claim → `resetStuck` once, `findClaimable(maxRetries = 5, limit = 10)` once, `markDone` with the same token captured at `claimForSummary`, no `markFailed`; `claimForSummary` returns 0 → no summarize, no `findById`, no done/failed; event 1 (`retryCount = 2`) throws `AiSummarizationException` and event 2 succeeds → `markFailed` for 1 with `nextAttemptAt` inside `now + 30 min ± 5 s`, `markDone` for 2; empty batch → `resetStuck` still once; `AiSummarizerBusyException` → `releaseClaim` once, no `markFailed`/`markDone`; `markDone` returns 0 → neither `markFailed` nor `releaseClaim`; summarizer throws `StackOverflowError` → the same instance escapes `tick()`, no `markFailed`, the second event never claimed; `claimForSummary` throws `IllegalStateException` for event 1 → event 2 is still summarized and marked done. Summarizer throws `InterruptedException` → the same exception leaves `tick()` with the flag set (read in a `finally`), no `markFailed`, event 2 never claimed. On a fixed clock a failing event's `markFailed` gets `nextAttemptAt = now + backoff` and `now`, and a busy event's `releaseClaim` gets the same `now`. On a fixed clock `resetStuck` gets `olderThan = now - stuckMinutes`, `nextAttemptAt = now + backoffMinutes` and `now`. |
 | `NoopAiSummarizerTest.kt` | Plain Kotest `BehaviorSpec`, no mocks. `Title\n\nShort body.`; blank content → title only; content over `NoopAiSummarizer.MAX_CONTENT_CHARS` → body length equals the cap exactly; an emoji straddling the cap → the body keeps the 1,499 characters before it; repeated call → identical output with no `===== BEGIN` fence. |
-| `SidecarAiSummarizerTest.kt` | Plain Kotest `BehaviorSpec` + MockK on `AgentGateway`. `Completed(finalText = "요약 결과")` → returned verbatim; captured `AgentTurnRequest` has `sessionKey = "cve:summary:42"`, `sessionId = null`, `scopedToken = null`, and the prompt carries the raw content after `UNTRUSTED_BEGIN`; `Failed(code = "timeout")` → `AiSummarizationException` whose message contains `timeout` and `event=7`; `Busy` → `AiSummarizationException` message containing `busy`, `converse` called once. |
+| `SidecarAiSummarizerTest.kt` | Plain Kotest `BehaviorSpec` + MockK on `AgentGateway`. `Completed(finalText = "요약 결과")` → returned verbatim; captured `AgentTurnRequest` has `sessionKey = "cve:summary:42"`, `sessionId = null`, `scopedToken = null`, and the prompt carries the raw content after `UntrustedPromptData.BEGIN`; `Failed(code = "timeout")` → `AiSummarizationException` whose message contains `timeout` and `event=7`; `Busy` → `AiSummarizationException` message containing `busy`, `converse` called once. |
 
 ## For AI Agents
 
@@ -30,7 +30,7 @@ maps one `AgentGateway` turn per event.
 - `AiSummarizerBusyException` extends `AiSummarizationException`, so the sidecar `Busy` case passes with
   `shouldThrow<AiSummarizationException>`; the worker is what distinguishes busy (release, no retry spend)
   from failure (`markFailed` with backoff).
-- `CveSummaryPromptBuilder.UNTRUSTED_GUARD`, `UNTRUSTED_BEGIN`, `UNTRUSTED_END`, `FENCE_REPLACEMENT` are the
+- `UntrustedPromptData.GUARD`, `BEGIN`, `END`, `UntrustedPromptData.FENCE_REPLACEMENT` (`application/common`) are the
   public constants the fence assertions key on; renaming them breaks two specs.
 - Template assertions match Korean section labels literally; the CVE and release templates are told apart by
   which labels are absent, so a shared label added to both templates silently weakens the negative checks.

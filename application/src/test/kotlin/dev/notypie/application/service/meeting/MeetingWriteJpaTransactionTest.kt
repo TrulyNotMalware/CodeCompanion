@@ -70,6 +70,7 @@ class MeetingWriteJpaTransactionTest :
                 eventPublisher = publisher,
                 transactionManager = store.transactionManager,
                 calendarMirror = NoopMeetingCalendarMirror,
+                clock = clock,
             )
 
         fun interaction(action: () -> Unit) {
@@ -182,6 +183,7 @@ class MeetingWriteJpaTransactionTest :
                     eventPublisher = publisher,
                     transactionManager = store.transactionManager,
                     calendarMirror = failingMirror,
+                    clock = clock,
                 )
 
             `when`("the host cancels") {
@@ -262,6 +264,7 @@ class MeetingWriteJpaTransactionTest :
                     eventPublisher = publisher,
                     transactionManager = store.transactionManager,
                     calendarMirror = conflictingOnceMirror,
+                    clock = clock,
                 )
 
             `when`("the host cancels") {
@@ -304,6 +307,7 @@ class MeetingWriteJpaTransactionTest :
                             meetings = calendarStore.meetingRepository,
                             clock = clock,
                         ),
+                    clock = clock,
                 )
             val result = createRequestMeetingContextResult(meeting = createMeeting(publisher = host))
 
@@ -470,6 +474,7 @@ class MeetingWriteJpaTransactionTest :
                     eventPublisher = publisher,
                     transactionManager = store.transactionManager,
                     calendarMirror = NoopMeetingCalendarMirror,
+                    clock = clock,
                 )
 
             `when`("the cancel flushes the entity it loaded before the repair") {

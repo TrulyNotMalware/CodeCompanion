@@ -1,5 +1,6 @@
 package dev.notypie.domain.command.entity
 
+import dev.notypie.domain.TEST_NOW
 import dev.notypie.domain.TEST_USER_ID
 import dev.notypie.domain.command.createSlashInboundCommand
 import dev.notypie.domain.command.dto.response.Status
@@ -13,7 +14,6 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
-import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
 import java.util.UUID
 
@@ -27,6 +27,7 @@ class RequestMeetingCommandTest :
                     RequestMeetingCommand(
                         idempotencyKey = UUID.randomUUID(),
                         commandData = commandData,
+                        now = TEST_NOW,
                     )
 
                 val definition = command.findSubCommandDefinition()
@@ -42,6 +43,7 @@ class RequestMeetingCommandTest :
                     RequestMeetingCommand(
                         idempotencyKey = UUID.randomUUID(),
                         commandData = commandData,
+                        now = TEST_NOW,
                     )
 
                 val definition = command.findSubCommandDefinition()
@@ -57,6 +59,7 @@ class RequestMeetingCommandTest :
                         RequestMeetingCommand(
                             idempotencyKey = UUID.randomUUID(),
                             commandData = createSlashInboundCommand(subCommands = listOf(identifier, "status")),
+                            now = TEST_NOW,
                         )
 
                     then("the lookup still rejects it") {
@@ -90,8 +93,8 @@ class RequestMeetingCommandTest :
                     RequestMeetingCommand(
                         idempotencyKey = UUID.randomUUID(),
                         commandData = commandData,
+                        now = TEST_NOW,
                     )
-                val before = LocalDateTime.now()
                 val result = command.handleEvent()
                 val intents = command.drainIntents()
 
@@ -102,7 +105,7 @@ class RequestMeetingCommandTest :
                     val intent = intents.first().shouldBeInstanceOf<CommandIntent.MeetingListRequest>()
                     intent.publisherId shouldBe TEST_USER_ID
                     ChronoUnit.DAYS.between(intent.startDate, intent.endDate) shouldBe 1L
-                    intent.startDate shouldBe before.toLocalDate().atStartOfDay()
+                    intent.startDate shouldBe TEST_NOW.toLocalDate().atStartOfDay()
                 }
             }
 
@@ -112,6 +115,7 @@ class RequestMeetingCommandTest :
                     RequestMeetingCommand(
                         idempotencyKey = UUID.randomUUID(),
                         commandData = commandData,
+                        now = TEST_NOW,
                     )
                 val result = command.handleEvent()
                 val intents = command.drainIntents()
@@ -136,6 +140,7 @@ class RequestMeetingCommandTest :
                         RequestMeetingCommand(
                             idempotencyKey = UUID.randomUUID(),
                             commandData = createSlashInboundCommand(subCommands = listOf("list", token)),
+                            now = TEST_NOW,
                         )
                     val result = command.handleEvent()
                     val intents = command.drainIntents()
@@ -162,6 +167,7 @@ class RequestMeetingCommandTest :
                 RequestMeetingCommand(
                     idempotencyKey = idempotencyKey,
                     commandData = commandData,
+                    now = TEST_NOW,
                 )
 
             `when`("handleEvent") {

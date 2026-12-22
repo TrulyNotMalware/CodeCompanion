@@ -66,3 +66,13 @@ private fun ActionElementTypes.toStates(isSelected: Boolean = false, selectedVal
 fun selectedApplyButtonStates() = ActionElementTypes.APPLY_BUTTON.toStates(isSelected = true, selectedValue = "apply")
 
 fun selectedRejectButtonStates() = ActionElementTypes.REJECT_BUTTON.toStates(isSelected = true)
+
+fun meetingFormStates(participantIds: List<String>, date: String, time: String): List<States> =
+    listOf(
+        ActionElementTypes.MULTI_USERS_SELECT.toStates(
+            isSelected = true,
+            selectedValue = participantIds.joinToString(separator = ","),
+        ),
+        ActionElementTypes.DATE_PICKER.toStates(isSelected = true, selectedValue = date),
+        ActionElementTypes.TIME_PICKER.toStates(isSelected = true, selectedValue = time),
+    )

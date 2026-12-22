@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-25 | Updated: 2026-12-09 -->
+<!-- Generated: 2026-08-25 | Updated: 2026-12-22 -->
 
 # scripts
 
@@ -110,6 +110,8 @@ runs (`.github/workflows/migration_check.yaml`).
 - Measured 2026-12-09 with the `mariadb` 10.11.14 client and server: a fresh run ends `OK: 29 scripts applied to
   migration_check on top of the baseline, 27 of them twice`; a broken statement, a plain `ADD COLUMN` in a new
   script (second run) and a duplicated number each end in one `FAIL:` line. The `docker exec` form has not run.
+  Re-run 2026-12-22 after main's `V30` was merged in: `OK: 30 scripts applied to … on top of the baseline, 28 of
+  them twice`.
 
 #### All scripts
 - **They must run on macOS's bash 3.2** (`/bin/bash -n` checks the syntax). There an empty `"${arr[@]}"` under
@@ -130,7 +132,8 @@ runs (`.github/workflows/migration_check.yaml`).
 
 ### External
 `bash`, `curl`, `openssl`, `uuidgen`; `mcp-smoke.sh` also needs `perl` with the core `Digest::SHA` module;
-`local-container.sh` also needs `docker`, `nc` and `git`; `verify-migrations.sh` needs only `bash` and a `mariadb`
-client (or `docker` to reach one inside a container).
+`local-container.sh` also needs `docker`, `nc` and `git`, and the Alpine package repository (the image build runs
+`apk upgrade`); `verify-migrations.sh` needs only `bash` and a `mariadb` client (or `docker` to reach one inside a
+container).
 
 <!-- MANUAL: Any manually added notes below this line are preserved on regeneration -->

@@ -14,6 +14,7 @@ import dev.notypie.repository.outbox.OutboundMessagePort
 import dev.notypie.repository.outbox.dto.MessagePublishSuccessEvent
 import dev.notypie.repository.outbox.toChainHead
 import dev.notypie.repository.standup.StandupRepository
+import dev.notypie.repository.standup.UNDELIVERED_SUMMARY_PREFIX
 import dev.notypie.templates.ModalTemplateBuilder
 import dev.notypie.templates.SlackBlockLimits
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -105,7 +106,7 @@ class StandupSummaryService(
                 outboxRepository.save(summaryRow)
                 if (!standupRepository.markSessionSummarized(
                         sessionId = session.sessionId,
-                        messageTs = "outbox:${summaryRow.eventId}",
+                        messageTs = "$UNDELIVERED_SUMMARY_PREFIX${summaryRow.eventId}",
                     )
                 ) {
                     error("Session was already summarized: sessionUid=${session.sessionUid}")
@@ -121,7 +122,7 @@ class StandupSummaryService(
     @EventListener
     fun replaceSummaryMarkerWithSlackTs(event: MessagePublishSuccessEvent) {
         if (event.commandDetailType != CommandDetailType.STANDUP_SUMMARY || event.messageTs.isBlank()) return
-        val marker = "outbox:${event.eventId}"
+        val marker = "$UNDELIVERED_SUMMARY_PREFIX${event.eventId}"
         if (standupRepository.replaceSummaryMessageTs(currentMessageTs = marker, messageTs = event.messageTs)) {
             summaryLog.info { "Standup summary Slack ts recorded: eventId=${event.eventId}" }
         }

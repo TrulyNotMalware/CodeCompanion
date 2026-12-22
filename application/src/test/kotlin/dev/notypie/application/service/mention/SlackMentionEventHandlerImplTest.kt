@@ -6,10 +6,12 @@ import dev.notypie.application.exception.PayloadParseErrorCode
 import dev.notypie.application.exception.UnsupportedSlackCommandTypeException
 import dev.notypie.application.service.command.CommandExecutor
 import dev.notypie.application.service.command.CommandRoleResolver
+import dev.notypie.application.service.meeting.createFixedClock
 import dev.notypie.application.service.meeting.createH2TransactionManager
 import dev.notypie.domain.TEST_APP_ID
 import dev.notypie.domain.TEST_BOT_TOKEN
 import dev.notypie.domain.TEST_CHANNEL_ID
+import dev.notypie.domain.TEST_NOW
 import dev.notypie.domain.TEST_USER_ID
 import dev.notypie.domain.command.SubCommandDefinition
 import dev.notypie.domain.command.authorization.UserRole
@@ -44,6 +46,7 @@ class SlackMentionEventHandlerImplTest :
                 commandExecutor = commandExecutor,
                 commandRoleResolver = commandRoleResolver,
                 transactionManager = createH2TransactionManager(),
+                clock = createFixedClock(now = TEST_NOW),
             )
 
         val testHeaders =
@@ -162,6 +165,7 @@ class SlackMentionEventHandlerImplTest :
                     commandExecutor = executor,
                     commandRoleResolver = roleResolver,
                     transactionManager = createH2TransactionManager(),
+                    clock = createFixedClock(now = TEST_NOW),
                 )
 
             `when`("the mention was posted by this app itself (its own reply echoing the bot mention)") {

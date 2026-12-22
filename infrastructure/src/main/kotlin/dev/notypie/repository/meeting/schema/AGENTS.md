@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-30 | Updated: 2026-10-27 -->
+<!-- Generated: 2026-08-30 | Updated: 2026-12-04 -->
 
 # infrastructure/repository/meeting/schema
 
@@ -26,10 +26,11 @@ change together.
   (`MeetingRepositoryWriteTest` fails without it).
 - **Mutate meeting state through `reschedule` / `cancel` on a managed instance**, never through a bulk JPQL
   `UPDATE` — bulk statements do not bump `@Version`.
-- **`toMeetingDto` hard-codes `reason = ""`**, and `toDomainEntity` defaults `endAt` to `startAt + 1h` and
+- **`toMeetingDto` hard-codes `reason = ""`**, and `toDomainEntity` defaults `endAt` to `startAt + Meeting.DEFAULT_DURATION` (1h) and
   `reason` to `""` when null. Both are lossy on purpose; check the DTO consumer before "fixing" either.
-- **`toDomainEntity` rebuilds a `Meeting` through its constructor**, so domain invariants (future `startAt`,
-  `endAt` after `startAt`) re-run on load. Only `createNewMeeting` calls it; every read path uses
+- **`toDomainEntity` rebuilds a `Meeting` through its constructor**, so the constructor's invariants (`endAt` after
+  `startAt`, the limits) re-run on load. The future-start rule is not one of them: it lives in `Meeting.schedule`
+  (decision #70), so a meeting whose start passed between the form and the save still loads. Only `createNewMeeting` calls it; every read path uses
   `toMeetingDto`. Rows with `end_at <= start_at` from before the reschedule fix are reset by `V21`.
 - **`absent_reason` is stored by enum name with no `length`** (unlike every other enum column in the module);
   `RejectReason` constants must fit the default column and must never be renamed. It is mapped `nullable = false`

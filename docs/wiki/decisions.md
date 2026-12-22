@@ -39,9 +39,24 @@ _type: decision · updated: 2026-12-22_
     것)가 드러나지 않는다. 같은 정리에서 역할 명령의 `RoleManagementContext`를 같은 동작의 `IntentContext`로 합치고, 프로덕션
     호출자가 없던 `EphemeralTextResponseContext`·`DetailErrorAlertContext`와 `MeetingPayload`, `EventQueue`의 미사용 연산,
     `UrlVerificationRequest`를 지우고, 스탠드업 상태 enum 둘을 한 파일로 합쳤다.
-    미팅 폼의 시간 주입(`isFutureTime`, 리뷰 R-18)은 별도 작업이다. 상태: 유지. 근거: `domain/.../common/Validation.kt`,
+    미팅 폼의 시간 주입(`isFutureTime`, 리뷰 R-18)은 별도 작업이다(→ 2026-12-04 결정 #70에서 처리). 상태: 유지. 근거: `domain/.../common/Validation.kt`,
     `ValidationBuilderTest`, `AppMentionContextParserTest`, 2026-12-04 후속 triage(`.omc/handoffs/2026-12-04-followups/TRIAGE.md`
     B-I1·B-I2·B-I3·A-10·P-15b·B-12, git-ignored).
+
+70. **회의 시작 검증과 `/meetup list` 범위의 "지금"은 응용이 컨텍스트 `Clock`에서 읽어 명령으로 넘긴다. 미래 시작 규칙은 생성 팩토리
+    `Meeting.schedule`에만 두고 재수화(`toDomainEntity`)는 건너뛴다 (2026-12-04).** 전에는 `MeetingFormInput.isFutureTime`과
+    `Meeting.init`이 각자 `LocalDateTime.now()`를 읽어, 분 경계 직전에 다음 분을 고르면 앞 검사는 통과하고 수 ms 뒤 `init`이 실패해
+    시각 원문이 든 문구가 나갈 수 있었고(리뷰 B-07), `createNewMeeting`의 `BEFORE_COMMIT` 재수화도 같은 검사를 다시 돌렸다. 이제
+    `SlackInteractionHandlerImpl`·`SlackMentionEventHandlerImpl`·`MeetingServiceImpl`이 `LocalDateTime.now(clock)`을
+    `InteractionCommand`/`RequestMeetingCommand`의 `now`로 넘기고, 파서 → `createContext` → `RequestMeetingContext`가 그 값으로
+    `/meetup list` 범위와 폼 검사를 하며, `MeetingFormInput.toMeeting(now)`가 `Meeting.schedule(now = …)`을 부른다. 생성자는
+    `endAt > startAt` 검증은 유지하되 `startAt > now`는 보지 않으므로 시작이 지난 행도 다시 세워진다 — 시각 규칙을 `init`에 되돌리면 재수화가 다시 깨진다. 컨텍스트의 "*future*" 안내
+    검사는 같은 `now`를 읽어 `Meeting.schedule`과 어긋날 수 없고, 빼면 사용자에게 `meeting start time: must be after …`가 나가므로
+    문구를 위해 남긴다. 멘션 경로는 `now`를 읽지 않지만 `InteractionCommand`를 공유해 함께 받는다. 대안 (b) `Clock`을 명령·컨텍스트에
+    넘기기, (c) 그대로 두기 가운데 사용자가 (a)를 골랐다. 남은 벽시계 읽기: `ApprovalContents.time` 기본값(#85에서 삭제), 이벤트
+    `timestamp`, 폼 모달의 날짜·시간 초기값(`ModalElementBuilder`, 후속). 상태: 유지. 근거: `Meeting.kt`, `RequestMeetingContext.kt`, `MeetingFormInput.kt`, `InteractionCommand.kt`,
+    `MeetingTest`·`MeetingFormSubmissionTest`(고정 `TEST_NOW`의 같음·직후·직전), `MeetingRepositoryImplTest`(지난 시작 행 재수화),
+    `MeetingServiceImplTest`·`SlackInteractionHandlerImplTest`(고정 시계 배선), 2026-12-04 후속 triage R-18·§6-4(git-ignored).
 
 ## 이벤트와 전달
 
@@ -910,6 +925,30 @@ _type: decision · updated: 2026-12-22_
     `ViewSubmissionChannelRoutingRegressionTest`("a rendered approval notice's own buttons and text come back as block_actions"),
     `SlackInteractionRequestParserTest`, `RoutingTokenTest`, `ModalBlockBuilderTest`.
 
+78. **스탠드업 AI 요약은 기존 요약이 전달된 뒤 그 스레드에 따로 올리고, 진행 상태는 전용 레저 `standup_digest`(V30)에 둔다 (2026-12-16).**
+    컷오프 요약은 답변을 나열만 해서 막힌 점과 겹치는 일이 묻힌다. `StandupDigestWorker`가 60초마다 세션 하나를 골라 사이드카에 한 번 묻고,
+    결과를 요약 메시지의 스레드에 올린다. `slack.app.standup.digest.enabled`(기본 `false`)일 때만 빈이 생긴다.
+    - **기존 요약은 이 기능을 모른다.** 요약 트랜잭션에서 할 일을 적지 않고, 워커가 `SUMMARIZED`이고 `summary_message_ts`가 실제 ts인 세션을
+      직접 찾는다. V30이 없거나 사이드카가 죽어도 요약은 그대로 나간다. 기각: 요약 트랜잭션에서 레저 행을 쓰는 안 — 그 INSERT가 실패하면 요약까지
+      롤백된다; `standup_session`에 열을 더하는 안 — 플래그가 꺼진 배포도 마이그레이션을 먼저 적용해야 한다.
+    - **lease 하나로 재시도까지 처리한다.** claim이 `next_attempt_at`을 사이드카 제한 시간 + 60초 뒤로 옮기므로, 실패하거나 죽은 시도는 그 시각이
+      지나면 다시 대상이 된다(모두 3회). 사이드카가 바쁘면 시도를 돌려주고 2분 뒤 다시 묻는다. 재시도와
+      반납은 `attempt_count`를 비교하므로, lease를 잃은 실행이 새 실행의 시도를 건드리지 못한다. 게시는 `completed_at` CAS와 아웃박스 행을 한
+      트랜잭션에 묶어 세션당 한 번이다.
+    - **모델 출력은 전부 이스케이프하고, 답한 멤버의 `@ID`만 멘션으로 되돌린다.** 답변에 섞인 지시로 `<!channel>`이나 팀 밖 사람을 부르지 못한다.
+      입력은 질문·루틴 이름까지 JSON 하나로 만들어 `fenceUntrustedData` 울타리 안에 넣는다 — 평문이면 줄바꿈과 `@ID`를 넣은 답변이 다른 멤버의
+      답변처럼 읽힌다. 턴에는 MCP 토큰을 싣지 않는다.
+    - **대상은 답이 둘 이상이고 컷오프가 24시간 안인 세션이다.** 답이 하나면 요약과 같은 내용이고, 24시간은 아웃박스의 포기 시각과 같다.
+    - 스케줄러 풀은 4에서 5로 늘렸다 — 사이드카 호출이 스레드를 최대 제한 시간(120초)만큼 잡는다.
+    - 한계: 요약의 Slack ts는 아웃박스 행이 성공으로 커밋된 뒤 이벤트로 기록된다. 그 사이에 프로세스가 죽거나 기록이 실패하면 `outbox:` 마커가
+      남아 그 세션의 AI 요약만 빠진다. ts를 아웃박스에 함께 남기면 막을 수 있지만, 모든 메시지가 지나는 테이블에 열을 더할 값은 아니라고 봤다.
+    - 한계: "세션당 한 번"은 아웃박스 행 기준이다. Slack 전송 자체는 다른 메시지와 같은 릴레이의 보장을 따른다.
+    - 한계: 마지막 시도 중에 프로세스가 죽으면 포기 로그 없이 끝난다. 이 턴은 CVE 요약처럼 `agent_turn_history`에 남지 않는다.
+    상태: 유지. 근거: `StandupDigestRepositoryTest`, `StandupDigestWorkerTest`, `StandupDigestPromptTest`, `StandupDigestConfigurationTest`,
+    `service/standup/AGENTS.md`, `repository/standup/AGENTS.md`, V30 헤더. MariaDB 12.3.4 실측(2026-12-16, REPEATABLE-READ,
+    `innodb_snapshot_isolation=ON`): V30 재적용은 Note 1050만, 두 연결의 첫 claim·재시도·완료 경합 각 50회에서 늘 하나만 이기고 오류 없음, 세션 2만 건에서
+    대상 조회는 `idx_standup_session_cutoff` range.
+
 ## 빌드·런타임
 
 19. **`io.spring.dependency-management` 플러그인을 쓰지 않는다.** 이유: BOM 버전(kotlinx-coroutines 등)을
@@ -1022,6 +1061,27 @@ _type: decision · updated: 2026-12-22_
     상태: 유지. 근거: `ShutdownBudgetTest`(실행기 이름 집합·미초기화 단언), `ApplicationContextSmokeTest`의 "the executors are the relay,
     agent-turn and scheduler beans, no default pool" 케이스, `SlackRequestVerificationServletChainTest`(웹 컨텍스트
     기동만), `configurations/AsyncConfig.kt`, 2026-12-04 후속 triage(`.omc/handoffs/2026-12-04-followups/TRIAGE.md` §6-5, git-ignored).
+73. **런타임 이미지는 빌드할 때 `apk upgrade`로 Alpine 패키지 수정판을 받고, 그 줄은 `ARG` 뒤에 둔다 (2026-12-15).**
+    `eclipse-temurin:25.0.5.1_2-jre-alpine`은 Java 25 라인의 최신 태그인데도(`25-jre-alpine`과 digest가 같고 Hub 갱신은 2026-11-20)
+    Alpine 3.24 저장소보다 패키지 11개가 낮았다. Alpine secdb의 `secfixes` 기준으로 openssl 3.5.9-r1은 3.5.9-r2·3.5.10-r0의 CVE
+    7건, expat 2.10.0은 2.11.0-r0의 3건, busybox 1.37.0-r31·zlib 1.3.2-r1은 각 1건이 빠져 있었다. 태그를 올려서는 고칠 수 없으므로
+    Dockerfile이 `RUN apk upgrade --no-cache`를 한다. 배포 워크플로는 `cache-to: type=gha,mode=max`를 쓰므로, 캐시가 동작하면 베이스
+    digest와 명령이 같은 레이어를 재사용해 다시 받지 않는다. `ARG` 뒤의 `RUN`은 범위 안의 빌드 인자가 바뀌면 캐시를 놓치므로, 배포마다
+    바뀌는 `BUILD_DATE`·`VERSION`·`BUILD_NUMBER`·`GIT_REF` 뒤에 두면 매번 다시 받는다(같은 인자는 `CACHED`, `BUILD_DATE`나
+    `GIT_REF` 하나만 바꿔도 재실행 — 로컬 BuildKit으로 확인). 다만 2026-12-04 이후 배포 실행은 모두 캐시 내보내기에서
+    `cache write denied: token has no writable scopes`로 실패해(실행 47286975228·48236969438) 지금은 캐시가 쌓이지 않는다. `ARG` 뒤에
+    두는 것은 캐시가 다시 동작할 때를 위해서다. CI(QEMU arm64)에서의 `apk upgrade`는 배포를 다시 켤 때 처음 검증된다(미확인).
+    대가는 같은 Dockerfile이라도 빌드 시점에 따라 패키지가 달라지고, 이미지 빌드가 Alpine 패키지 저장소에 의존하며, 이미지가 약
+    13MB 커지는 것이다. JVM은 시스템 zlib·openssl을 링크하지 않고 freetype도 JDK에 들어 있는 것을 쓴다(`ldd`, musl만 본다).
+    `libawt_headless`가 `libfontconfig.so.1`을 dlopen하는 경로가 있지만 앱 코드는 AWT·글꼴을 쓰지 않는다. 이 패키지들을 쓰는 것은
+    apk-tools·ssl_client·openssl·coreutils·ca-certificates·fontconfig·freetype·p11-kit이다 — 앱 경로의 노출보다 레지스트리 스캐너
+    경고와 컨테이너 안의 셸 도구를 위한 것이다. 번호: #70~#72는 PR이 없는 두 브랜치(`feature/meeting-clock-now-2026-12`,
+    `claude/eager-goodall-oebw1j`)가 쓰고 있어 건너뛰었다.
+    확인(2026-12-15): 패치한 이미지를 arm64·amd64로 빌드해 운영 프로파일·인메모리 H2·polling relay로 띄웠다. 둘 다
+    `/actuator/health` 200이고 컨테이너 안 `apk list -u`는 0건이다(패치 전 이미지는 같은 프로브에서 200·11건). 두 이미지 모두
+    ERROR 한 줄(`agenda_dispatch`의 MariaDB 전용 `INSERT IGNORE`를 H2가 거부)이 같게 나며 이 변경과 무관하다. 상태: 유지.
+    근거: `application/Dockerfile`, `.github/workflows/deploy_action.yaml`(`cache-from`/`cache-to`), 배포 실행 47286975228·48236969438의
+    로그, secdb.alpinelinux.org의 `v3.24/main.json`.
 
 74. **H2는 테스트 런타임에만 둔다 (2026-12-09).** `infrastructure`가 `runtimeOnly("com.h2database:h2")`로 선언해 H2 jar가
     `application`의 실행 jar(`BOOT-INF/lib`)에 들어갔다. 네 프로파일 모두 MariaDB만 쓰므로 운영 이미지에 쓰이지 않는 JDBC 드라이버와
@@ -1159,6 +1219,19 @@ _type: decision · updated: 2026-12-22_
     근거: `build.gradle.kts`, spring.io/security의 CVE-2026-59411·59378·59409·59408·59413·59412·59407·59373·59372,
     github.com/spring-projects/spring-boot의 v4.1.2…v4.1.3 비교와 v4.2.0 소스, Spring Boot 4.2 Release Notes, Maven Central의
     spring-ai 모듈 POM.
+    보완(2026-12-15): 같은 날 나온 Spring Framework 권고 7건(CVE-2026-59374 High 데이터 바인딩, 59389 multipart, 59390 WebSocket
+    origin, 59391·59392 STOMP, 59393 `Jaxb2Decoder`, 59394 `UrlHandlerFilter`; 7.0.11에서 수정)도 영향 목록에 7.1.0이 없다. 7.1.0과
+    7.0.11은 Maven Central에 같은 시각(2026-11-19 13:55 UTC)에 올라왔다. v7.0.11에만 있고 v7.1.0의 조상이 아닌 커밋은 19개(수정 15개 +
+    스냅샷 전환·의존성·릴리스 4개)다. 수정 15개가 바꾼 `src/main` 파일 23개 중 코드 줄을 더한 19개는 `AbstractNestablePropertyAccessor`·
+    `PropertyAccessorUtils`를 빼면 추가 줄이 v7.1.0에 모두 있다. 줄을 지우기만 한 `AbstractMappingContentNegotiationStrategy`는
+    v7.1.0에서도 지워져 있고, 나머지 셋은 주석만 바꿨다. 범위의 나머지 커밋 60개는 v7.1.0의 조상이다. 빠진 두 파일은 7.1.0이 속성
+    경로 파서를 새로 짜 줄 대조가 안 되므로, 수정 커밋 `4721da88cd`·`6f5c6130bf`의 테스트 경로와 `disallowedFields` 우회를 세 jar에
+    돌렸다: 7.0.10은 막은 필드를 덮어쓰고(대조군), 7.0.11·7.1.0은 모두 막는다(경로 접근은 예외, 바인딩은 예외 또는 무시; 7.1.0의
+    예외는 `InvalidPropertyPathException`). 이 저장소에는 조건이 맞는 권고가 없다: `DataBinder`의 allowed/disallowed 필드를 쓰지
+    않고(59374), 나머지 여섯은 WebFlux 코덱·WebSocket·STOMP 릴레이·`UrlHandlerFilter`가 전제인데 classpath에 `spring-webflux`·
+    `spring-websocket`이 없고 STOMP 릴레이와 `UrlHandlerFilter`를 쓰지 않는다. 근거: spring.io/security의 위 CVE 7건,
+    github.com/spring-projects/spring-framework의 v7.0.10…v7.0.11·v7.1.0…v7.0.11 비교와 v7.1.0 소스, Maven Central의 spring-core POM
+    `Last-Modified`.
 59. **Kafka 클라이언트가 끌고 오는 `snappy-java`에도 `infrastructure`의 `api` 제약으로 하한 1.1.10.12를 건다 (2026-12-03).**
     Boot 4.2.0이 관리하는 kafka-clients 4.4.0은 `org.xerial.snappy:snappy-java` 1.1.10.7을 가져오는데(Boot 4.1.2의 4.2.2도 같다),
     2026-10-27에 공개된 GHSA-gwq9-9ffj-mvrv·GHSA-q233-g92q-qxp6(High)와 GHSA-xqrx-qh46-34m7(Medium)이 1.1.10.8 이하를 덮는다.
@@ -1286,7 +1359,9 @@ _type: decision · updated: 2026-12-22_
     실패하며, 스펙 3건이 통과하고, 컬럼 삭제·매핑 없는 `NOT NULL` 컬럼 추가·유니크 키를 일반 인덱스로 교체·인덱스 이름 변경을
     각각 넣으면 해당 케이스가 실패한다. 확인하지 못한 것: 워크플로 자체(이 브랜치는 push 필터 밖이라 한 번도 돌지 않았다),
     서비스 이미지 `mariadb:12.0.2`에서의 재생, 운영 DB의 실제 베이스 테이블이 baseline과 같은지. 대조가 못 보는 것: 타입·길이·
-    nullable·기본값·FK, 행이 있는 테이블에서의 백필, 배포 대비 적용 순서. 상태: 유지.
+    nullable·기본값·FK, 행이 있는 테이블에서의 백필, 배포 대비 적용 순서.
+    2026-12-22 재실행: main의 `V30`(`standup_digest`, 결정 #78)을 병합한 뒤 같은 서버에서 30개가 적용되고 28개가 두 번
+    적용되며 스펙 3건이 통과한다 — 이 검사가 만들어진 뒤 처음 들어온 스크립트다. 상태: 유지.
     근거: `scripts/verify-migrations.sh`, `scripts/migration-baseline.sql`, `MigratedSchemaValidationTest.kt`,
     `application/src/main/resources/db/migration/AGENTS.md`(Testing Requirements).
 
