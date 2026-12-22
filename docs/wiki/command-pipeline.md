@@ -1,6 +1,6 @@
 # 명령 파이프라인
 
-_type: architecture · updated: 2026-12-04_
+_type: architecture · updated: 2026-12-22_
 
 > Slack 요청은 인프라 경계에서 중립 `InboundCommand`가 되고, 도메인 `Command`/`CommandContext`가 이를 `CommandIntent`와
 > `OutboundMessage`로 바꾸며, 응답은 스테이저 → 아웃박스 → 렌더러를 거쳐 배달 시점에 한 번만 렌더되어 나간다.
@@ -33,7 +33,7 @@ CommandExecutor.drainIntents() ─┬─ CommandIntent ──▶ SlackIntentReso
   공백으로 쪼갠다. `hasCommandStructure`는 "지원하지 않는 형식"과 "빈 명령"을 구분하기 위한 플래그다.
 - 인터랙션 라우팅 토큰은 `idempotencyKey,CommandDetailType,extras...` 문자열이며 버튼 값과 모달
   `private_metadata`에 실려 돌아온다. 파서는 `CommandDetailType.valueOf`로 **fail-fast** 파싱한다. 메시지의 `text`는
-  토큰이 아니라 알림에 보이는 요약(`fallbackText()`)이다(2026-12-09, 결정 #73) — 그 전에 올라간 알림만 `text`에서 extras를
+  토큰이 아니라 알림에 보이는 요약(`fallbackText()`)이다(2026-12-09, 결정 #80) — 그 전에 올라간 알림만 `text`에서 extras를
   되읽는다.
 - `view_submission`에는 채널이 없다. `recoverDeliveryChannel`이 reschedule/add-participant 제출에서만 `private_metadata`의
   채널을 되살리고, 그 외 플로우는 `InboundSubmission`의 명명 필드(`noticeChannel`, `commandChannel`)로 업무 채널을 받는다.

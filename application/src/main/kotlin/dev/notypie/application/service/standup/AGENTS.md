@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-30 | Updated: 2026-12-09 -->
+<!-- Generated: 2026-08-30 | Updated: 2026-12-22 -->
 
 # application/service/standup
 
@@ -35,7 +35,7 @@ is written back onto the session row once the relay has posted it.
   would otherwise get a session whose prompts `sendPendingDispatches` refuses to send (same comparison) and
   whose summary lists every member as unanswered. That day has no session and no summary; the skip is logged
   at DEBUG because it repeats on every tick until midnight in the routine's zone. A trigger that has passed
-  with the cutoff still ahead opens as before, so the late prompt goes out (`docs/wiki/decisions.md` #70).
+  with the cutoff still ahead opens as before, so the late prompt goes out (`docs/wiki/decisions.md` #79).
 - **Failures are contained per routine, per session and per phase, never per `Throwable`.**
   `containFailure` (public `inline`, `infrastructure/.../common/ExceptionBoundary.kt` since 2026-10-15; it was
   `internal` in `StandupSchedulingService.kt`) logs an `Exception` and moves on;

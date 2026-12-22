@@ -1,6 +1,6 @@
 # 기술 결정 기록
 
-_type: decision · updated: 2026-12-09_
+_type: decision · updated: 2026-12-22_
 
 > 근거가 있는 결정과 2024-06부터의 연혁(마일스톤·설계 전환점)·폐기 목록을 남기며, 결정이 뒤집히면 항목을 지우지
 > 말고 상태를 바꾸고 이력을 덧붙인다.
@@ -857,7 +857,7 @@ _type: decision · updated: 2026-12-09_
     `SlackTemplateBuilderClockWiringTest`, `SlackApiEventConstructorTest`, testFixtures `createModalTemplateBuilder`, 2026-12-04 후속
     triage I-04·O-06·G-13.
 
-70. **컷오프가 이미 지난 날에는 스탠드업 세션을 열지 않는다 (2026-12-09).** `openSessionForRoutine`이 `cutoffAt`을 계산한 뒤
+79. **컷오프가 이미 지난 날에는 스탠드업 세션을 열지 않는다 (2026-12-09).** `openSessionForRoutine`이 `cutoffAt`을 계산한 뒤
     `!now.isBefore(cutoffAt)`이면 세션을 만들지 않고 돌아간다. 전에는 오늘 컷오프가 지난 뒤 만든 루틴이나, 컷오프를 넘겨 내려가 있던
     앱이 다음 틱에 세션을 열었다 — `sendPendingDispatches`는 같은 비교로 프롬프트를 보내지 않고(`markDispatchSkipped`),
     `detectCutoffs`가 곧바로 컷오프를 알려 아무도 질문을 받지 못한 채 전원 미응답인 요약이 채널에 올라갔다. 이제 그날은 세션도 요약도
@@ -890,7 +890,7 @@ _type: decision · updated: 2026-12-09_
     상태: 유지. 근거: `CveInsertIgnoreClaimTest`(`cve_delivery` 문장에서 `IGNORE`를 빼면 실패), `JpaAgendaDispatchRepositoryTest`,
     `repository/cve/AGENTS.md`(main·test), `repository/meeting/AGENTS.md`(main·test).
 
-73. **라우팅 토큰은 버튼 값에 싣고, 메시지 `text`는 사람이 읽는 요약으로 쓴다 (2026-12-09).** `chat.postMessage`의 `text`에
+80. **라우팅 토큰은 버튼 값에 싣고, 메시지 `text`는 사람이 읽는 요약으로 쓴다 (2026-12-09).** `chat.postMessage`의 `text`에
     `<idempotencyKey>,<CommandDetailType>[,extras]`를 넣고 block_actions 파서가 `message.text`에서 되읽었다. 그런데 블록이 있는
     메시지의 `text`는 Slack이 알림 미리보기와 블록을 못 그리는 클라이언트에 보여 주는 문자열이다 — 스탠드업 프롬프트는
     `<uuid>,STANDUP_PROMPT,<uuid>,<uuid>`, 회의 승인 요청은 제목이 `%ED%9A%8C…`로 URL 인코딩된 채 보였다. 이제 승인/거절 버튼이

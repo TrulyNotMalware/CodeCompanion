@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-28 | Updated: 2026-12-09 -->
+<!-- Generated: 2026-08-28 | Updated: 2026-12-22 -->
 
 # infrastructure/impl/command
 
@@ -48,7 +48,7 @@ form bodies that `ApplicationMessageDispatcher` sends. `EventPublisher` implemen
   extends the pressed button's own key and type, so text a user influenced cannot choose a route. Remove it once
   no such notice can still be answered — standup prompts expire at their cutoff, meeting approvals when the
   meeting has passed. A rollback past this change breaks the buttons of notices posted after it: the old
-  parser reads their readable text as a token (`docs/wiki/decisions.md` #73).
+  parser reads their readable text as a token (`docs/wiki/decisions.md` #80).
 - **`routingExtras` positions are per detail type** (`SlackInboundMapper.buildSubmission`): `[0]` =
   requester / participant / creator / user id, `[1]` = delivery channel (reschedule, add-participant) or
   notice channel (decline, standup answer) or command channel (standup setup), `[2]` = notice `ts` (decline,
