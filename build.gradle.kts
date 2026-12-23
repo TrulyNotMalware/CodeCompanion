@@ -12,7 +12,7 @@ plugins {
 
 // Dependabot's Gradle parser only reads `extra["x"] = "…"` / `extra.set` declarations, not an `ext {}` block.
 extra["kotestVersion"] = "6.2.7"
-extra["slackSdkVersion"] = "1.56.0"
+extra["slackSdkVersion"] = "1.61.0"
 extra["mockkVersion"] = "1.14.13"
 extra["springMockkVersion"] = "5.0.1"
 extra["springBootVersion"] = "4.2.0"
