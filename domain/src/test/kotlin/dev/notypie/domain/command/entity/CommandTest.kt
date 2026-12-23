@@ -91,8 +91,6 @@ class CommandTest :
                                 subCommand = subCommand,
                                 intents = intents,
                             ) {
-                                override fun parseCommandType() = CommandType.SIMPLE
-
                                 override fun parseCommandDetailType() = CommandDetailType.APPROVAL_REQUEST
 
                                 override fun runCommand() = CommandOutput.empty()
@@ -311,8 +309,6 @@ class CommandTest :
                             subCommand = subCommand,
                             intents = intents,
                         ) {
-                            override fun parseCommandType() = CommandType.SIMPLE
-
                             override fun parseCommandDetailType() = CommandDetailType.SIMPLE_TEXT
 
                             override fun runCommand(): CommandOutput = queueThenThrow()

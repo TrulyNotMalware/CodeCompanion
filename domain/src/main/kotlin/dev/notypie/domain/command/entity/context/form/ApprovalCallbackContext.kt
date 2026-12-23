@@ -6,7 +6,6 @@ import dev.notypie.domain.command.dto.CommandBasicInfo
 import dev.notypie.domain.command.dto.modals.ApprovalContents
 import dev.notypie.domain.command.dto.response.CommandOutput
 import dev.notypie.domain.command.entity.CommandDetailType
-import dev.notypie.domain.command.entity.CommandType
 import dev.notypie.domain.command.entity.context.ReactionContext
 import dev.notypie.domain.command.intent.IntentQueue
 import dev.notypie.domain.command.outbound.ConversationTarget
@@ -34,8 +33,6 @@ internal class ApprovalCallbackContext(
             publisherId = commandBasicInfo.publisherId,
         )
 
-    override fun parseCommandType(): CommandType = CommandType.PIPELINE
-
     override fun parseCommandDetailType(): CommandDetailType = CommandDetailType.APPROVAL_CALLBACK
 
     override fun runCommand(): CommandOutput = handleCommand()
@@ -56,7 +53,6 @@ internal class ApprovalCallbackContext(
         }
         return CommandOutput.success(
             basicInfo = commandBasicInfo,
-            commandType = commandType,
             commandDetailType = commandDetailType,
         )
     }

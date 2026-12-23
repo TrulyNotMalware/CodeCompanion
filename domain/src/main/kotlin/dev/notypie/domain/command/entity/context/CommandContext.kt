@@ -5,7 +5,6 @@ import dev.notypie.domain.command.SubCommandDefinition
 import dev.notypie.domain.command.dto.CommandBasicInfo
 import dev.notypie.domain.command.dto.response.CommandOutput
 import dev.notypie.domain.command.entity.CommandDetailType
-import dev.notypie.domain.command.entity.CommandType
 import dev.notypie.domain.command.intent.CommandIntent
 import dev.notypie.domain.command.intent.IntentQueue
 import dev.notypie.domain.command.outbound.ConversationTarget
@@ -17,10 +16,7 @@ internal abstract class CommandContext<T : SubCommandDefinition>(
     val subCommand: SubCommand<T>,
     val intents: IntentQueue,
 ) {
-    val commandType: CommandType by lazy { parseCommandType() }
     val commandDetailType: CommandDetailType by lazy { parseCommandDetailType() }
-
-    protected abstract fun parseCommandType(): CommandType
 
     protected abstract fun parseCommandDetailType(): CommandDetailType
 

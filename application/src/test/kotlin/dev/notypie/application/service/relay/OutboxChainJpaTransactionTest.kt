@@ -11,7 +11,6 @@ import dev.notypie.domain.command.createCommandBasicInfo
 import dev.notypie.domain.command.dto.CommandBasicInfo
 import dev.notypie.domain.command.dto.response.CommandOutput
 import dev.notypie.domain.command.entity.CommandDetailType
-import dev.notypie.domain.command.entity.CommandType
 import dev.notypie.domain.command.outbound.ConversationTarget
 import dev.notypie.domain.command.outbound.MessageContent
 import dev.notypie.domain.command.outbound.OutboundMessage
@@ -63,7 +62,7 @@ class OutboxChainJpaTransactionTest :
                 )
             }
         val delivered: (SlackEventPayload) -> CommandOutput =
-            { successOutput(payload = it, commandType = CommandType.EXTERNAL_API) }
+            { successOutput(payload = it) }
 
         class Lane(
             port: OutboundMessagePort = codecPort,

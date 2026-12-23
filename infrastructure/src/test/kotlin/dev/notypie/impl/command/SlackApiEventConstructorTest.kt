@@ -283,6 +283,11 @@ class SlackApiEventConstructorTest :
                     payload.publisherId shouldBe commandBasicInfo.publisherId
                 }
 
+                then("the body tells Slack to replace the original message") {
+                    result.payload.shouldBeInstanceOf<ActionEventPayloadContents>().body shouldContain
+                        "\"replace_original\":true"
+                }
+
                 then("idempotencyKey and type match given parameters") {
                     result.idempotencyKey shouldBe idempotencyKey
                     result.type shouldBe CommandDetailType.REPLACE_TEXT

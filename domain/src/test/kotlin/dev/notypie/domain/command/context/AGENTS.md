@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-28 | Updated: 2026-12-04 -->
+<!-- Generated: 2026-08-28 | Updated: 2026-12-09 -->
 
 # domain/command/context (test)
 
@@ -64,7 +64,7 @@ All specs are Kotest `BehaviorSpec`s.
   case exercises.
 - Assertion: `intentQueue.snapshot()` (non-destructive) or `drainSnapshot()` (clears), then
   `filterIsInstance<CommandIntent.X>().single()` or `shouldBeInstanceOf<OutboundMessage.X>()`.
-- Metadata checks (`context.commandType`, `context.commandDetailType`) sit in their own `when`.
+- Metadata checks (`context.commandDetailType`) sit in their own `when`.
 - Fixtures used: `createCommandBasicInfo`, `createIntentQueue`, `createInboundInteraction`,
   `approveAction`, `rejectAction`, `applyButtonField`, `rejectButtonField`, `plainTextField`,
   `datePickerField`, `timePickerField`, `multiUsersField`, `createApprovalContents`,

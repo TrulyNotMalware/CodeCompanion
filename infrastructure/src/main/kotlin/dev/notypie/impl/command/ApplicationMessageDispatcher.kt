@@ -15,7 +15,6 @@ import dev.notypie.common.runCatchingExceptions
 import dev.notypie.domain.command.dto.response.CommandOutput
 import dev.notypie.domain.command.dto.response.Status
 import dev.notypie.domain.command.entity.CommandDetailType
-import dev.notypie.domain.command.entity.CommandType
 import dev.notypie.domain.command.entity.event.DeclineModalOpenFailedEvent
 import dev.notypie.domain.command.entity.event.StandupModalOpenFailedEvent
 import dev.notypie.impl.command.event.ActionEventPayloadContents
@@ -127,7 +126,6 @@ class RateLimitedOutput(
         idempotencyKey = event.idempotencyKey,
         publisherId = event.publisherId,
         channel = event.channel,
-        commandType = CommandType.SIMPLE,
         errorReason = RATE_LIMITED_REASON,
     )
 
@@ -416,7 +414,7 @@ class ApplicationMessageDispatcher(
         return response.fold(
             onSuccess = { apiResponse ->
                 if (apiResponse.isOk) {
-                    successOutput(payload = event, commandType = CommandType.EXTERNAL_API)
+                    successOutput(payload = event)
                 } else {
                     dispatcherLog.warn {
                         "views.open rejected by Slack: error=${apiResponse.error ?: "none"} " +
@@ -523,7 +521,7 @@ class ApplicationMessageDispatcher(
                         event = event,
                         what = "unexpected_body: http_${response.code}: ${body.take(MAX_FAILURE_REASON_CHARS)}",
                     )
-                else -> successOutput(payload = event, commandType = CommandType.RESPONSE)
+                else -> successOutput(payload = event)
             }
         }
     }
@@ -555,12 +553,10 @@ class ApplicationMessageDispatcher(
         result: SlackApiTextResponse,
         event: SlackEventPayload,
         idempotent: Boolean,
-        commandType: CommandType = CommandType.EXTERNAL_API,
     ): CommandOutput {
         if (result.isOk) {
             return successOutput(
                 payload = event,
-                commandType = commandType,
                 messageTs = (result as? ChatPostMessageResponse)?.ts.orEmpty(),
             )
         }

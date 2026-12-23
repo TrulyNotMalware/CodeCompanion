@@ -53,7 +53,6 @@ class SlackApiEventConstructor(
             commandBasicInfo = commandBasicInfo,
             commandDetailType = commandDetailType,
             layout = layout,
-            replaceOriginal = false,
             threadTs = threadTs,
         )
     }
@@ -79,7 +78,6 @@ class SlackApiEventConstructor(
             commandDetailType = commandDetailType,
             commandBasicInfo = commandBasicInfo,
             layout = layout,
-            replaceOriginal = false,
             targetUserId = targetUserId,
         )
     }
@@ -102,7 +100,6 @@ class SlackApiEventConstructor(
             commandBasicInfo = commandBasicInfo,
             commandDetailType = commandDetailType,
             layout = layout,
-            replaceOriginal = false,
         )
     }
 
@@ -123,7 +120,6 @@ class SlackApiEventConstructor(
             commandBasicInfo = commandBasicInfo,
             commandDetailType = commandDetailType,
             layout = layout,
-            replaceOriginal = false,
             targetUserId = targetUserId,
         )
     }
@@ -147,7 +143,6 @@ class SlackApiEventConstructor(
             commandBasicInfo = commandBasicInfo,
             commandDetailType = commandDetailType,
             layout = layout,
-            replaceOriginal = false,
         )
     }
 
@@ -167,7 +162,6 @@ class SlackApiEventConstructor(
             commandBasicInfo = commandBasicInfo,
             commandDetailType = commandDetailType,
             layout = layout,
-            replaceOriginal = false,
         )
     }
 
@@ -435,7 +429,6 @@ class SlackApiEventConstructor(
             commandBasicInfo = commandBasicInfo,
             commandDetailType = CommandDetailType.STANDUP_SUMMARY,
             layout = layout,
-            replaceOriginal = false,
         )
     }
 
@@ -466,7 +459,6 @@ class SlackApiEventConstructor(
                 idempotencyKey = commandBasicInfo.idempotencyKey,
                 publisherId = commandBasicInfo.publisherId,
                 channel = channel,
-                replaceOriginal = false,
                 body = body,
             )
         return payload.toSlackMessageEvent(
@@ -486,7 +478,6 @@ class SlackApiEventConstructor(
             commandBasicInfo = commandBasicInfo,
             commandDetailType = commandDetailType,
             layout = layout,
-            replaceOriginal = true,
             responseUrl = responseUrl,
         )
     }
@@ -495,7 +486,6 @@ class SlackApiEventConstructor(
         commandBasicInfo: CommandBasicInfo,
         commandDetailType: CommandDetailType,
         layout: LayoutBlocks,
-        replaceOriginal: Boolean,
         targetUserId: String? = null,
         threadTs: String? = null,
     ): SendSlackMessageEvent {
@@ -504,7 +494,6 @@ class SlackApiEventConstructor(
             toEventContents(
                 commandBasicInfo = commandBasicInfo,
                 commandDetailType = commandDetailType,
-                replaceOriginal = replaceOriginal,
                 body =
                     extractBodyData(
                         chatPostMessageRequest =
@@ -527,14 +516,12 @@ class SlackApiEventConstructor(
         commandBasicInfo: CommandBasicInfo,
         commandDetailType: CommandDetailType,
         layout: LayoutBlocks,
-        replaceOriginal: Boolean,
         targetUserId: String? = null,
     ): SendSlackMessageEvent {
         val payload =
             toEventContents(
                 commandBasicInfo = commandBasicInfo,
                 commandDetailType = commandDetailType,
-                replaceOriginal = replaceOriginal,
                 body =
                     extractBodyData(
                         chatPostEphemeralRequest =
@@ -556,7 +543,6 @@ class SlackApiEventConstructor(
         commandBasicInfo: CommandBasicInfo,
         commandDetailType: CommandDetailType,
         layout: LayoutBlocks,
-        replaceOriginal: Boolean,
         responseUrl: String,
     ): SendSlackMessageEvent {
         val payload =
@@ -568,7 +554,7 @@ class SlackApiEventConstructor(
                         ActionResponse
                             .builder()
                             .blocks(layout.template)
-                            .replaceOriginal(replaceOriginal)
+                            .replaceOriginal(true)
                             .build(),
                     ),
                 responseUrl = responseUrl,
@@ -606,7 +592,6 @@ class SlackApiEventConstructor(
         commandBasicInfo: CommandBasicInfo,
         commandDetailType: CommandDetailType,
         body: Map<String, String>,
-        replaceOriginal: Boolean,
         messageType: MessageType,
     ) = PostEventPayloadContents(
         apiAppId = commandBasicInfo.appId,
@@ -614,7 +599,6 @@ class SlackApiEventConstructor(
         body = body,
         idempotencyKey = commandBasicInfo.idempotencyKey,
         publisherId = commandBasicInfo.publisherId,
-        replaceOriginal = replaceOriginal,
         channel = commandBasicInfo.channel,
         eventId = UUID.randomUUID(),
         messageType = messageType,

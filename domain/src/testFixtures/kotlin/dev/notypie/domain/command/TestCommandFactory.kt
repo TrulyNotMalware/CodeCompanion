@@ -4,7 +4,6 @@ import dev.notypie.domain.command.dto.CommandBasicInfo
 import dev.notypie.domain.command.dto.response.CommandOutput
 import dev.notypie.domain.command.entity.Command
 import dev.notypie.domain.command.entity.CommandDetailType
-import dev.notypie.domain.command.entity.CommandType
 import dev.notypie.domain.command.entity.context.CommandContext
 import dev.notypie.domain.command.inbound.InboundCommand
 import dev.notypie.domain.command.intent.CommandEffect
@@ -56,8 +55,6 @@ internal class TestContext(
         intents = intents,
         subCommand = SubCommand.empty(),
     ) {
-    override fun parseCommandType(): CommandType = CommandType.SIMPLE
-
     override fun parseCommandDetailType(): CommandDetailType = CommandDetailType.SIMPLE_TEXT
 
     override fun runCommand(): CommandOutput {
@@ -70,7 +67,6 @@ internal class TestContext(
         }
         return CommandOutput.success(
             basicInfo = commandBasicInfo,
-            commandType = commandType,
             commandDetailType = commandDetailType,
         )
     }

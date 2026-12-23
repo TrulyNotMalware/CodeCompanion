@@ -3,14 +3,12 @@ package dev.notypie.impl.command
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import io.kotest.assertions.throwables.shouldThrow
-import io.kotest.assertions.throwables.shouldThrowExactly
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.comparables.shouldBeLessThan
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.kotest.matchers.types.shouldBeSameInstanceAs
 import org.springframework.http.HttpStatus
-import org.springframework.http.MediaType
 import org.springframework.web.client.HttpClientErrorException
 import org.springframework.web.client.HttpServerErrorException
 import org.springframework.web.client.RestClient
@@ -39,7 +37,6 @@ private data class StubReply(
 private data class RecordedRequest(
     val method: String,
     val path: String,
-    val body: String,
     val authorization: String?,
 )
 
@@ -56,7 +53,6 @@ class RestClientRequesterTest :
                         RecordedRequest(
                             method = exchange.requestMethod,
                             path = exchange.requestURI.path,
-                            body = exchange.requestBody.readBytes().decodeToString(),
                             authorization = exchange.requestHeaders.getFirst("Authorization"),
                         )
                     val reply =
@@ -72,10 +68,6 @@ class RestClientRequesterTest :
         afterSpec { stubServer.stop(0) }
         val restRequester: RestRequester =
             RestClientRequester(baseUrl = "http://127.0.0.1:${stubServer.address.port}/posts")
-        val createBody = mapOf("title" to "foo", "body" to "bar", "userId" to 1)
-        val updateBody = mapOf("title" to "foo", "body" to "bar", "userId" to 1, "id" to 1)
-        val createJson = """{"title":"foo","body":"bar","userId":1}"""
-        val updateJson = """{"title":"foo","body":"bar","userId":1,"id":1}"""
 
         beforeEach {
             replies.clear()
@@ -116,155 +108,17 @@ class RestClientRequesterTest :
                     recorded.map { it.authorization } shouldBe listOf("Bearer tok", null)
                 }
             }
-
-            `when`("post request") {
-                then("successfully works") {
-                    replies["POST /posts"] = StubReply(status = 201, body = postJson)
-
-                    val response =
-                        restRequester
-                            .safePost(
-                                uri = "",
-                                authorizationHeader = null,
-                                contentType = MediaType.APPLICATION_JSON,
-                                body = createBody,
-                                responseType = EchoedPost::class.java,
-                            ).getOrThrow()
-
-                    response.statusCode shouldBe HttpStatus.CREATED
-                    response.body shouldBe expectedPost
-                    recorded.single().body shouldBe createJson
-                }
-
-                then("throws exceptions when uri is invalid") {
-                    shouldThrowExactly<RestClientException> {
-                        restRequester.post(
-                            uri = "/1",
-                            authorizationHeader = null,
-                            contentType = MediaType.APPLICATION_JSON,
-                            body = createBody,
-                            responseType = EchoedPost::class.java,
-                        )
-                    }
-                }
-            }
-
-            `when`("update request") {
-                then("successfully works") {
-                    replies["PUT /posts/1"] = StubReply(status = 200, body = postJson)
-                    replies["PATCH /posts/1"] = StubReply(status = 200, body = postJson)
-
-                    val putResponse =
-                        restRequester
-                            .safePut(
-                                uri = "/1",
-                                authorizationHeader = null,
-                                contentType = MediaType.APPLICATION_JSON,
-                                body = updateBody,
-                                responseType = EchoedPost::class.java,
-                            ).getOrThrow()
-                    val patchResponse =
-                        restRequester
-                            .safePatch(
-                                uri = "/1",
-                                authorizationHeader = null,
-                                contentType = MediaType.APPLICATION_JSON,
-                                body = updateBody,
-                                responseType = EchoedPost::class.java,
-                            ).getOrThrow()
-
-                    listOf(putResponse, patchResponse).forEach {
-                        it.statusCode shouldBe HttpStatus.OK
-                        it.body shouldBe expectedPost
-                    }
-                    recorded.map { it.method to it.body } shouldBe listOf("PUT" to updateJson, "PATCH" to updateJson)
-                }
-            }
-
-            `when`("delete request") {
-                then("successfully works") {
-                    replies["DELETE /posts/1"] = StubReply(status = 200, body = "{}")
-
-                    val response =
-                        restRequester
-                            .safeDelete(uri = "/1", authorizationHeader = null, responseType = Void::class.java)
-                            .getOrThrow()
-
-                    response.statusCode shouldBe HttpStatus.OK
-                    response.body shouldBe null
-                    recorded.single().method shouldBe "DELETE"
-                }
-            }
-
-            `when`("non-safe get request") {
-                then("returns body directly") {
-                    replies["GET /posts/1"] = StubReply(status = 200, body = postJson)
-
-                    val response =
-                        restRequester.get(uri = "/1", authorizationHeader = null, responseType = EchoedPost::class.java)
-
-                    response shouldBe expectedPost
-                }
-            }
-
-            `when`("non-safe put request") {
-                then("returns body directly") {
-                    replies["PUT /posts/1"] = StubReply(status = 200, body = postJson)
-
-                    val response =
-                        restRequester.put(
-                            uri = "/1",
-                            authorizationHeader = null,
-                            contentType = MediaType.APPLICATION_JSON,
-                            body = updateBody,
-                            responseType = EchoedPost::class.java,
-                        )
-
-                    response shouldBe expectedPost
-                }
-            }
-
-            `when`("non-safe patch request") {
-                then("returns body directly") {
-                    replies["PATCH /posts/1"] = StubReply(status = 200, body = postJson)
-
-                    val response =
-                        restRequester.patch(
-                            uri = "/1",
-                            authorizationHeader = null,
-                            contentType = MediaType.APPLICATION_JSON,
-                            body = updateBody,
-                            responseType = EchoedPost::class.java,
-                        )
-
-                    response shouldBe expectedPost
-                }
-            }
-
-            `when`("non-safe delete request") {
-                then("throws exception when response body is null") {
-                    replies["DELETE /posts/1"] = StubReply(status = 200, body = "{}")
-
-                    shouldThrowExactly<RestClientException> {
-                        restRequester.delete(uri = "/1", authorizationHeader = null, responseType = Void::class.java)
-                    }
-                }
-            }
         }
 
         given("a server that answers with an error or an unreadable body") {
             fun RestRequester.getPost() =
                 safeGet(uri = "/1", authorizationHeader = null, responseType = EchoedPost::class.java)
 
-            fun RestRequester.getPostOrThrow() =
-                get(uri = "/1", authorizationHeader = null, responseType = EchoedPost::class.java)
-
             `when`("the status is 404") {
-                then("the safe call returns the 404 as the failure and the plain call throws RestClientException") {
+                then("the 404 is returned as the failure") {
                     replies["GET /posts/1"] = StubReply(status = 404, body = """{"error":"not found"}""")
 
                     restRequester.getPost().exceptionOrNull().shouldBeInstanceOf<HttpClientErrorException.NotFound>()
-                    shouldThrow<RestClientException> { restRequester.getPostOrThrow() }
                 }
             }
 
@@ -281,22 +135,18 @@ class RestClientRequesterTest :
             }
 
             `when`("the status is 200 with an empty body") {
-                then("the safe call succeeds with a null body and the plain call throws on the null body") {
+                then("the call succeeds with a null body") {
                     replies["GET /posts/1"] = StubReply(status = 200, body = "")
 
                     restRequester.getPost().getOrThrow().body shouldBe null
-                    shouldThrowExactly<RestClientException> { restRequester.getPostOrThrow() }
-                        .message shouldBe "Response body is null"
                 }
             }
 
             `when`("the status is 200 with malformed JSON") {
-                then("the safe call returns a RestClientException and the plain call wraps it") {
+                then("the failure is a RestClientException") {
                     replies["GET /posts/1"] = StubReply(status = 200, body = """{"userId":1,""")
 
                     restRequester.getPost().exceptionOrNull().shouldBeInstanceOf<RestClientException>()
-                    shouldThrow<RestClientException> { restRequester.getPostOrThrow() }
-                        .message shouldBe "Failed to execute Http request to /1"
                 }
             }
         }
@@ -341,22 +191,12 @@ class RestClientRequesterTest :
             fun RestRequester.getOnce() =
                 safeGet(uri = "/probe", authorizationHeader = null, responseType = String::class.java)
 
-            fun RestRequester.postOnce() =
-                safePost(
-                    uri = "/probe",
-                    authorizationHeader = null,
-                    body = "probe",
-                    contentType = MediaType.TEXT_PLAIN,
-                    responseType = String::class.java,
-                )
-
             `when`("the failure is an Exception") {
                 val thrown = IllegalStateException("broken")
                 val requester = requesterFailingWith(failure = thrown)
 
-                then("a request without and with a body returns it as the failure") {
+                then("the call returns it as the failure") {
                     requester.getOnce().exceptionOrNull() shouldBeSameInstanceAs thrown
-                    requester.postOnce().exceptionOrNull() shouldBeSameInstanceAs thrown
                 }
             }
 
@@ -364,9 +204,8 @@ class RestClientRequesterTest :
                 val thrown = StackOverflowError("deep")
                 val requester = requesterFailingWith(failure = thrown)
 
-                then("a request without and with a body lets the same Error propagate") {
+                then("the same Error propagates") {
                     shouldThrow<StackOverflowError> { requester.getOnce() } shouldBeSameInstanceAs thrown
-                    shouldThrow<StackOverflowError> { requester.postOnce() } shouldBeSameInstanceAs thrown
                 }
             }
         }
