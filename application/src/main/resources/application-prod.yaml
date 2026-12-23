@@ -36,9 +36,6 @@ spring:
       hibernate:
         default_batch_fetch_size: ${HIBERNATE_DEFAULT_BATCH_SIZE}
     generate-ddl: false
-  h2:
-    console:
-      enabled: false
 
   # MCP server for the agent lane's domain tools. `MCP_ENABLED` drives both this switch and
   # `slack.app.mcp.enabled` so the transport and the token pipeline cannot diverge.

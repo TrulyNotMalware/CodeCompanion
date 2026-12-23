@@ -952,6 +952,7 @@ _type: decision · updated: 2026-12-23_
     넣을 것). 상태: 유지. 주의: 루트 `build.gradle.kts`의 `java { toolchain }` / `kotlin { compilerOptions }` 블록은
     `subprojects` 밖이라 세 모듈에 적용되지 않는다(2026-09-22 실측: 모듈 `freeCompilerArgs=[]`, 로컬 데몬 JDK 21로
     컴파일). `subprojects`로 옮기는 작업은 `-Xjsr305=strict` 활성화 파급 때문에 단독 PR로 남겨 둔다(review.md C6). 근거: `build.gradle.kts`, `gradle/wrapper/gradle-wrapper.properties`.
+    **보완(2026-12-09)**: 그 주의는 해소됐다 — 툴체인과 플래그를 `subprojects` 안으로 옮겼다(결정 #75).
 26. **`gradle.properties`는 생성물(git-ignore). 공유 설정은 `gradle-config/` 프리셋을 고친다.** 상태: 유지.
     근거: `gradle-config/README.md`.
 35. **Jackson 버전은 Boot BOM이 아니라 루트 `extra["jacksonVersion"]`(3.3.0 — 2026-12-03, 결정 #61. 3.2.4는 2026-11-05 Dependabot #58, 3.2.3은 2026-10-06 #20의 jackson-core·databind High 권고 GHSA-7hhh-6rmp-j9qf·GHSA-cxp5-3px4-pw24·GHSA-wv8q-qhhj-9h54 수정판)이 정한다.** Boot 4.2.0 BOM은 3.1.8을(2026-12-03 BOM POM 확인)
@@ -1048,6 +1049,28 @@ _type: decision · updated: 2026-12-23_
     ERROR 한 줄(`agenda_dispatch`의 MariaDB 전용 `INSERT IGNORE`를 H2가 거부)이 같게 나며 이 변경과 무관하다. 상태: 유지.
     근거: `application/Dockerfile`, `.github/workflows/deploy_action.yaml`(`cache-from`/`cache-to`), 배포 실행 47286975228·48236969438의
     로그, secdb.alpinelinux.org의 `v3.24/main.json`.
+
+74. **H2는 테스트 런타임에만 둔다 (2026-12-09).** `infrastructure`가 `runtimeOnly("com.h2database:h2")`로 선언해 H2 jar가
+    `application`의 실행 jar(`BOOT-INF/lib`)에 들어갔다. 네 프로파일 모두 MariaDB만 쓰므로 운영 이미지에 쓰이지 않는 JDBC 드라이버와
+    임베디드 DB 엔진이 실려 있었다 — 취약점 스캔 대상이 늘고, datasource URL이 `jdbc:h2:`로 잘못 들어가도 뜨는 구성이었다. 이제
+    `infrastructure`와 `application`이 각각 `testRuntimeOnly`로 선언한다(`application`의 스펙과 testFixtures가 `jdbc:h2:mem:`을
+    직접 쓴다). `application-prod.yaml`·`application-dev.yaml`의 `spring.h2.console.enabled: false`는 대상이 없어져 지웠다
+    (기본값도 `false`). 상태: 유지. 근거: `infrastructure/build.gradle.kts`, `application/build.gradle.kts`,
+    `:application:dependencies --configuration runtimeClasspath`(h2 없음), `bootJar`의 `BOOT-INF/lib`(h2 없음,
+    `mariadb-java-client` 있음), `:infrastructure:test`·`:application:test` 통과.
+75. **툴체인(Adoptium 25)과 컴파일러 플래그는 `subprojects` 안에 둔다 — 세 모듈이 실제로 받는 것만 선언한다(2026-12-09).**
+    루트 프로젝트에 걸려 있던 `java { toolchain }` / `kotlin { compilerOptions }` 블록을 `subprojects`로 옮겼다. 그 전에는
+    소스가 없는 루트 프로젝트만 툴체인과 플래그를 받았고, 세 모듈은 그 플래그 없이 Gradle 데몬 JDK로 컴파일됐다(결정 #25의 주의).
+    옮긴 것은 툴체인과 `-Xjsr305=strict`다. `-java-parameters`는 선언하지 않는다 — Spring Boot 플러그인이 모든 Kotlin 컴파일에
+    이미 켠다. 나머지 둘도 버렸다 — Kotlin 2.4.21 컴파일러가
+    `-Xjvm-default=all`은 "deprecated since Kotlin 2.2.0", `-Xannotation-default-target=param-property`는 "redundant for the
+    current language version 2.4"라고 경고한다. `sourceCompatibility`/`targetCompatibility`와 `jvmToolchain(25)`도 뺐다 —
+    `java.toolchain`이 셋 다 정한다. 이유: 문서가 "적용된다"고 읽히는 설정이 실제로는 아무 모듈에도 닿지 않는 상태가 두 달 넘게
+    열려 있었고, 툴체인이 닿지 않으면 로컬 빌드가 CI(Temurin 25)와 다른 JDK로 컴파일된다. 우려했던 `-Xjsr305=strict` 파급은
+    없었다 — 세 모듈이 오류 0·경고 0으로 컴파일되고 테스트가 전부 통과한다(2026-12-23, Temurin 25에서
+    `./gradlew build --rerun-tasks`).
+    대가: Temurin 25가 없고 foojay 내려받기도 막힌 환경에서는 이제 모듈 컴파일이 실패한다(전에는 루트 `:compileKotlin`만
+    실패했다). 상태: 유지. 근거: `build.gradle.kts`.
 
 ## CI/CD와 공급망
 
@@ -1283,6 +1306,32 @@ _type: decision · updated: 2026-12-23_
     근거: `application/src/main/resources/cdc/docker-compose/{docker-compose.yml,debezium/connect_mariadb.sh}`,
     debezium.io/releases/3.7(Tested versions·Versions), hub.docker.com/r/debezium/connect, quay.io `debezium/connect` 태그 API와
     매니페스트(linux/amd64·arm64, 2026-12-04 조회), 실측 출력(`.omc/handoffs/2026-12-04-followups/dbz/`, git-ignored).
+76. **마이그레이션 스크립트는 CI에서 재생하고 매핑과 이름으로 대조한다 — Flyway도 `ddl-auto: validate`도 쓰지 않는다 (2026-12-09).**
+    `V1`~`V29`는 사람이 적용하고 테스트는 Hibernate가 H2에 만든 스키마만 써서, 스크립트가 MariaDB에서 실행되는지도 매핑과 맞는지도
+    자동으로 확인된 적이 없었다. `Migration check` 워크플로(`.github/workflows/migration_check.yaml`)가 두 단계를 돈다.
+    (1) `scripts/verify-migrations.sh`가 빈 MariaDB에 `scripts/migration-baseline.sql`과 모든 스크립트를 번호순으로 적용하고,
+    `NOT_RERUNNABLE`(V6, V11) 밖의 스크립트는 한 번 더 적용한다. (2) `MigratedSchemaValidationTest`가 그 DB의
+    `INFORMATION_SCHEMA`를 읽어 매핑된 컬럼 누락, 매핑에 없는 필수(`NOT NULL`·기본값 없음) 컬럼, 매핑이 선언한 인덱스·유니크 키의
+    누락·컬럼 불일치·이름 불일치를 잡는다.
+    선택의 이유. **baseline**: 스크립트가 만들지 않는 테이블은 `outbox_message`·`meetings`·`meeting_participants` 셋뿐이고
+    V1·V2·V3·V8·V11·V18~V23이 그것을 고치기만 한다. 스크립트가 처음 들어온 커밋 직전(116755b, 2026-04-08)의 매핑에서 세 테이블을
+    재구성했고, 스크립트가 일을 하도록 두 군데를 맞췄다(`meetings.end_at` 제외, V11이 고치는 `outbox_message.schema_version` 포함).
+    운영 DB의 덤프가 아니다. **Flyway를 들이지 않는 이유**는 그대로다 — 환경마다 수동 적용 위치가 달라 baseline 선언이 먼저
+    필요하다(`db/migration/AGENTS.md`). **`ddl-auto: validate`를 쓰지 않는 이유**: 재생한 스키마에서 Hibernate 7.4.15는
+    `meetings.meeting_uid`("found [char], but expecting [uuid]")에서 멈춘다. 스크립트는 UUID 4개를 `CHAR(36)`/`VARCHAR(36)`, enum
+    15개를 `VARCHAR`, boolean 2개를 `TINYINT(1)`로 두는데 매핑은 `uuid`/`enum`/`bit`를 만든다 — 21개 컬럼이 타입만 다르고 이름은
+    194개 전부 일치한다. 그래서 대조는 이름·인덱스 수준에서 하고 타입·길이·nullable은 사람이 `SHOW CREATE TABLE`로 본다.
+    **Gradle 캐시**: 스펙은 Gradle이 볼 수 없는 DB를 읽으므로 `infrastructure/build.gradle.kts`가 `MIGRATED_SCHEMA_JDBC_URL`이
+    있는 실행을 항상 out-of-date·캐시 불가로 만든다(없으면 스크립트만 바뀐 실행이 빌드 캐시에서 이전 결과를 꺼낸다).
+    확인한 것(2026-12-09, 로컬 MariaDB 10.11.14): 29개 전부 baseline 위에서 적용되고 두 번째 적용은 V6(1060)·V11(1091)만
+    실패하며, 스펙 3건이 통과하고, 컬럼 삭제·매핑 없는 `NOT NULL` 컬럼 추가·유니크 키를 일반 인덱스로 교체·인덱스 이름 변경을
+    각각 넣으면 해당 케이스가 실패한다. 확인하지 못한 것: 운영 DB의 실제 베이스 테이블이 baseline과 같은지. 대조가 못 보는 것: 타입·길이·
+    nullable·기본값·FK, 행이 있는 테이블에서의 백필, 배포 대비 적용 순서.
+    2026-12-22 재실행: main의 `V30`(`standup_digest`, 결정 #78)을 병합한 뒤 같은 서버에서 30개가 적용되고 28개가 두 번
+    적용되며 스펙 3건이 통과한다 — 이 검사가 만들어진 뒤 처음 들어온 스크립트다.
+    2026-12-23에는 `mariadb:12.0.2` 컨테이너에서 `docker exec` 형태로 재생해 같은 결과를 얻었다. 상태: 유지.
+    근거: `scripts/verify-migrations.sh`, `scripts/migration-baseline.sql`, `MigratedSchemaValidationTest.kt`,
+    `application/src/main/resources/db/migration/AGENTS.md`(Testing Requirements).
 
 ## 연혁 — 마일스톤과 전환점
 

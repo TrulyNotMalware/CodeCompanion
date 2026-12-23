@@ -1,10 +1,10 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-28 | Updated: 2026-10-26 -->
+<!-- Generated: 2026-08-28 | Updated: 2026-12-09 -->
 
 # .github/workflows
 
 ## Purpose
-The six GitHub Actions workflows. Triggers, path filters, permissions, and the constraints behind each step are
+The seven GitHub Actions workflows. Triggers, path filters, permissions, and the constraints behind each step are
 documented in `../AGENTS.md`; this file is the per-file index.
 
 ## Key Files
@@ -12,6 +12,7 @@ documented in `../AGENTS.md`; this file is the per-file index.
 |------|-------------|
 | `lint.yaml` | `ktlintCheck` on pushes to `feature/*`, `feat/*`, `features/*`, `dependabot/**` (source-path filtered incl. `gradle/**`, `!**/*.md`) and on every PR into `main` (no path filter); 15-minute timeout, cancels superseded runs |
 | `simple_test_action.yaml` | Same triggers, plus `gradle-config/**` in the push paths; 30-minute timeout, cancels superseded runs; runs `gradle-config/apply.sh ci`, then the changed modules' tests **and their dependants'** via `dorny/paths-filter@v4` (full `test` when Gradle, `gradle-config` or `domain` files change); uploads `build-reports.zip` on failure |
+| `migration_check.yaml` | Same triggers as lint and test; push paths are the migration scripts, `infrastructure/**`, `scripts/verify-migrations.sh`, `scripts/migration-baseline.sql`, the Gradle files and this workflow. `changes` gate (`dorny/paths-filter@v4`, `some-with-excludes`), then a 15-minute `migrations` job with a `mariadb:12.0.2` service container: `scripts/verify-migrations.sh` through `docker exec` (baseline, every `V<n>` script, re-runnable ones twice), then `./gradlew :infrastructure:test --tests '*MigratedSchemaValidationTest'` against the migrated database; uploads `build-reports.zip` on failure; cancels superseded runs |
 | `security_check.yaml` | Push/PR to `main`, weekly, manual: `changes` gate (`dorny/paths-filter@v4`, `some-with-excludes`), CodeQL `java-kotlin` with a manual `./gradlew classes --no-daemon --no-build-cache` compile, Gradle dependency-graph submission (every push to `main`; source-gated on PRs) + dependency review on PRs, gitleaks secret scan with `GITLEAKS_VERSION` pinned (8.25.0+ for `[[allowlists]]`) |
 | `claude-code-review.yml` | Claude Code review on PRs with the `ANTHROPIC_API_KEY` secret; `if` skips Dependabot PRs, whose runs only receive Dependabot secrets |
 | `claude.yml` | `@claude` mention handler for issues, PR comments and reviews, with the `ANTHROPIC_API_KEY` secret |
