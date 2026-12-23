@@ -2,12 +2,14 @@ package dev.notypie.domain.command.context
 
 import dev.notypie.domain.TEST_LIST_HANDLE
 import dev.notypie.domain.command.createAddParticipantSubmission
+import dev.notypie.domain.command.createRemoveParticipantSubmission
 import dev.notypie.domain.command.createRescheduleMeetingSubmission
 import dev.notypie.domain.command.entity.context.form.AddParticipantParsed
 import dev.notypie.domain.command.entity.context.form.CveSubscribeParsed
 import dev.notypie.domain.command.entity.context.form.CveUnsubscribeParsed
 import dev.notypie.domain.command.entity.context.form.DeclineReasonParsed
 import dev.notypie.domain.command.entity.context.form.NoticeTarget
+import dev.notypie.domain.command.entity.context.form.RemoveParticipantParsed
 import dev.notypie.domain.command.entity.context.form.RescheduleMeetingParsed
 import dev.notypie.domain.command.entity.context.form.StandupAnswerParsed
 import dev.notypie.domain.command.entity.context.form.StandupSetupParsed
@@ -81,6 +83,57 @@ class ParsedSubmissionsTest :
                 then("parsing rejects") {
                     AddParticipantParsed.from(raw = raw(uidRaw = "nope"), actorId = ACTOR).shouldBeNull()
                     AddParticipantParsed.from(raw = raw(idsRaw = " , "), actorId = ACTOR).shouldBeNull()
+                }
+            }
+        }
+
+        given("RemoveParticipantParsed.from") {
+            val meetingUid = UUID.randomUUID()
+
+            fun raw(
+                uidRaw: String = meetingUid.toString(),
+                requesterId: String = "U_HOST",
+                idsRaw: String = "U_A,U_B",
+                listHandle: ResponseReplaceHandle? = null,
+            ) = createRemoveParticipantSubmission(
+                meetingUidRaw = uidRaw,
+                requesterId = requesterId,
+                participantUserIdsRaw = idsRaw,
+                listHandle = listHandle,
+            )
+
+            `when`("the raw variant is well-formed") {
+                val parsed = RemoveParticipantParsed.from(raw = raw(idsRaw = " U_A , U_B ,,"), actorId = ACTOR)
+
+                then("ids are trimmed, blanks dropped, requester kept, and no list handle") {
+                    parsed.shouldNotBeNull()
+                    parsed.meetingUid shouldBe meetingUid
+                    parsed.requesterId shouldBe "U_HOST"
+                    parsed.participantUserIds shouldContainExactly listOf("U_A", "U_B")
+                    parsed.listHandle shouldBe null
+                }
+            }
+
+            `when`("the modal carried the list message's reply handle") {
+                val parsed = RemoveParticipantParsed.from(raw = raw(listHandle = LIST_HANDLE), actorId = ACTOR)
+
+                then("it becomes the handle that closes the list") {
+                    parsed.shouldNotBeNull().listHandle shouldBe LIST_HANDLE
+                }
+            }
+
+            `when`("the requester token is blank") {
+                val parsed = RemoveParticipantParsed.from(raw = raw(requesterId = " "), actorId = ACTOR)
+
+                then("the actor becomes the requester") {
+                    parsed.shouldNotBeNull().requesterId shouldBe ACTOR
+                }
+            }
+
+            `when`("the uid is malformed or no participant survives the split") {
+                then("parsing rejects") {
+                    RemoveParticipantParsed.from(raw = raw(uidRaw = "nope"), actorId = ACTOR).shouldBeNull()
+                    RemoveParticipantParsed.from(raw = raw(idsRaw = " , "), actorId = ACTOR).shouldBeNull()
                 }
             }
         }

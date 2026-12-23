@@ -11,6 +11,8 @@ import dev.notypie.domain.command.entity.event.CancelMeetingEvent
 import dev.notypie.domain.command.entity.event.DeclineModalOpenFailedEvent
 import dev.notypie.domain.command.entity.event.EventPublisher
 import dev.notypie.domain.command.entity.event.GetMeetingListEvent
+import dev.notypie.domain.command.entity.event.RemoveParticipantEvent
+import dev.notypie.domain.command.entity.event.RemovedParticipantAnsweredEvent
 import dev.notypie.domain.command.entity.event.UpdateMeetingAttendanceEvent
 import dev.notypie.domain.command.entity.event.publishOne
 import dev.notypie.domain.command.entity.slash.RequestMeetingCommand
@@ -28,6 +30,7 @@ import dev.notypie.domain.meet.entity.Meeting
 import dev.notypie.impl.command.slack.SlashCommandRequestBody
 import dev.notypie.repository.meeting.AddParticipantResult
 import dev.notypie.repository.meeting.MeetingRepository
+import dev.notypie.repository.meeting.RemoveParticipantResult
 import dev.notypie.repository.meeting.isMeetingWriteConflict
 import dev.notypie.templates.escapeMrkdwn
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -42,6 +45,8 @@ import org.springframework.transaction.support.TransactionTemplate
 import org.springframework.util.MultiValueMap
 import java.time.Clock
 import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.UUID
 
 private val log = KotlinLogging.logger {}
 
@@ -104,6 +109,12 @@ class MeetingServiceImpl(
                 userId = payload.participantUserId,
             )
         ) {
+            if (meetingRepository.findMeetingId(idempotencyKey = payload.meetingIdempotencyKey) != null) {
+                throw NotOnMeetingException(
+                    meetingIdempotencyKey = payload.meetingIdempotencyKey,
+                    userId = payload.participantUserId,
+                )
+            }
             error(
                 "No participant row matched meetingIdempotencyKey=${payload.meetingIdempotencyKey} " +
                     "userId=${payload.participantUserId}; refusing to acknowledge an unrecorded decision.",
@@ -114,6 +125,26 @@ class MeetingServiceImpl(
             userId = payload.participantUserId,
             attending = payload.isAttending,
         )
+    }
+
+    @EventListener
+    @Transactional
+    fun onRemovedParticipantAnswered(event: RemovedParticipantAnsweredEvent) {
+        val userId = event.participantUserId
+        val content = MessageContent.Text(headline = null, markdown = "You are no longer on this meeting.")
+        val message =
+            event.noticeHandle?.let { OutboundMessage.ReplaceMessage(handle = it, content = content) }
+                ?: removalDirectMessage(
+                    userId = userId,
+                    content = content,
+                    detailType = CommandDetailType.MEETING_APPROVAL_REQUEST,
+                )
+        outboundStager
+            .stage(
+                message = message,
+                basicInfo =
+                    CommandBasicInfo.forOutbound(publisherId = userId, channel = userId, appId = event.apiAppId),
+            )?.let { eventPublisher.publishOne(event = it) }
     }
 
     @EventListener
@@ -249,6 +280,7 @@ class MeetingServiceImpl(
                                 message = message,
                                 basicInfo = basicInfo,
                                 targetUserId = payload.requesterId,
+                                detailType = event.type,
                             ),
                         listHandle = payload.listHandle,
                         listSummary =
@@ -257,7 +289,12 @@ class MeetingServiceImpl(
                         publisher = eventPublisher,
                     )
                 } else {
-                    publishHostEphemeral(message = message, basicInfo = basicInfo, targetUserId = payload.requesterId)
+                    publishHostEphemeral(
+                        message = message,
+                        basicInfo = basicInfo,
+                        targetUserId = payload.requesterId,
+                        detailType = event.type,
+                    )
                 }
             }.onFailure { exception ->
                 replyTemplate.stageFailureReply(failure = exception) {
@@ -265,6 +302,7 @@ class MeetingServiceImpl(
                         message = "Failed to add participants. Please try again later.",
                         basicInfo = basicInfo,
                         targetUserId = payload.requesterId,
+                        detailType = event.type,
                     )
                 }
                 log.error(exception) {
@@ -326,10 +364,132 @@ class MeetingServiceImpl(
         }
     }
 
-    private fun publishHostEphemeral(message: String, basicInfo: CommandBasicInfo, targetUserId: String) {
+    @EventListener
+    fun removeParticipants(event: RemoveParticipantEvent) {
+        MeetingWriteDeferral.runOrDefer { removeParticipantsNow(event = event) }
+    }
+
+    private fun removeParticipantsNow(event: RemoveParticipantEvent) {
+        val payload = event.payload
+        val basicInfo = payload.responseBasicInfo
+        writeTemplate
+            .executeRetryingOnConflict {
+                val result =
+                    meetingRepository.removeParticipants(
+                        meetingUid = payload.meetingUid,
+                        requesterId = payload.requesterId,
+                        participantUserIds = payload.participantUserIds,
+                    )
+                when (result) {
+                    is RemoveParticipantResult.Removed -> confirmRemoval(result = result, event = event)
+
+                    is RemoveParticipantResult.Refused ->
+                        publishHostEphemeral(
+                            message = removalRefusedMessage(refused = result),
+                            basicInfo = basicInfo,
+                            targetUserId = payload.requesterId,
+                            detailType = event.type,
+                        )
+                }
+            }.onFailure { exception ->
+                replyTemplate.stageFailureReply(failure = exception) {
+                    publishHostEphemeral(
+                        message = "Failed to remove participants. Please try again later.",
+                        basicInfo = basicInfo,
+                        targetUserId = payload.requesterId,
+                        detailType = event.type,
+                    )
+                }
+                log.error(exception) {
+                    "Failed to remove participants meetingUid=${payload.meetingUid} " +
+                        "requesterId=${payload.requesterId} idempotencyKey=${event.idempotencyKey}"
+                }
+            }
+    }
+
+    private fun confirmRemoval(result: RemoveParticipantResult.Removed, event: RemoveParticipantEvent) {
+        val payload = event.payload
+        val basicInfo = payload.responseBasicInfo
+        val meeting = result.meeting
+        val title = meeting.title.escapeMrkdwn()
+        val content =
+            MessageContent.Text(
+                headline = null,
+                markdown = "You were removed from *$title* (${meeting.startAt.format(MEETING_TIMESTAMP_FORMAT)}).",
+            )
+        result.removedUserIds.forEach { userId ->
+            calendarMirror.onAttendanceChanged(
+                meetingIdempotencyKey = meeting.idempotencyKey,
+                userId = userId,
+                attending = false,
+            )
+            outboundStager
+                .stage(
+                    message = removalDirectMessage(userId = userId, content = content, detailType = event.type),
+                    basicInfo =
+                        CommandBasicInfo.forOutbound(publisherId = userId, channel = userId, appId = basicInfo.appId),
+                )?.let { eventPublisher.publishOne(event = it) }
+        }
+        val removed = mentionsOf(userIds = result.removedUserIds)
+        outboundStager.stageHostConfirmation(
+            reply =
+                hostEphemeral(
+                    message = "Removed $removed from the meeting.",
+                    basicInfo = basicInfo,
+                    targetUserId = payload.requesterId,
+                    detailType = event.type,
+                ),
+            listHandle = payload.listHandle,
+            listSummary = "Removed $removed from *$title*.",
+            basicInfo = basicInfo,
+            publisher = eventPublisher,
+        )
+    }
+
+    private fun removalRefusedMessage(refused: RemoveParticipantResult.Refused): String =
+        when (refused) {
+            RemoveParticipantResult.Refused.HOST_ONLY ->
+                "The host can't be removed. Use *Cancel* to call off the meeting."
+
+            RemoveParticipantResult.Refused.NOT_PARTICIPANTS ->
+                "Those people are not on this meeting."
+
+            RemoveParticipantResult.Refused.MEETING_STARTED ->
+                "This meeting has already started, so participants can no longer be removed."
+
+            RemoveParticipantResult.Refused.NOT_AUTHORIZED ->
+                "Meeting was canceled, or you are not the host."
+
+            RemoveParticipantResult.Refused.MEETING_NOT_FOUND ->
+                "That meeting no longer exists."
+        }
+
+    private fun removalDirectMessage(
+        userId: String,
+        content: MessageContent.Text,
+        detailType: CommandDetailType,
+    ): OutboundMessage.ChannelMessage =
+        OutboundMessage.ChannelMessage(
+            target = ConversationTarget(id = userId),
+            content = content,
+            detailType = detailType,
+        )
+
+    private fun publishHostEphemeral(
+        message: String,
+        basicInfo: CommandBasicInfo,
+        targetUserId: String,
+        detailType: CommandDetailType,
+    ) {
         outboundStager
             .stage(
-                message = hostEphemeral(message = message, basicInfo = basicInfo, targetUserId = targetUserId),
+                message =
+                    hostEphemeral(
+                        message = message,
+                        basicInfo = basicInfo,
+                        targetUserId = targetUserId,
+                        detailType = detailType,
+                    ),
                 basicInfo = basicInfo,
             )?.let { eventPublisher.publishOne(event = it) }
     }
@@ -338,12 +498,13 @@ class MeetingServiceImpl(
         message: String,
         basicInfo: CommandBasicInfo,
         targetUserId: String,
+        detailType: CommandDetailType,
     ): OutboundMessage.Ephemeral =
         OutboundMessage.Ephemeral(
             target = ConversationTarget(id = basicInfo.channel),
             recipient = UserRef(id = targetUserId),
             content = MessageContent.Text(headline = null, markdown = message),
-            detailType = CommandDetailType.MEETING_ADD_PARTICIPANT_SUBMIT,
+            detailType = detailType,
         )
 
     @EventListener
@@ -366,6 +527,13 @@ class MeetingServiceImpl(
         outboundStager.stage(message = message, basicInfo = basicInfo)?.let { eventPublisher.publishOne(event = it) }
     }
 }
+
+internal val MEETING_TIMESTAMP_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+
+internal class NotOnMeetingException(
+    meetingIdempotencyKey: UUID,
+    userId: String,
+) : RuntimeException("userId=$userId is not on the meeting meetingIdempotencyKey=$meetingIdempotencyKey")
 
 private fun mentionsOf(userIds: List<String>): String = userIds.joinToString(separator = " ") { "<@$it>" }
 

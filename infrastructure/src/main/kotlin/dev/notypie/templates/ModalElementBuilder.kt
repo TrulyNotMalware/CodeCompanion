@@ -112,6 +112,22 @@ class ModalElementBuilder {
                     .build(),
         )
 
+    fun removeParticipantButtonElement(
+        buttonName: String,
+        interactionPayload: String,
+        actionId: String = MeetingActionIds.REMOVE_PARTICIPANT_ACTION_ID,
+    ): InteractiveObject =
+        toInteractiveObject(
+            state = States(type = ActionElementTypes.APPLY_BUTTON),
+            element =
+                ButtonElement
+                    .builder()
+                    .text(plainTextObject(text = buttonName))
+                    .actionId(actionId)
+                    .value(interactionPayload)
+                    .build(),
+        )
+
     private fun buttonElement(
         buttonName: String,
         interactionPayload: String,

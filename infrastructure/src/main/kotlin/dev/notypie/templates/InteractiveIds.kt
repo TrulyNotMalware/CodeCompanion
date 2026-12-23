@@ -68,6 +68,8 @@ object MeetingActionIds {
     const val RESCHEDULE_ACTION_ID: String = "meeting_reschedule_button"
 
     const val ADD_PARTICIPANT_ACTION_ID: String = "meeting_add_participant_button"
+
+    const val REMOVE_PARTICIPANT_ACTION_ID: String = "meeting_remove_participant_button"
 }
 
 object AddParticipantModalIds {
@@ -75,6 +77,13 @@ object AddParticipantModalIds {
 
     const val USERS_BLOCK_ID: String = InboundFieldKeys.ADD_PARTICIPANT_USERS
     const val USERS_ACTION_ID: String = "add_participant_users_select"
+}
+
+object RemoveParticipantModalIds {
+    const val CALLBACK_ID: String = "remove_participant_modal"
+
+    const val USERS_BLOCK_ID: String = InboundFieldKeys.REMOVE_PARTICIPANT_USERS
+    const val USERS_ACTION_ID: String = "remove_participant_users_select"
 }
 
 object RescheduleMeetingModalIds {

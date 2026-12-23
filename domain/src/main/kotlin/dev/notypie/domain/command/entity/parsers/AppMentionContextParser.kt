@@ -38,7 +38,7 @@ internal class AppMentionContextParser(
 
             *Slash commands*
             • `/meetup` — open the new-meeting form
-            • `/meetup list` — show your upcoming meetings (host-owned rows have *Edit*, *Add participant* and *Cancel* buttons)
+            • `/meetup list` — show your upcoming meetings (host-owned rows have *Edit*, *Add participant*, *Remove participant* and *Cancel* buttons)
             • `/meetup list today|tomorrow|week|month` — filter by window
             • `/calendar connect|disconnect|status` — mirror the meetings you host or accept into your own Google Calendar, unlink it, or check the link
             • `/standup setup` — create a standup routine (modal)

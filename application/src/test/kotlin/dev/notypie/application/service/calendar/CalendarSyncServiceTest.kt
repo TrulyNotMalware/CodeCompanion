@@ -28,6 +28,7 @@ import dev.notypie.repository.meeting.schema.MeetingSchema
 import dev.notypie.schema.createCalendarMeetingView
 import dev.notypie.schema.createMeetingCalendarEvent
 import dev.notypie.schema.createMeetingSchema
+import dev.notypie.schema.createMeetingSchemaWithParticipant
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -1906,6 +1907,53 @@ class CalendarSyncServiceTest :
             then("the follow-up pass deletes that orphan, so Google ends with no event for the canceled meeting") {
                 world.googleEvents shouldBe emptyMap()
                 queueRowsOf(meetingId = meeting.id).shouldBeEmpty()
+            }
+        }
+
+        given("a mirrored participant whom the host removes") {
+            val world = TwoWorkers()
+            val meeting =
+                queueStore.inNewTransaction {
+                    queueStore.jpaMeetingRepository.save(
+                        createMeetingSchemaWithParticipant(
+                            publisherId = host,
+                            participantUserId = guest,
+                            startAt = meetingStart,
+                        ),
+                    )
+                }
+            val hostEventId = mirroredEventIdOf(meetingUid = meeting.meetingUid, slackUserId = host)
+            val guestEventId = mirroredEventIdOf(meetingUid = meeting.meetingUid, slackUserId = guest)
+            queueStore.inNewTransaction {
+                listOf(host, guest).forEach {
+                    queueStore.calendarEventRepository.enqueue(meetingId = meeting.id, slackUserId = it, now = start)
+                }
+            }
+            world.workerA.syncDue()
+            val mirroredBefore = world.googleEvents.keys.toSet()
+
+            queueStore.inNewTransaction {
+                queueStore.meetingRepository.removeParticipants(
+                    meetingUid = meeting.meetingUid,
+                    requesterId = host,
+                    participantUserIds = listOf(guest),
+                )
+                MeetingCalendarMirrorService(
+                    queue = queueStore.calendarEventRepository,
+                    connections = mockk(),
+                    meetings = queueStore.meetingRepository,
+                    clock = world.clock,
+                ).onAttendanceChanged(
+                    meetingIdempotencyKey = meeting.idempotencyKey,
+                    userId = guest,
+                    attending = false,
+                )
+            }
+            world.workerA.syncDue()
+
+            then("the next sync deletes that person's event and keeps the host's") {
+                mirroredBefore shouldBe setOf(hostEventId, guestEventId)
+                world.googleEvents.keys shouldBe setOf(hostEventId)
             }
         }
 

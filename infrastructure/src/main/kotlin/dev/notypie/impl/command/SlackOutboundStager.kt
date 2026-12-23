@@ -106,6 +106,24 @@ class SlackOutboundStager(
                     )
                 }
 
+            is ModalForm.RemoveParticipant ->
+                if (message.handle.raw.isBlank()) {
+                    log.warn {
+                        "Blank triggerId; cannot open remove-participant modal for meetingUid=${form.meetingUid}"
+                    }
+                    null
+                } else {
+                    slackEventBuilder.openRemoveParticipantModalRequest(
+                        commandBasicInfo = basicInfo,
+                        commandDetailType = CommandDetailType.MEETING_REMOVE_PARTICIPANT_REQUEST,
+                        triggerId = message.handle.raw,
+                        meetingUid = form.meetingUid,
+                        requesterId = form.requesterId,
+                        channel = form.channel.id,
+                        listResponseUrl = form.listHandle?.raw.orEmpty(),
+                    )
+                }
+
             is ModalForm.StandupSetup ->
                 if (message.handle.raw.isBlank()) {
                     log.warn { "Blank triggerId; cannot open standup setup modal for creatorId=${form.creatorId}" }

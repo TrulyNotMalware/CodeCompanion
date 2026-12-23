@@ -53,6 +53,15 @@ class MeetingRepositoryWriteTest
                     )
                 }
 
+            fun removeParticipants(meetingUid: UUID, requesterId: String, participantUserIds: List<String>) =
+                inTx {
+                    repositoryImpl.removeParticipants(
+                        meetingUid = meetingUid,
+                        requesterId = requesterId,
+                        participantUserIds = participantUserIds,
+                    )
+                }
+
             fun reschedule(
                 meetingUid: UUID,
                 requesterId: String,
@@ -357,6 +366,136 @@ class MeetingRepositoryWriteTest
                         first.getOrThrow().outcome shouldBe AddParticipantResult.Outcome.ADDED
                         second.exceptionOrNull().shouldBeInstanceOf<ObjectOptimisticLockingFailureException>()
                         reload(meetingUid = meetingUid).participants.size shouldBe 20
+                    }
+                }
+            }
+
+            given("removeParticipants by the host") {
+                fun persistMeetingOf(vararg guests: String, startAt: LocalDateTime = LocalDateTime.now().plusDays(1L)) =
+                    createMeetingSchema(publisherId = "U_HOST", startAt = startAt)
+                        .apply {
+                            guests.forEach { participants.add(createParticipants(meeting = this, userId = it)) }
+                        }.let { jpaMeetingRepository.save(it).meetingUid }
+
+                fun participantsOf(meetingUid: UUID) = reload(meetingUid = meetingUid).participants.map { it.userId }
+
+                `when`("some of the picked ids are on the meeting") {
+                    val meetingUid = persistMeetingOf("U_HOST", "U_A", "U_B", "U_C")
+                    val otherMeetingUid = persistMeetingOf("U_A")
+                    val result =
+                        removeParticipants(
+                            meetingUid = meetingUid,
+                            requesterId = "U_HOST",
+                            participantUserIds = listOf(" U_A ", "U_B", "U_A", "U_STRANGER", "U_HOST"),
+                        )
+
+                    then("exactly those rows are deleted, the host's and the other meeting's stay") {
+                        val removed = result.shouldBeInstanceOf<RemoveParticipantResult.Removed>()
+                        removed.removedUserIds shouldContainExactlyInAnyOrder listOf("U_A", "U_B")
+                        removed.meeting.participants.map { it.userId } shouldContainExactlyInAnyOrder
+                            listOf("U_HOST", "U_C")
+                        participantsOf(meetingUid = meetingUid) shouldContainExactlyInAnyOrder listOf("U_HOST", "U_C")
+                        participantsOf(meetingUid = otherMeetingUid) shouldBe listOf("U_A")
+                    }
+
+                    then("the version moves once, so a concurrent edit conflicts") {
+                        reload(meetingUid = meetingUid).version shouldBe 1L
+                    }
+                }
+
+                `when`("everyone is removed and one of them is added back") {
+                    val meetingUid = persistMeetingOf("U_A", "U_B")
+                    val everyone = listOf("U_A", "U_B")
+                    removeParticipants(
+                        meetingUid = meetingUid,
+                        requesterId = "U_HOST",
+                        participantUserIds = everyone,
+                    )
+                    val afterRemoval = participantsOf(meetingUid = meetingUid)
+                    val resubmitted =
+                        removeParticipants(
+                            meetingUid = meetingUid,
+                            requesterId = "U_HOST",
+                            participantUserIds = everyone,
+                        )
+                    val versionAfterResubmit = reload(meetingUid = meetingUid).version
+                    addParticipants(
+                        meetingUid = meetingUid,
+                        requesterId = "U_HOST",
+                        participantUserIds = listOf("U_A"),
+                    )
+
+                    then("the meeting stays, a resubmit changes nothing and the person can return") {
+                        afterRemoval shouldBe emptyList()
+                        resubmitted shouldBe RemoveParticipantResult.Refused.NOT_PARTICIPANTS
+                        versionAfterResubmit shouldBe 1L
+                        participantsOf(meetingUid = meetingUid) shouldBe listOf("U_A")
+                    }
+                }
+
+                `when`("the request cannot be carried out") {
+                    val meetingUid = persistMeetingOf("U_HOST", "U_A")
+                    val startedUid = persistMeetingOf("U_A", startAt = LocalDateTime.now().minusMinutes(1L))
+                    val canceledUid = persistMeetingOf("U_A").also { cancel(meetingUid = it, requesterId = "U_HOST") }
+
+                    fun refusalOf(uid: UUID, userIds: List<String>, requesterId: String = "U_HOST") =
+                        removeParticipants(
+                            meetingUid = uid,
+                            requesterId = requesterId,
+                            participantUserIds = userIds,
+                        )
+
+                    then("each reason has its own outcome and nothing is written") {
+                        refusalOf(uid = meetingUid, userIds = listOf("U_HOST")) shouldBe
+                            RemoveParticipantResult.Refused.HOST_ONLY
+                        refusalOf(uid = meetingUid, userIds = listOf("U_STRANGER", "U_HOST")) shouldBe
+                            RemoveParticipantResult.Refused.HOST_ONLY
+                        refusalOf(uid = meetingUid, userIds = listOf("U_STRANGER")) shouldBe
+                            RemoveParticipantResult.Refused.NOT_PARTICIPANTS
+                        refusalOf(uid = meetingUid, userIds = listOf("U_A"), requesterId = "U_A") shouldBe
+                            RemoveParticipantResult.Refused.NOT_AUTHORIZED
+                        refusalOf(uid = canceledUid, userIds = listOf("U_A")) shouldBe
+                            RemoveParticipantResult.Refused.NOT_AUTHORIZED
+                        refusalOf(uid = startedUid, userIds = listOf("U_A")) shouldBe
+                            RemoveParticipantResult.Refused.MEETING_STARTED
+                        refusalOf(uid = UUID.randomUUID(), userIds = listOf("U_A")) shouldBe
+                            RemoveParticipantResult.Refused.MEETING_NOT_FOUND
+                        reload(meetingUid = meetingUid).version shouldBe 0L
+                        participantsOf(meetingUid = meetingUid) shouldContainExactlyInAnyOrder listOf("U_HOST", "U_A")
+                    }
+                }
+
+                `when`("a removal and an edit both read the meeting before either writes") {
+                    val meetingUid = persistMeetingOf("U_A")
+                    val (first, second) =
+                        raceAfterBothRead(
+                            meetingUid = meetingUid,
+                            first = {
+                                repositoryImpl.rescheduleMeeting(
+                                    meetingUid = meetingUid,
+                                    requesterId = "U_HOST",
+                                    newStartAt = LocalDateTime.now().plusDays(3L),
+                                    newEndAt = null,
+                                    newTitle = null,
+                                )
+                            },
+                            second = {
+                                repositoryImpl.removeParticipants(
+                                    meetingUid = meetingUid,
+                                    requesterId = "U_HOST",
+                                    participantUserIds = listOf("U_A"),
+                                )
+                            },
+                        )
+
+                    then("the removal fails on the version check, is retryable and its delete is rolled back") {
+                        first.isSuccess shouldBe true
+                        val loss =
+                            second
+                                .exceptionOrNull()
+                                .shouldBeInstanceOf<ObjectOptimisticLockingFailureException>()
+                        loss.isMeetingWriteConflict() shouldBe true
+                        participantsOf(meetingUid = meetingUid) shouldBe listOf("U_A")
                     }
                 }
             }

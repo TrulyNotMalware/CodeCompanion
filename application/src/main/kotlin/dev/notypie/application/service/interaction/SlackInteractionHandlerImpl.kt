@@ -4,14 +4,17 @@ import dev.notypie.application.common.IdempotencyCreator
 import dev.notypie.application.service.command.CommandExecutor
 import dev.notypie.application.service.command.CommandRoleResolver
 import dev.notypie.application.service.meeting.MeetingWriteDeferral
+import dev.notypie.application.service.meeting.NotOnMeetingException
 import dev.notypie.application.service.mention.SlackMentionEventHandlerImpl.Companion.SLACK_APP_NAME
 import dev.notypie.common.jsonMapper
 import dev.notypie.domain.command.entity.Command
 import dev.notypie.domain.command.entity.CommandDetailType
 import dev.notypie.domain.command.entity.InteractionCommand
 import dev.notypie.domain.command.entity.ReplaceTextResponseCommand
+import dev.notypie.domain.command.entity.event.RemovedParticipantAnsweredEvent
 import dev.notypie.domain.command.inbound.InboundCommand
 import dev.notypie.domain.command.inbound.SubmissionParseObserver
+import dev.notypie.domain.command.outbound.ResponseReplaceHandle
 import dev.notypie.domain.meet.entity.RejectReason
 import dev.notypie.impl.command.InteractionPayloadParser
 import dev.notypie.impl.command.ViewOpenDeferral
@@ -21,6 +24,7 @@ import dev.notypie.impl.command.slack.isCanceled
 import dev.notypie.impl.command.slack.isPrimary
 import dev.notypie.impl.command.toInboundCommand
 import dev.notypie.templates.DeclineReasonModalIds
+import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.PlatformTransactionManager
@@ -30,6 +34,8 @@ import org.springframework.util.MultiValueMap
 import java.time.Clock
 import java.time.LocalDateTime
 import java.util.UUID
+
+private val log = KotlinLogging.logger {}
 
 @Service
 class SlackInteractionHandlerImpl(
@@ -60,12 +66,25 @@ class SlackInteractionHandlerImpl(
             return null
         }
         val (_, meetingWrites) =
-            MeetingWriteDeferral.collecting {
-                ViewOpenDeferral.afterBoundary { inInteractionTransaction { execute(command = command) } }
+            try {
+                MeetingWriteDeferral.collecting {
+                    ViewOpenDeferral.afterBoundary { inInteractionTransaction { execute(command = command) } }
+                }
+            } catch (exception: NotOnMeetingException) {
+                log.info { "Answer to a meeting request ignored: ${exception.message}" }
+                applicationEventPublisher.publishEvent(interactionPayload.toRemovedParticipantAnswered())
+                return null
             }
         meetingWrites.forEach { it() }
         return null
     }
+
+    private fun InteractionPayload.toRemovedParticipantAnswered(): RemovedParticipantAnsweredEvent =
+        RemovedParticipantAnsweredEvent(
+            participantUserId = user.id,
+            apiAppId = apiAppId,
+            noticeHandle = responseUrl.takeIf { it.isNotBlank() }?.let { ResponseReplaceHandle(raw = it) },
+        )
 
     private fun <T> inInteractionTransaction(block: () -> T): T {
         val status = transactionManager.getTransaction(INTERACTION_TRANSACTION)

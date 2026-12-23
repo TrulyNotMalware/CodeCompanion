@@ -36,6 +36,8 @@ internal sealed interface NoticeTarget {
     }
 }
 
+private fun parseUserIds(raw: String): List<String> = raw.split(",").map(String::trim).filter(String::isNotBlank)
+
 internal data class AddParticipantParsed(
     val meetingUid: UUID,
     val requesterId: String,
@@ -45,13 +47,29 @@ internal data class AddParticipantParsed(
     companion object {
         fun from(raw: InboundSubmission.AddParticipant, actorId: String): AddParticipantParsed? {
             val meetingUid = raw.meetingUidRaw.toUuidOrNull() ?: return null
-            val participants =
-                raw.participantUserIdsRaw
-                    .split(",")
-                    .map(String::trim)
-                    .filter(String::isNotBlank)
-            return participants.takeIf { it.isNotEmpty() }?.let {
+            return parseUserIds(raw = raw.participantUserIdsRaw).takeIf { it.isNotEmpty() }?.let {
                 AddParticipantParsed(
+                    meetingUid = meetingUid,
+                    requesterId = raw.requesterId.ifBlank { actorId },
+                    participantUserIds = it,
+                    listHandle = raw.listHandle,
+                )
+            }
+        }
+    }
+}
+
+internal data class RemoveParticipantParsed(
+    val meetingUid: UUID,
+    val requesterId: String,
+    val participantUserIds: List<String>,
+    val listHandle: ResponseReplaceHandle?,
+) {
+    companion object {
+        fun from(raw: InboundSubmission.RemoveParticipant, actorId: String): RemoveParticipantParsed? {
+            val meetingUid = raw.meetingUidRaw.toUuidOrNull() ?: return null
+            return parseUserIds(raw = raw.participantUserIdsRaw).takeIf { it.isNotEmpty() }?.let {
+                RemoveParticipantParsed(
                     meetingUid = meetingUid,
                     requesterId = raw.requesterId.ifBlank { actorId },
                     participantUserIds = it,
@@ -205,11 +223,7 @@ internal data class StandupSetupParsed(
                         .split("\n")
                         .map(String::trim)
                         .filter(String::isNotBlank),
-                memberIds =
-                    raw.membersRaw
-                        .split(",")
-                        .map(String::trim)
-                        .filter(String::isNotBlank),
+                memberIds = parseUserIds(raw = raw.membersRaw),
                 weekdays =
                     raw.weekdaysRaw
                         .split(",")

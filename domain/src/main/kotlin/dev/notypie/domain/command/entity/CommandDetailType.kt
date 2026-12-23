@@ -10,6 +10,7 @@ import dev.notypie.domain.command.entity.context.form.AddParticipantContext
 import dev.notypie.domain.command.entity.context.form.ApprovalCallbackContext
 import dev.notypie.domain.command.entity.context.form.CancelMeetingContext
 import dev.notypie.domain.command.entity.context.form.MeetingApprovalResponseContext
+import dev.notypie.domain.command.entity.context.form.RemoveParticipantContext
 import dev.notypie.domain.command.entity.context.form.RequestMeetingContext
 import dev.notypie.domain.command.entity.context.form.RescheduleMeetingContext
 import dev.notypie.domain.command.entity.context.form.StandupFillContext
@@ -35,6 +36,8 @@ enum class CommandDetailType {
     MEETING_RESCHEDULE_SUBMIT,
     MEETING_ADD_PARTICIPANT_REQUEST,
     MEETING_ADD_PARTICIPANT_SUBMIT,
+    MEETING_REMOVE_PARTICIPANT_REQUEST,
+    MEETING_REMOVE_PARTICIPANT_SUBMIT,
     MEETING_REMINDER,
     DAILY_AGENDA,
     CALENDAR_CONNECTION,
@@ -110,6 +113,14 @@ internal fun CommandDetailType.createContext(
             )
         }
 
+        CommandDetailType.MEETING_REMOVE_PARTICIPANT_REQUEST -> {
+            RemoveParticipantContext(
+                commandBasicInfo = commandBasicInfo,
+                subCommand = subCommand,
+                intents = intents,
+            )
+        }
+
         CommandDetailType.STANDUP_PROMPT -> {
             StandupFillContext(
                 commandBasicInfo = commandBasicInfo,
@@ -143,6 +154,7 @@ internal fun CommandDetailType.createContext(
         CommandDetailType.MEETING_DECLINE_REASON,
         CommandDetailType.MEETING_RESCHEDULE_SUBMIT,
         CommandDetailType.MEETING_ADD_PARTICIPANT_SUBMIT,
+        CommandDetailType.MEETING_REMOVE_PARTICIPANT_SUBMIT,
         CommandDetailType.MEETING_REMINDER,
         CommandDetailType.DAILY_AGENDA,
         CommandDetailType.CALENDAR_CONNECTION,

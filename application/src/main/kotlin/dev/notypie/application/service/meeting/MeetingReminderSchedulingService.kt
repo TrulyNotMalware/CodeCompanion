@@ -26,12 +26,9 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.util.UUID
 
 private val log = KotlinLogging.logger {}
-
-private val REMINDER_TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
 
 @Service
 class MeetingReminderSchedulingService(
@@ -234,7 +231,7 @@ internal fun buildReminderDm(
                 headline = "Meeting reminder — $meetingTitle",
                 markdown =
                     "Your meeting *${meetingTitle.escapeMrkdwn()}* starts in $offsetMinutes minutes " +
-                        "(at ${startAt.format(REMINDER_TIME_FORMAT)}).",
+                        "(at ${startAt.format(MEETING_TIMESTAMP_FORMAT)}).",
             ),
         detailType = CommandDetailType.MEETING_REMINDER,
     )

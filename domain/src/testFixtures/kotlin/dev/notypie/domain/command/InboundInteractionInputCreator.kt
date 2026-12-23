@@ -64,6 +64,19 @@ fun createAddParticipantSubmission(
         listHandle = listHandle,
     )
 
+fun createRemoveParticipantSubmission(
+    meetingUidRaw: String = UUID.randomUUID().toString(),
+    requesterId: String = "U_HOST",
+    participantUserIdsRaw: String = "U_A",
+    listHandle: ResponseReplaceHandle? = null,
+): InboundSubmission.RemoveParticipant =
+    InboundSubmission.RemoveParticipant(
+        meetingUidRaw = meetingUidRaw,
+        requesterId = requesterId,
+        participantUserIdsRaw = participantUserIdsRaw,
+        listHandle = listHandle,
+    )
+
 fun createRescheduleMeetingSubmission(
     meetingUidRaw: String = UUID.randomUUID().toString(),
     requesterId: String = "U_HOST",

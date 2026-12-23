@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-25 | Updated: 2026-12-16 -->
+<!-- Generated: 2026-08-25 | Updated: 2026-12-23 -->
 
 # domain/meet
 
@@ -34,7 +34,7 @@ Pure Kotlin: no persistence annotations, no Slack types. JPA schemas mirroring t
   may have started already (decision #70).
 - `Meeting` exposes `participants` only through `memberSnapshot()` / `memberIdSnapshot()` copies —
   never widen that to a mutable reference.
-- **Host-only authorization is *not* enforced here.** Cancel / reschedule / add-participant checks are
+- **Host-only authorization is *not* enforced here.** Cancel / reschedule / add- and remove-participant checks are
   enforced atomically in the repository's `WHERE` clause (`infrastructure/repository/meeting/`), with
   the UI merely hiding the button. Do not duplicate that check as a domain guard — you would create a
   TOCTOU-shaped second source of truth.

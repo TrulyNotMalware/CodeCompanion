@@ -88,6 +88,8 @@ class InteractionCommand(
                             CommandDetailType.MEETING_RESCHEDULE_SUBMIT,
                             CommandDetailType.MEETING_ADD_PARTICIPANT_REQUEST,
                             CommandDetailType.MEETING_ADD_PARTICIPANT_SUBMIT,
+                            CommandDetailType.MEETING_REMOVE_PARTICIPANT_REQUEST,
+                            CommandDetailType.MEETING_REMOVE_PARTICIPANT_SUBMIT,
                             CommandDetailType.MEETING_REMINDER,
                             CommandDetailType.DAILY_AGENDA,
                             CommandDetailType.CALENDAR_CONNECTION,

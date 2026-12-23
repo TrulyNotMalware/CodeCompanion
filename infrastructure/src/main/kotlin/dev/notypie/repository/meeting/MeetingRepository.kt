@@ -34,4 +34,10 @@ interface MeetingRepository {
     ): RescheduleResult
 
     fun addParticipants(meetingUid: UUID, requesterId: String, participantUserIds: List<String>): AddParticipantResult
+
+    fun removeParticipants(
+        meetingUid: UUID,
+        requesterId: String,
+        participantUserIds: List<String>,
+    ): RemoveParticipantResult
 }

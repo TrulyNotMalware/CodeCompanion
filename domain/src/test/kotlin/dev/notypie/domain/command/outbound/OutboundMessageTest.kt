@@ -4,6 +4,7 @@ import dev.notypie.domain.TEST_SLACK_RESPONSE_URL
 import dev.notypie.domain.command.dto.modals.ApprovalContents
 import dev.notypie.domain.command.entity.CommandDetailType
 import dev.notypie.domain.command.entity.context.form.AddParticipantParsed
+import dev.notypie.domain.command.entity.context.form.RemoveParticipantParsed
 import dev.notypie.domain.command.entity.context.form.RescheduleMeetingParsed
 import dev.notypie.domain.command.intent.CommandIntent
 import io.kotest.core.spec.style.BehaviorSpec
@@ -61,6 +62,12 @@ class OutboundMessageTest :
                             channel = channel,
                             listHandle = handle,
                         ),
+                        ModalForm.RemoveParticipant(
+                            meetingUid = meetingUid,
+                            requesterId = requesterId,
+                            channel = channel,
+                            listHandle = handle,
+                        ),
                         CommandIntent.CancelMeeting(
                             meetingUid = meetingUid,
                             requesterId = requesterId,
@@ -81,6 +88,18 @@ class OutboundMessageTest :
                             listHandle = handle,
                         ),
                         AddParticipantParsed(
+                            meetingUid = meetingUid,
+                            requesterId = requesterId,
+                            participantUserIds = listOf("U2"),
+                            listHandle = handle,
+                        ),
+                        CommandIntent.RemoveParticipant(
+                            meetingUid = meetingUid,
+                            requesterId = requesterId,
+                            participantUserIds = listOf("U2"),
+                            listHandle = handle,
+                        ),
+                        RemoveParticipantParsed(
                             meetingUid = meetingUid,
                             requesterId = requesterId,
                             participantUserIds = listOf("U2"),

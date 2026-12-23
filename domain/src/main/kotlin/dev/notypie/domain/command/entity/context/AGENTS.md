@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-30 | Updated: 2026-12-09 -->
+<!-- Generated: 2026-08-30 | Updated: 2026-12-23 -->
 
 # domain/command/entity/context
 
@@ -25,7 +25,7 @@ live in `form/`.
 ## Subdirectories
 | Directory | Purpose |
 |-----------|---------|
-| `form/` | Button- and modal-driven contexts: meeting request/approve/decline/cancel/reschedule/add-participant, standup setup and fill, CVE subscribe/unsubscribe/latest (see `form/AGENTS.md`) |
+| `form/` | Button- and modal-driven contexts: meeting request/approve/decline/cancel/reschedule/add- and remove-participant, standup setup and fill, CVE subscribe/unsubscribe/latest (see `form/AGENTS.md`) |
 
 ## For AI Agents
 

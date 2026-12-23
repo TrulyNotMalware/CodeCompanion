@@ -48,7 +48,11 @@ fun InteractionPayload.toInbound(): InboundInteraction {
 
 private fun InboundSubmission?.carriesListHandle(): Boolean =
     when (this) {
-        is InboundSubmission.RescheduleMeeting, is InboundSubmission.AddParticipant -> true
+        is InboundSubmission.RescheduleMeeting,
+        is InboundSubmission.AddParticipant,
+        is InboundSubmission.RemoveParticipant,
+        -> true
+
         is InboundSubmission.DeclineReason,
         is InboundSubmission.StandupAnswer,
         is InboundSubmission.StandupSetup,
@@ -82,6 +86,14 @@ private fun InteractionPayload.buildSubmission(form: InboundForm): InboundSubmis
                 meetingUidRaw = idempotencyKey,
                 requesterId = routingExtras.getOrNull(0).orEmpty(),
                 participantUserIdsRaw = form.value(key = InboundFieldKeys.ADD_PARTICIPANT_USERS),
+                listHandle = listHandle(),
+            )
+
+        CommandDetailType.MEETING_REMOVE_PARTICIPANT_SUBMIT ->
+            InboundSubmission.RemoveParticipant(
+                meetingUidRaw = idempotencyKey,
+                requesterId = routingExtras.getOrNull(0).orEmpty(),
+                participantUserIdsRaw = form.value(key = InboundFieldKeys.REMOVE_PARTICIPANT_USERS),
                 listHandle = listHandle(),
             )
 

@@ -14,6 +14,8 @@ import dev.notypie.domain.command.entity.context.form.CveUnsubscribeSubmissionCo
 import dev.notypie.domain.command.entity.context.form.DeclineReasonParsed
 import dev.notypie.domain.command.entity.context.form.DeclineReasonSubmissionContext
 import dev.notypie.domain.command.entity.context.form.NoticeTarget
+import dev.notypie.domain.command.entity.context.form.RemoveParticipantParsed
+import dev.notypie.domain.command.entity.context.form.RemoveParticipantSubmissionContext
 import dev.notypie.domain.command.entity.context.form.RescheduleMeetingParsed
 import dev.notypie.domain.command.entity.context.form.RescheduleMeetingSubmissionContext
 import dev.notypie.domain.command.entity.context.form.StandupAnswerParsed
@@ -66,6 +68,36 @@ class SubmissionContextsTest :
                     output.ok shouldBe true
                     output.commandDetailType shouldBe CommandDetailType.MEETING_ADD_PARTICIPANT_SUBMIT
                     val intent = intents.drainSnapshot().filterIsInstance<CommandIntent.AddParticipant>().single()
+                    intent.meetingUid shouldBe meetingUid
+                    intent.requesterId shouldBe "U_HOST"
+                    intent.participantUserIds shouldContainExactly listOf("U_A", "U_B")
+                }
+            }
+        }
+
+        given("RemoveParticipantSubmissionContext with a parsed model") {
+            val meetingUid = UUID.randomUUID()
+            val intents = createIntentQueue()
+            val context =
+                RemoveParticipantSubmissionContext(
+                    commandBasicInfo = createCommandBasicInfo(),
+                    intents = intents,
+                    model =
+                        RemoveParticipantParsed(
+                            meetingUid = meetingUid,
+                            requesterId = "U_HOST",
+                            participantUserIds = listOf("U_A", "U_B"),
+                            listHandle = null,
+                        ),
+                )
+
+            `when`("handleInteraction runs") {
+                val output = context.handleInteraction(interaction = interaction)
+
+                then("it succeeds and emits the RemoveParticipant intent") {
+                    output.ok shouldBe true
+                    output.commandDetailType shouldBe CommandDetailType.MEETING_REMOVE_PARTICIPANT_SUBMIT
+                    val intent = intents.drainSnapshot().filterIsInstance<CommandIntent.RemoveParticipant>().single()
                     intent.meetingUid shouldBe meetingUid
                     intent.requesterId shouldBe "U_HOST"
                     intent.participantUserIds shouldContainExactly listOf("U_A", "U_B")

@@ -531,6 +531,41 @@ class ModalTemplateBuilder(
         return jsonMapper.writeValueAsString(view)
     }
 
+    override fun removeParticipantModalViewJson(
+        meetingUid: UUID,
+        requesterId: String,
+        channel: String,
+        listResponseUrl: String,
+    ): String {
+        val view =
+            modal {
+                callbackId(id = RemoveParticipantModalIds.CALLBACK_ID)
+                privateMetadata(
+                    metadata =
+                        listOfNotNull(
+                            meetingUid.toString(),
+                            CommandDetailType.MEETING_REMOVE_PARTICIPANT_SUBMIT.name,
+                            requesterId,
+                            channel,
+                            listResponseUrl.encodedRoutingTokenOrNull(),
+                        ).joinToString(separator = ","),
+                )
+                title(text = "Remove participants")
+                submit(text = "Remove")
+                close(text = "Cancel")
+                blocks {
+                    input(blockId = RemoveParticipantModalIds.USERS_BLOCK_ID) {
+                        label(text = "Participants to remove")
+                        multiUsersSelect(
+                            actionId = RemoveParticipantModalIds.USERS_ACTION_ID,
+                            placeholder = "Select people",
+                        )
+                    }
+                }
+            }
+        return jsonMapper.writeValueAsString(view)
+    }
+
     override fun standupModalViewJson(
         routineName: String,
         sessionDate: LocalDate,

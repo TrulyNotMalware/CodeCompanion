@@ -30,6 +30,7 @@ import dev.notypie.domain.meet.createCancelMeetingEvent
 import dev.notypie.domain.meet.createGetMeetingListEvent
 import dev.notypie.domain.meet.createMeeting
 import dev.notypie.domain.meet.createMeetingDto
+import dev.notypie.domain.meet.createRemoveParticipantEvent
 import dev.notypie.domain.meet.createRequestMeetingContextResult
 import dev.notypie.domain.meet.createUpdateMeetingAttendanceEvent
 import dev.notypie.domain.meet.entity.RejectReason
@@ -41,6 +42,7 @@ import dev.notypie.logging.eventsAt
 import dev.notypie.repository.createSnapshotIsolationFailure
 import dev.notypie.repository.meeting.AddParticipantResult
 import dev.notypie.repository.meeting.MeetingRepository
+import dev.notypie.repository.meeting.RemoveParticipantResult
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -164,8 +166,16 @@ class MeetingServiceImplTest :
                     meetingRepository.participantExists(meetingIdempotencyKey = meetingKey, userId = participantUserId)
                 } returns false
 
-                then("the listener throws so the enclosing transaction rolls back") {
+                then("an unknown meeting key throws so the enclosing transaction rolls back") {
+                    every { meetingRepository.findMeetingId(idempotencyKey = meetingKey) } returns null
                     shouldThrow<IllegalStateException> {
+                        service.updateParticipantAttendance(event = event)
+                    }
+                }
+
+                then("a known meeting throws the not-on-meeting signal the interaction handler answers") {
+                    every { meetingRepository.findMeetingId(idempotencyKey = meetingKey) } returns 7L
+                    shouldThrow<NotOnMeetingException> {
                         service.updateParticipantAttendance(event = event)
                     }
                 }
@@ -333,6 +343,7 @@ class MeetingServiceImplTest :
                     )
                 } returns
                     false
+                every { repository.findMeetingId(idempotencyKey = meetingKey) } returns null
 
                 then("the listener fails before the mirror hears anything") {
                     shouldThrow<IllegalStateException> {
@@ -610,6 +621,106 @@ class MeetingServiceImplTest :
                     val ephemeral = capturedMessage.captured as OutboundMessage.Ephemeral
                     val body = (ephemeral.content as MessageContent.Text).markdown
                     body shouldBe "Meeting was canceled, or you are not the host."
+                }
+            }
+        }
+
+        given("removeParticipants receives a RemoveParticipantEvent") {
+            val transactionManager = createH2TransactionManager()
+            val recordingPublisher = CommitRecordingEventPublisher()
+            val repository = mockk<MeetingRepository>()
+            val mirror = mockk<MeetingCalendarMirror>(relaxed = true)
+            val removingService =
+                MeetingServiceImpl(
+                    meetingRepository = repository,
+                    commandExecutor = commandExecutor,
+                    outboundStager = createSlackOutboundStager(),
+                    eventPublisher = recordingPublisher,
+                    transactionManager = transactionManager,
+                    calendarMirror = mirror,
+                    clock = clock,
+                )
+            val event =
+                createRemoveParticipantEvent(
+                    requesterId = "U_HOST",
+                    participantUserIds = listOf("U_A"),
+                    listHandle = ResponseReplaceHandle(raw = "https://hooks.slack.test/list"),
+                )
+
+            fun stubRemoval() =
+                every {
+                    repository.removeParticipants(
+                        meetingUid = event.payload.meetingUid,
+                        requesterId = "U_HOST",
+                        participantUserIds = listOf("U_A"),
+                    )
+                }
+
+            fun remove() {
+                recordingPublisher.committedMessages.clear()
+                TransactionTemplate(transactionManager).executeWithoutResult {
+                    removingService.removeParticipants(event = event)
+                }
+            }
+
+            `when`("the repository refuses") {
+                val replies =
+                    RemoveParticipantResult.Refused.entries.associateWith { refused ->
+                        stubRemoval() returns refused
+                        remove()
+                        recordingPublisher.committedMessages.toList()
+                    }
+
+                then("the host reads why in an ephemeral, the list stays and nobody else hears of it") {
+                    replies.mapValues { (_, messages) ->
+                        val reply = messages.single().shouldBeInstanceOf<OutboundMessage.Ephemeral>()
+                        reply.recipient shouldBe UserRef(id = "U_HOST")
+                        reply.detailType shouldBe CommandDetailType.MEETING_REMOVE_PARTICIPANT_SUBMIT
+                        (reply.content as MessageContent.Text).markdown
+                    } shouldBe
+                        mapOf(
+                            RemoveParticipantResult.Refused.HOST_ONLY to
+                                "The host can't be removed. Use *Cancel* to call off the meeting.",
+                            RemoveParticipantResult.Refused.NOT_PARTICIPANTS to
+                                "Those people are not on this meeting.",
+                            RemoveParticipantResult.Refused.MEETING_STARTED to
+                                "This meeting has already started, so participants can no longer be removed.",
+                            RemoveParticipantResult.Refused.NOT_AUTHORIZED to
+                                "Meeting was canceled, or you are not the host.",
+                            RemoveParticipantResult.Refused.MEETING_NOT_FOUND to
+                                "That meeting no longer exists.",
+                        )
+                    verify(exactly = 0) {
+                        mirror.onAttendanceChanged(meetingIdempotencyKey = any(), userId = any(), attending = any())
+                    }
+                }
+            }
+
+            `when`("the write conflicts once and the retry wins") {
+                stubRemoval() answers {
+                    transactionManager.failInsideParticipatingTx(exception = createMeetingVersionConflict())
+                } andThenAnswer {
+                    RemoveParticipantResult.Removed(
+                        meeting = createMeetingDto(creator = "U_HOST", title = "Sync"),
+                        removedUserIds = listOf("U_A"),
+                    )
+                }
+                remove()
+
+                then("the removed person's notice and the list replacement commit once") {
+                    recordingPublisher.committedMessages.map { it::class } shouldBe
+                        listOf(OutboundMessage.ChannelMessage::class, OutboundMessage.ReplaceMessage::class)
+                }
+            }
+
+            `when`("the write fails") {
+                stubRemoval() throws DataAccessResourceFailureException("connection lost")
+                remove()
+
+                then("the list stays and the host is asked to try again") {
+                    recordingPublisher.committedMessages.size shouldBe 1
+                    recordingPublisher.committedEphemeralMarkdowns shouldBe
+                        listOf("Failed to remove participants. Please try again later.")
                 }
             }
         }

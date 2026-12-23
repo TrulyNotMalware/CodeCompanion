@@ -26,7 +26,6 @@ import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
 import java.time.Clock
 import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 
 private val log = KotlinLogging.logger {}
@@ -122,7 +121,7 @@ class MeetingRescheduleService(
                 publishEphemeral(
                     message =
                         "The meeting is already scheduled for " +
-                            "${payload.newStartAt.format(RESCHEDULE_TIMESTAMP_FORMAT)}. Nothing was changed.",
+                            "${payload.newStartAt.format(MEETING_TIMESTAMP_FORMAT)}. Nothing was changed.",
                     basicInfo = basicInfo,
                     targetUserId = payload.requesterId,
                 )
@@ -169,7 +168,7 @@ class MeetingRescheduleService(
         meeting.startAt != previous.startAt || meeting.endAt != previous.endAt
 
     private fun MeetingDto.formattedTimeRange(): String =
-        listOfNotNull(startAt, endAt).joinToString(separator = " ~ ") { it.format(RESCHEDULE_TIMESTAMP_FORMAT) }
+        listOfNotNull(startAt, endAt).joinToString(separator = " ~ ") { it.format(MEETING_TIMESTAMP_FORMAT) }
 
     private fun notifyParticipantsByDm(
         meeting: MeetingDto,
@@ -216,9 +215,4 @@ class MeetingRescheduleService(
             content = MessageContent.Text(headline = null, markdown = message),
             detailType = CommandDetailType.MEETING_RESCHEDULE_SUBMIT,
         )
-
-    companion object {
-        private val RESCHEDULE_TIMESTAMP_FORMAT: DateTimeFormatter =
-            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
-    }
 }

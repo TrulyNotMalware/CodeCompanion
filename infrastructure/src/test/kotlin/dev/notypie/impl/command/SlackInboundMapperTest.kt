@@ -70,9 +70,15 @@ class SlackInboundMapperTest :
             }
         }
 
-        given("reschedule and add-participant submissions whose modal metadata carries a /meetup list handle") {
+        given(
+            "reschedule, add- and remove-participant submissions whose modal metadata carries a /meetup list handle",
+        ) {
             val submitTypes =
-                listOf(CommandDetailType.MEETING_RESCHEDULE_SUBMIT, CommandDetailType.MEETING_ADD_PARTICIPANT_SUBMIT)
+                listOf(
+                    CommandDetailType.MEETING_RESCHEDULE_SUBMIT,
+                    CommandDetailType.MEETING_ADD_PARTICIPANT_SUBMIT,
+                    CommandDetailType.MEETING_REMOVE_PARTICIPANT_SUBMIT,
+                )
 
             fun submitOf(type: CommandDetailType, routingExtras: List<String>): InboundInteraction =
                 createInteractionPayloadInput(
@@ -86,6 +92,7 @@ class SlackInboundMapperTest :
                 when (this) {
                     is InboundSubmission.RescheduleMeeting -> listHandle?.raw
                     is InboundSubmission.AddParticipant -> listHandle?.raw
+                    is InboundSubmission.RemoveParticipant -> listHandle?.raw
                     else -> error("not a list-handle submission: $this")
                 }
 
@@ -93,8 +100,8 @@ class SlackInboundMapperTest :
                 val inbound =
                     submitTypes.map { type -> submitOf(type = type, routingExtras = listOf("U_HOST", "C1", "")) }
 
-                then("neither submission carries a handle") {
-                    inbound.map { it.submission.handleUrl() } shouldBe listOf(null, null)
+                then("no submission carries a handle") {
+                    inbound.map { it.submission.handleUrl() }.toSet() shouldBe setOf(null)
                 }
             }
 
@@ -107,11 +114,9 @@ class SlackInboundMapperTest :
                         )
                     }
 
-                then("both submissions carry it and only the handle slot leaves the routing extras") {
-                    inbound.map { it.submission.handleUrl() } shouldBe
-                        listOf("https://hooks.slack.test/list", "https://hooks.slack.test/list")
-                    inbound.map { it.routingExtras } shouldBe
-                        listOf(listOf("U_HOST", "C1", "EXTRA"), listOf("U_HOST", "C1", "EXTRA"))
+                then("every submission carries it and only the handle slot leaves the routing extras") {
+                    inbound.map { it.submission.handleUrl() }.toSet() shouldBe setOf("https://hooks.slack.test/list")
+                    inbound.map { it.routingExtras }.toSet() shouldBe setOf(listOf("U_HOST", "C1", "EXTRA"))
                 }
             }
         }
@@ -409,6 +414,45 @@ class SlackInboundMapperTest :
 
                 then("the raw users are blank") {
                     add.shouldBeInstanceOf<InboundSubmission.AddParticipant>().participantUserIdsRaw shouldBe ""
+                }
+            }
+        }
+
+        given("a remove-participant view_submission with a multi-user select") {
+            val meetingUid = UUID.randomUUID()
+            val payload =
+                createInteractionPayloadInput(
+                    commandDetailType = CommandDetailType.MEETING_REMOVE_PARTICIPANT_SUBMIT,
+                    currentAction = States(type = ActionElementTypes.APPLY_BUTTON, isSelected = true),
+                    states =
+                        listOf(
+                            States(
+                                type = ActionElementTypes.MULTI_USERS_SELECT,
+                                isSelected = true,
+                                selectedValue = "U_NEW1,U_NEW2",
+                                blockId = InboundFieldKeys.REMOVE_PARTICIPANT_USERS,
+                            ),
+                        ),
+                    idempotencyKey = meetingUid,
+                ).copy(routingExtras = listOf("U_HOST", "C_ORIGIN", "https://hooks.slack.test/list"))
+
+            `when`("mapped to the neutral inbound model") {
+                val inbound = payload.toInbound()
+
+                then("the selected users, meeting and requester land in RemoveParticipant") {
+                    val remove = inbound.submission.shouldBeInstanceOf<InboundSubmission.RemoveParticipant>()
+                    remove.meetingUidRaw shouldBe meetingUid.toString()
+                    remove.requesterId shouldBe "U_HOST"
+                    remove.participantUserIdsRaw shouldBe "U_NEW1,U_NEW2"
+                    remove.listHandle?.raw shouldBe "https://hooks.slack.test/list"
+                }
+            }
+
+            `when`("the select state is missing") {
+                val remove = payload.copy(states = emptyList()).toInbound().submission
+
+                then("the raw users are blank") {
+                    remove.shouldBeInstanceOf<InboundSubmission.RemoveParticipant>().participantUserIdsRaw shouldBe ""
                 }
             }
         }

@@ -363,12 +363,79 @@ class SlackOutboundStagerTest :
             }
         }
 
+        given("an OpenModal with a RemoveParticipant form") {
+            val meetingUid = UUID.randomUUID()
+            val message =
+                OutboundMessage.OpenModal(
+                    handle = ModalOpenHandle(raw = "trigger-add"),
+                    form =
+                        ModalForm.RemoveParticipant(
+                            meetingUid = meetingUid,
+                            requesterId = "U_HOST",
+                            channel = ConversationTarget(id = "C_LIST"),
+                            listHandle = ResponseReplaceHandle(raw = LIST_RESPONSE_URL),
+                        ),
+                )
+
+            `when`("stage is called") {
+                every {
+                    slackEventBuilder.openRemoveParticipantModalRequest(
+                        commandBasicInfo = any(),
+                        commandDetailType = any(),
+                        triggerId = any(),
+                        meetingUid = any(),
+                        requesterId = any(),
+                        channel = any(),
+                        listResponseUrl = any(),
+                    )
+                } returns createOpenViewEvent(commandDetailType = CommandDetailType.MEETING_REMOVE_PARTICIPANT_REQUEST)
+
+                stager.stage(message = message, basicInfo = basicInfo)
+
+                then("delegates to openRemoveParticipantModalRequest with the ferried channel and list response URL") {
+                    verify(exactly = 1) {
+                        slackEventBuilder.openRemoveParticipantModalRequest(
+                            commandBasicInfo = basicInfo,
+                            commandDetailType = CommandDetailType.MEETING_REMOVE_PARTICIPANT_REQUEST,
+                            triggerId = "trigger-add",
+                            meetingUid = meetingUid,
+                            requesterId = "U_HOST",
+                            channel = "C_LIST",
+                            listResponseUrl = LIST_RESPONSE_URL,
+                        )
+                    }
+                }
+            }
+        }
+
         given("an OpenModal with an AddParticipant form and a blank trigger") {
             val message =
                 OutboundMessage.OpenModal(
                     handle = ModalOpenHandle(raw = ""),
                     form =
                         ModalForm.AddParticipant(
+                            meetingUid = UUID.randomUUID(),
+                            requesterId = "U_HOST",
+                            channel = ConversationTarget(id = "C_LIST"),
+                            listHandle = null,
+                        ),
+                )
+
+            `when`("stage is called") {
+                val event = stager.stage(message = message, basicInfo = basicInfo)
+
+                then("a blank trigger yields null (an accidental builder call would throw, unstubbed)") {
+                    event shouldBe null
+                }
+            }
+        }
+
+        given("an OpenModal with a RemoveParticipant form and a blank trigger") {
+            val message =
+                OutboundMessage.OpenModal(
+                    handle = ModalOpenHandle(raw = ""),
+                    form =
+                        ModalForm.RemoveParticipant(
                             meetingUid = UUID.randomUUID(),
                             requesterId = "U_HOST",
                             channel = ConversationTarget(id = "C_LIST"),

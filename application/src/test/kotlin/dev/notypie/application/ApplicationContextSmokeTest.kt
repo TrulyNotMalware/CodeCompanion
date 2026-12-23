@@ -1,5 +1,6 @@
 package dev.notypie.application
 
+import ch.qos.logback.classic.Level
 import com.ninjasquad.springmockk.MockkBean
 import com.sun.net.httpserver.HttpServer
 import com.zaxxer.hikari.HikariDataSource
@@ -13,6 +14,7 @@ import dev.notypie.application.service.agent.AgentConverseService
 import dev.notypie.application.service.agent.AgentRetentionScheduler
 import dev.notypie.application.service.command.CommandRoleResolver
 import dev.notypie.application.service.cve.CveTopicBootstrap
+import dev.notypie.application.service.interaction.InteractionHandler
 import dev.notypie.application.service.interaction.SlackInteractionHandlerImpl
 import dev.notypie.application.service.meeting.DailyAgendaSchedulingService
 import dev.notypie.application.service.meeting.MeetingReminderSchedulingService
@@ -24,6 +26,7 @@ import dev.notypie.application.service.relay.SlackMessageRelayServiceImpl
 import dev.notypie.application.service.standup.StandupAnswerService
 import dev.notypie.application.service.standup.StandupSchedulingService
 import dev.notypie.configurations.SnapshotIsolationConflictException
+import dev.notypie.domain.TEST_BASE_URL
 import dev.notypie.domain.command.createAgentConverseRequestEvent
 import dev.notypie.domain.command.createAgentQuestionMessage
 import dev.notypie.domain.command.createCommandBasicInfo
@@ -32,12 +35,15 @@ import dev.notypie.domain.command.entity.event.DeclineModalOpenFailedEvent
 import dev.notypie.domain.command.outbound.ConversationTarget
 import dev.notypie.domain.command.outbound.MessageContent
 import dev.notypie.domain.command.outbound.OutboundMessage
+import dev.notypie.domain.meet.entity.RejectReason
 import dev.notypie.impl.agent.AgentGateway
 import dev.notypie.impl.agent.AgentTurnRequest
 import dev.notypie.impl.agent.AgentTurnResult
 import dev.notypie.impl.command.RestRequester
 import dev.notypie.impl.command.SlackOutboundStager
 import dev.notypie.impl.command.ViewOpenDeferral
+import dev.notypie.impl.command.createBlockActionPayloadJson
+import dev.notypie.impl.command.createDeclineReasonViewSubmissionJson
 import dev.notypie.impl.command.dto.SlackUserProfileDto
 import dev.notypie.impl.command.dto.createUserProfileResponseJson
 import dev.notypie.impl.command.event.MessageDispatcher
@@ -45,25 +51,31 @@ import dev.notypie.impl.command.event.OutboundMessageEnqueued
 import dev.notypie.impl.command.event.OutboundMessageEnqueuedPayload
 import dev.notypie.impl.command.event.createOpenViewEvent
 import dev.notypie.impl.cve.SourceAdapter
+import dev.notypie.logging.CapturedLogs
+import dev.notypie.logging.captureLogs
 import dev.notypie.repository.agent.AgentAskTurnRepository
 import dev.notypie.repository.agent.schema.AgentAskTurnStatus
 import dev.notypie.repository.createRawSnapshotIsolationFailure
 import dev.notypie.repository.cve.CveTopicRepository
 import dev.notypie.repository.meeting.JpaMeetingRepository
 import dev.notypie.repository.meeting.MeetingReminderRepository
+import dev.notypie.repository.meeting.MeetingRepository
 import dev.notypie.repository.meeting.MeetingRepositoryImpl
 import dev.notypie.repository.outbox.CodecOutboundMessagePort
 import dev.notypie.repository.outbox.MessageOutboxRepository
 import dev.notypie.repository.outbox.dto.MessageDeliveredEvent
 import dev.notypie.repository.outbox.schema.MessageStatus
+import dev.notypie.repository.outbox.schema.OutboxMessage
 import dev.notypie.repository.standup.StandupRepository
 import dev.notypie.schema.createMeetingSchemaWithParticipant
 import dev.notypie.schema.setOutboxStatus
+import dev.notypie.templates.ButtonType
 import io.kotest.assertions.nondeterministic.eventually
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.extensions.ApplyExtension
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.extensions.spring.SpringExtension
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.comparables.shouldBeGreaterThanOrEqualTo
@@ -97,6 +109,7 @@ import org.springframework.test.util.ReflectionTestUtils
 import org.springframework.transaction.IllegalTransactionStateException
 import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.transaction.support.TransactionTemplate
+import org.springframework.util.LinkedMultiValueMap
 import java.net.InetSocketAddress
 import java.time.Clock
 import java.time.Duration
@@ -374,6 +387,109 @@ class ApplicationContextSmokeTest
                         val rows = outboxRepository.findAll().filter { it.idempotencyKey == idempotencyKey }
                         rows shouldHaveSize 1
                         outboxRepository.deleteAll(rows)
+                    }
+                }
+            }
+
+            given("a participant the host removed, still holding the old meeting notice") {
+                val interactionHandler = context.getBean(InteractionHandler::class.java)
+                val userId = "U_REMOVED"
+                val meeting =
+                    context.getBean(JpaMeetingRepository::class.java).save(
+                        createMeetingSchemaWithParticipant(
+                            publisherId = "U_HOST",
+                            participantUserId = userId,
+                            startAt = LocalDateTime.now(context.getBean(Clock::class.java)).plusDays(1L),
+                        ),
+                    )
+                context.getBean(MeetingRepository::class.java).removeParticipants(
+                    meetingUid = meeting.meetingUid,
+                    requesterId = "U_HOST",
+                    participantUserIds = listOf(userId),
+                )
+
+                fun noticeClick(meetingKey: UUID, buttonType: ButtonType): String =
+                    createBlockActionPayloadJson(
+                        idempotencyKey = meetingKey,
+                        commandDetailType = CommandDetailType.MEETING_APPROVAL_REQUEST,
+                        buttonType = buttonType,
+                        userId = userId,
+                    )
+
+                fun answer(payload: String): CapturedLogs<List<OutboxMessage>> {
+                    outboxRepository.deleteAll()
+                    val captured =
+                        captureLogs(loggerName = "dev.notypie") {
+                            interactionHandler.handleInteraction(headers = LinkedMultiValueMap(), payload = payload)
+                            outboxRepository.findAll().toList()
+                        }
+                    outboxRepository.deleteAll()
+                    val testThread = Thread.currentThread().name
+                    return CapturedLogs(
+                        result = captured.result,
+                        events = captured.events.filter { it.threadName == testThread },
+                    )
+                }
+
+                `when`("the person clicks Approve or Deny on it") {
+                    val answers =
+                        listOf(ButtonType.PRIMARY, ButtonType.DANGER).map {
+                            answer(payload = noticeClick(meetingKey = meeting.idempotencyKey, buttonType = it))
+                        }
+
+                    then("the notice is replaced by one plain reply, with no accepted or declined text") {
+                        answers.forEach { answer ->
+                            val reply = answer.result.single()
+                            reply.payload shouldContain "You are no longer on this meeting."
+                            reply.payload shouldContain TEST_BASE_URL
+                            answer.eventsAt(level = Level.ERROR).shouldBeEmpty()
+                        }
+                    }
+
+                    then("Deny opens no decline modal") {
+                        verify(exactly = 0) {
+                            messageDispatcher.dispatchImmediate(
+                                event = match { it.commandDetailType == CommandDetailType.MEETING_DECLINE_REASON },
+                            )
+                        }
+                    }
+                }
+
+                `when`("the person submits a decline modal opened before the removal") {
+                    val answer =
+                        answer(
+                            payload =
+                                createDeclineReasonViewSubmissionJson(
+                                    meetingIdempotencyKey = meeting.idempotencyKey,
+                                    participantUserId = userId,
+                                    selectedReason = RejectReason.entries.first { it != RejectReason.OTHER }.name,
+                                    noticeChannel = "D_NOTICE",
+                                    noticeMessageTs = "1.2",
+                                    userId = userId,
+                                ),
+                        )
+
+                    then("the reply comes as a direct message and the notice does not say declined") {
+                        val reply = answer.result.single()
+                        reply.payload shouldContain "You are no longer on this meeting."
+                        reply.payload shouldContain userId
+                        answer.eventsAt(level = Level.ERROR).shouldBeEmpty()
+                    }
+                }
+
+                `when`("a click carries a key no meeting has") {
+                    outboxRepository.deleteAll()
+                    val failure =
+                        runCatching {
+                            interactionHandler.handleInteraction(
+                                headers = LinkedMultiValueMap(),
+                                payload = noticeClick(meetingKey = UUID.randomUUID(), buttonType = ButtonType.PRIMARY),
+                            )
+                        }.exceptionOrNull()
+
+                    then("it still fails and commits nothing") {
+                        failure.shouldBeInstanceOf<IllegalStateException>()
+                        outboxRepository.findAll().toList().shouldBeEmpty()
                     }
                 }
             }

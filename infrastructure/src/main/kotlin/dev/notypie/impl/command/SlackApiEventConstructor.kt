@@ -279,6 +279,41 @@ class SlackApiEventConstructor(
         )
     }
 
+    fun openRemoveParticipantModalRequest(
+        commandBasicInfo: CommandBasicInfo,
+        commandDetailType: CommandDetailType,
+        triggerId: String,
+        meetingUid: UUID,
+        requesterId: String,
+        channel: String,
+        listResponseUrl: String,
+    ): OpenViewEvent {
+        val viewJson =
+            templateBuilder.removeParticipantModalViewJson(
+                meetingUid = meetingUid,
+                requesterId = requesterId,
+                channel = channel,
+                listResponseUrl = listResponseUrl,
+            )
+        val payload =
+            OpenViewPayloadContents(
+                eventId = UUID.randomUUID(),
+                apiAppId = commandBasicInfo.appId,
+                commandDetailType = commandDetailType,
+                idempotencyKey = commandBasicInfo.idempotencyKey,
+                publisherId = commandBasicInfo.publisherId,
+                channel = commandBasicInfo.channel,
+                triggerId = triggerId,
+                viewJson = viewJson,
+                participantUserId = requesterId,
+            )
+        return OpenViewEvent(
+            idempotencyKey = commandBasicInfo.idempotencyKey,
+            payload = payload,
+            type = commandDetailType,
+        )
+    }
+
     fun openStandupModalRequest(
         commandBasicInfo: CommandBasicInfo,
         commandDetailType: CommandDetailType,

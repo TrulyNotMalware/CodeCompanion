@@ -93,6 +93,10 @@ class MeetingSchema(
     fun addParticipants(userIds: Collection<String>) {
         userIds.forEach { participants.add(ParticipantsSchema(meeting = this, userId = it)) }
     }
+
+    fun removeParticipants(userIds: Collection<String>) {
+        participants.removeAll { it.userId in userIds }
+    }
 }
 
 fun Meeting.toSchema(idempotencyKey: UUID, channel: String): MeetingSchema {

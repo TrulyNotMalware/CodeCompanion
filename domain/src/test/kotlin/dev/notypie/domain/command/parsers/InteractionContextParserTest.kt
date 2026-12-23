@@ -11,6 +11,7 @@ import dev.notypie.domain.command.entity.context.form.AddParticipantContext
 import dev.notypie.domain.command.entity.context.form.ApprovalCallbackContext
 import dev.notypie.domain.command.entity.context.form.CancelMeetingContext
 import dev.notypie.domain.command.entity.context.form.MeetingApprovalResponseContext
+import dev.notypie.domain.command.entity.context.form.RemoveParticipantContext
 import dev.notypie.domain.command.entity.context.form.RequestMeetingContext
 import dev.notypie.domain.command.entity.context.form.RescheduleMeetingContext
 import dev.notypie.domain.command.entity.context.form.StandupAnswerSubmissionContext
@@ -91,6 +92,7 @@ class InteractionContextParserTest :
                         CommandDetailType.CANCEL_MEETING to CancelMeetingContext::class,
                         CommandDetailType.MEETING_RESCHEDULE_REQUEST to RescheduleMeetingContext::class,
                         CommandDetailType.MEETING_ADD_PARTICIPANT_REQUEST to AddParticipantContext::class,
+                        CommandDetailType.MEETING_REMOVE_PARTICIPANT_REQUEST to RemoveParticipantContext::class,
                         CommandDetailType.STANDUP_PROMPT to StandupFillContext::class,
                         CommandDetailType.STANDUP_SETUP_REQUEST to StandupSlashContext::class,
                     )

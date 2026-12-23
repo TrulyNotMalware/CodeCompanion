@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-25 | Updated: 2026-12-09 -->
+<!-- Generated: 2026-08-25 | Updated: 2026-12-23 -->
 
 # domain/command
 
@@ -27,7 +27,7 @@ queue and hands the effects to the infrastructure resolver/stager.
 | `intent/` | `CommandEffect`, `CommandIntent` sealed hierarchy, `IntentQueue` (see `intent/AGENTS.md`) |
 | `entity/` | `Command` aggregate, `CommandSet`, `CommandDetailType`, `InteractionCommand`, `ReplaceTextResponseCommand` (see `entity/AGENTS.md`) |
 | `entity/context/` | One `CommandContext` per user-visible behaviour (notice, status, approval, agent chat, CVE ops, reaction, ...) (see `entity/context/AGENTS.md`) |
-| `entity/context/form/` | Modal-backed contexts: request/reschedule/cancel meeting, add participant, standup setup & fill, CVE subscription, decline reason (see `entity/context/form/AGENTS.md`) |
+| `entity/context/form/` | Modal-backed contexts: request/reschedule/cancel meeting, add and remove participant, standup setup & fill, CVE subscription, decline reason (see `entity/context/form/AGENTS.md`) |
 | `entity/parsers/` | `ContextParser` and its `AppMentionContextParser` / `InteractionContextParser` implementations (see `entity/parsers/AGENTS.md`) |
 | `entity/slash/` | Slash-command definitions: `RequestMeetingCommand`, `StandupCommand`, `CalendarCommand`, `CveLatestSlashCommand`, `CveSubscriptionCommands`, `MeetingListRange` (see `entity/slash/AGENTS.md`) |
 | `entity/event/` | `Event`, `EventPublisher` contracts implemented by infrastructure (see `entity/event/AGENTS.md`) |

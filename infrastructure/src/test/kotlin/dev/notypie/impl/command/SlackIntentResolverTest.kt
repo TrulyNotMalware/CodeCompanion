@@ -18,6 +18,7 @@ import dev.notypie.domain.command.entity.event.CveSubscriptionRequestEvent
 import dev.notypie.domain.command.entity.event.GetMeetingListEvent
 import dev.notypie.domain.command.entity.event.RecordStandupAnswerEvent
 import dev.notypie.domain.command.entity.event.RecordStandupSkipEvent
+import dev.notypie.domain.command.entity.event.RemoveParticipantEvent
 import dev.notypie.domain.command.entity.event.RescheduleMeetingEvent
 import dev.notypie.domain.command.entity.event.RoleManageAction
 import dev.notypie.domain.command.entity.event.RoleManageRequestEvent
@@ -211,11 +212,11 @@ class SlackIntentResolverTest :
             }
         }
 
-        given("RescheduleMeeting and AddParticipant intents submitted from a list row's modal") {
+        given("RescheduleMeeting, AddParticipant and RemoveParticipant intents submitted from a list row's modal") {
             val listHandle = ResponseReplaceHandle(raw = "https://hooks.slack.com/actions/T1/2/list")
             val meetingUid = UUID.randomUUID()
 
-            `when`("both are resolved") {
+            `when`("they are resolved") {
                 val events =
                     resolver.resolveAll(
                         intents =
@@ -229,6 +230,12 @@ class SlackIntentResolverTest :
                                     listHandle = listHandle,
                                 ),
                                 CommandIntent.AddParticipant(
+                                    meetingUid = meetingUid,
+                                    requesterId = "U_HOST",
+                                    participantUserIds = listOf("U_A"),
+                                    listHandle = listHandle,
+                                ),
+                                CommandIntent.RemoveParticipant(
                                     meetingUid = meetingUid,
                                     requesterId = "U_HOST",
                                     participantUserIds = listOf("U_A"),
@@ -248,6 +255,11 @@ class SlackIntentResolverTest :
                         .filterIsInstance<AddParticipantEvent>()
                         .single()
                         .payload.listHandle shouldBe listHandle
+                    events
+                        .filterIsInstance<RemoveParticipantEvent>()
+                        .single()
+                        .payload
+                        .let { listOf(it.listHandle, it.participantUserIds) } shouldBe listOf(listHandle, listOf("U_A"))
                 }
             }
         }

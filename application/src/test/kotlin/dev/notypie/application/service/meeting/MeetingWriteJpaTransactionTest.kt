@@ -8,10 +8,14 @@ import dev.notypie.domain.command.createCommandBasicInfo
 import dev.notypie.domain.command.entity.InteractionCommand
 import dev.notypie.domain.command.entity.event.RescheduleMeetingEvent
 import dev.notypie.domain.command.intent.CommandIntent
+import dev.notypie.domain.command.outbound.ConversationTarget
+import dev.notypie.domain.command.outbound.MessageContent
 import dev.notypie.domain.command.outbound.OutboundMessage
+import dev.notypie.domain.command.outbound.ResponseReplaceHandle
 import dev.notypie.domain.meet.createAddParticipantEvent
 import dev.notypie.domain.meet.createCancelMeetingEvent
 import dev.notypie.domain.meet.createMeeting
+import dev.notypie.domain.meet.createRemoveParticipantEvent
 import dev.notypie.domain.meet.createRequestMeetingContextResult
 import dev.notypie.domain.meet.createRescheduleMeetingEvent
 import dev.notypie.domain.meet.dto.MeetingDto
@@ -28,6 +32,7 @@ import dev.notypie.impl.command.toInboundCommand
 import dev.notypie.repository.calendar.GoogleCalendarConnectionRepository
 import dev.notypie.repository.calendar.schema.CalendarSyncStatus
 import dev.notypie.repository.createSnapshotIsolationFailure
+import dev.notypie.repository.meeting.AgendaDispatchRepositoryImpl
 import dev.notypie.repository.meeting.MeetingRepository
 import dev.notypie.repository.meeting.RescheduleResult
 import dev.notypie.repository.meeting.schema.MeetingSchema
@@ -39,13 +44,16 @@ import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import org.springframework.transaction.TransactionDefinition
 import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.transaction.support.TransactionTemplate
 import java.time.Instant
 import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.UUID
 
@@ -439,6 +447,96 @@ class MeetingWriteJpaTransactionTest :
                             }
                         }
                     rows shouldBe listOf(listOf(meetingId, host, CalendarSyncStatus.PENDING, 1L))
+                }
+            }
+        }
+
+        given("a host who removes a participant from an open /meetup list") {
+            val startAt = LocalDateTime.now().plusDays(1L).withNano(0)
+            val meeting = persistMeeting(startAt = startAt)
+            val listHandle = ResponseReplaceHandle(raw = "https://hooks.slack.test/list")
+            val calendarMirror = mockk<MeetingCalendarMirror>(relaxed = true)
+            val removingService =
+                MeetingServiceImpl(
+                    meetingRepository = store.meetingRepository,
+                    commandExecutor = mockk(),
+                    outboundStager = stager,
+                    eventPublisher = publisher,
+                    transactionManager = store.transactionManager,
+                    calendarMirror = calendarMirror,
+                    clock = clock,
+                )
+
+            fun attendeesReadBySchedulers(): List<List<String>> {
+                val from = startAt.minusHours(1L)
+                val to = startAt.plusHours(1L)
+                return store.inNewTransaction {
+                    val reminderCandidates = store.reminderRepository.findActiveMeetingsInWindow(from = from, to = to)
+                    val dueReminders =
+                        store.reminderRepository.findDueBefore(
+                            before = Instant.parse("2026-07-02T00:00:00Z"),
+                            limit = 50,
+                        )
+                    val agenda =
+                        AgendaDispatchRepositoryImpl(
+                            jpaMeetingRepository = store.jpaMeetingRepository,
+                            jpaAgendaDispatchRepository = mockk(),
+                        ).findAttendingMeetingsForDay(from = from, to = to)
+                    listOf(
+                        reminderCandidates.single { it.meetingId == meeting.id }.attendingUserIds,
+                        dueReminders.single { it.meetingId == meeting.id }.attendingUserIds,
+                        agenda.single { it.meetingId == meeting.id }.attendingUserIds,
+                    )
+                }
+            }
+
+            `when`("the submission also names someone who is not on the meeting") {
+                armReminder(meetingId = meeting.id)
+                val attendeesBefore = attendeesReadBySchedulers()
+                interaction {
+                    removingService.removeParticipants(
+                        event =
+                            createRemoveParticipantEvent(
+                                meetingUid = meeting.meetingUid,
+                                requesterId = host,
+                                participantUserIds = listOf("U_GUEST", "U_STRANGER"),
+                                listHandle = listHandle,
+                            ),
+                    )
+                }
+
+                then("the list is replaced by a line naming the removed person and the meeting") {
+                    val replacement =
+                        publisher.committedMessages.filterIsInstance<OutboundMessage.ReplaceMessage>().single()
+                    replacement.handle shouldBe listHandle
+                    replacement.content shouldBe
+                        MessageContent.Text(headline = null, markdown = "Removed <@U_GUEST> from *${meeting.name}*.")
+                    (replacement.fallback?.content as MessageContent.Text).markdown shouldBe
+                        "Removed <@U_GUEST> from the meeting."
+                }
+
+                then("only the removed person gets a direct message with the title and the start") {
+                    val notice = publisher.committedMessages.filterIsInstance<OutboundMessage.ChannelMessage>().single()
+                    notice.target shouldBe ConversationTarget(id = "U_GUEST")
+                    (notice.content as MessageContent.Text).markdown shouldBe
+                        "You were removed from *${meeting.name}* " +
+                        "(${startAt.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))})."
+                }
+
+                then("the calendar mirror hears of that person alone") {
+                    verify(exactly = 1) {
+                        calendarMirror.onAttendanceChanged(
+                            meetingIdempotencyKey = meeting.idempotencyKey,
+                            userId = "U_GUEST",
+                            attending = false,
+                        )
+                    }
+                    confirmVerified(calendarMirror)
+                }
+
+                then("reminders, one already armed included, and the agenda no longer list the person") {
+                    attendeesBefore shouldBe List(size = 3) { listOf("U_GUEST") }
+                    attendeesReadBySchedulers() shouldBe List(size = 3) { emptyList() }
                 }
             }
         }

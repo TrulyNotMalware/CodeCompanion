@@ -45,6 +45,7 @@ import dev.notypie.templates.ButtonType
 import dev.notypie.templates.CveSubscriptionModalIds
 import dev.notypie.templates.DeclineReasonModalIds
 import dev.notypie.templates.MeetingActionIds
+import dev.notypie.templates.RemoveParticipantModalIds
 import dev.notypie.templates.RescheduleMeetingModalIds
 import dev.notypie.templates.StandupModalIds
 import dev.notypie.templates.StandupSetupModalIds
@@ -152,6 +153,43 @@ class ViewSubmissionChannelRoutingRegressionTest :
 
                 then("type, idempotencyKey, and the origin channel are recovered from routingExtras[1]") {
                     interactionPayload.type shouldBe CommandDetailType.MEETING_ADD_PARTICIPANT_SUBMIT
+                    interactionPayload.idempotencyKey shouldBe meetingUid.toString()
+                    interactionPayload.channel.id shouldBe originChannel
+                }
+            }
+
+            `when`("the interaction is routed through the real domain command pipeline") {
+                val (output, _) = runThroughDomain(viewSubmissionPayload = submissionPayload)
+
+                then("CommandOutput threads the same origin channel end-to-end") {
+                    output.ok shouldBe true
+                    output.channel shouldBe originChannel
+                }
+            }
+        }
+
+        given("the remove-participant modal's private_metadata feeds the view_submission reader") {
+            val meetingUid = UUID.randomUUID()
+            val requesterId = "U_HOST_AP"
+            val originChannel = "C_ORIGIN_REMOVE_PARTICIPANT"
+            val modalJson =
+                templateBuilder.removeParticipantModalViewJson(
+                    meetingUid = meetingUid,
+                    requesterId = requesterId,
+                    channel = originChannel,
+                    listResponseUrl = "",
+                )
+            val submissionPayload =
+                createRoutingOnlyViewSubmissionJson(
+                    callbackId = RemoveParticipantModalIds.CALLBACK_ID,
+                    privateMetadata = extractPrivateMetadata(modalViewJson = modalJson),
+                )
+
+            `when`("the parser reads the writer's actual private_metadata") {
+                val interactionPayload = parser.parseStringPayload(payload = submissionPayload)
+
+                then("type, idempotencyKey, and the origin channel are recovered from routingExtras[1]") {
+                    interactionPayload.type shouldBe CommandDetailType.MEETING_REMOVE_PARTICIPANT_SUBMIT
                     interactionPayload.idempotencyKey shouldBe meetingUid.toString()
                     interactionPayload.channel.id shouldBe originChannel
                 }
@@ -340,7 +378,7 @@ class ViewSubmissionChannelRoutingRegressionTest :
             }
         }
 
-        given("a reschedule or add-participant modal opened from a /meetup list row") {
+        given("a reschedule, add- or remove-participant modal opened from a /meetup list row") {
             val meetingUid = UUID.randomUUID()
             val originChannel = "C_ORIGIN_LIST"
             val listResponseUrl = "https://hooks.slack.com/actions/T0001/123/a,b%2Fc"
@@ -433,6 +471,33 @@ class ViewSubmissionChannelRoutingRegressionTest :
                     addParticipant.listHandle.shouldNotBeNull().raw shouldBe listResponseUrl
                     addParticipant.toString() shouldStartWith "AddParticipant("
                     addParticipant.toString() shouldNotContain listResponseUrl
+                }
+            }
+
+            `when`("the remove-participant modal carries the list's response URL") {
+                val modalJson =
+                    templateBuilder.removeParticipantModalViewJson(
+                        meetingUid = meetingUid,
+                        requesterId = "U_HOST",
+                        channel = originChannel,
+                        listResponseUrl = listResponseUrl,
+                    )
+                val submission =
+                    parser
+                        .parseStringPayload(
+                            payload =
+                                createRoutingOnlyViewSubmissionJson(
+                                    callbackId = RemoveParticipantModalIds.CALLBACK_ID,
+                                    privateMetadata = extractPrivateMetadata(modalViewJson = modalJson),
+                                ),
+                        ).toInbound()
+                        .submission
+
+                then("the submission hands the decoded URL to the domain as a handle that does not print it") {
+                    val removeParticipant = submission.shouldBeInstanceOf<InboundSubmission.RemoveParticipant>()
+                    removeParticipant.listHandle.shouldNotBeNull().raw shouldBe listResponseUrl
+                    removeParticipant.toString() shouldStartWith "RemoveParticipant("
+                    removeParticipant.toString() shouldNotContain listResponseUrl
                 }
             }
 
@@ -841,6 +906,36 @@ class ViewSubmissionChannelRoutingRegressionTest :
                 then("AddParticipant carries the picked users, meeting and requester") {
                     inbound.submission shouldBe
                         InboundSubmission.AddParticipant(
+                            meetingUidRaw = meetingUid.toString(),
+                            requesterId = "U_HOST",
+                            participantUserIdsRaw = "U_NEW1,U_NEW2",
+                            listHandle = null,
+                        )
+                }
+            }
+        }
+
+        given("the remove-participant modal's emitted input elements are filled and read back") {
+            val meetingUid = UUID.randomUUID()
+            val modalJson =
+                templateBuilder.removeParticipantModalViewJson(
+                    meetingUid = meetingUid,
+                    requesterId = "U_HOST",
+                    channel = "C_ORIGIN",
+                    listResponseUrl = "",
+                )
+
+            `when`("the participants are picked") {
+                val inbound =
+                    submitEmittedModal(
+                        modalJson = modalJson,
+                        callbackId = RemoveParticipantModalIds.CALLBACK_ID,
+                        answers = mapOf("remove_participant_users" to "U_NEW1,U_NEW2"),
+                    )
+
+                then("RemoveParticipant carries the picked users, meeting and requester") {
+                    inbound.submission shouldBe
+                        InboundSubmission.RemoveParticipant(
                             meetingUidRaw = meetingUid.toString(),
                             requesterId = "U_HOST",
                             participantUserIdsRaw = "U_NEW1,U_NEW2",

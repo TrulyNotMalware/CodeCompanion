@@ -96,6 +96,14 @@ interface JpaMeetingRepository : JpaRepository<MeetingSchema, Long> {
         @Param("userId") userId: String,
     ): Boolean
 
+    @Modifying
+    @Transactional
+    @Query("DELETE FROM meeting_participants p WHERE p.meeting.id = :meetingId AND p.userId IN :userIds")
+    fun deleteParticipants(
+        @Param("meetingId") meetingId: Long,
+        @Param("userIds") userIds: Collection<String>,
+    ): Int
+
     @Query(
         """
             SELECT m FROM meetings m
