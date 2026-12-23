@@ -25,7 +25,13 @@ interface MeetingRepository {
 
     fun markMeetingCanceled(meetingUid: UUID, requesterId: String): MeetingDto?
 
-    fun rescheduleMeeting(meetingUid: UUID, requesterId: String, newStartAt: LocalDateTime): RescheduleResult
+    fun rescheduleMeeting(
+        meetingUid: UUID,
+        requesterId: String,
+        newStartAt: LocalDateTime,
+        newEndAt: LocalDateTime?,
+        newTitle: String?,
+    ): RescheduleResult
 
     fun addParticipants(meetingUid: UUID, requesterId: String, participantUserIds: List<String>): AddParticipantResult
 }

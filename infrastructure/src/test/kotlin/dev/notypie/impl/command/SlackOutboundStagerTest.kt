@@ -164,6 +164,7 @@ class SlackOutboundStagerTest :
         given("an OpenModal with a Reschedule form") {
             val meetingUid = UUID.randomUUID()
             val meetingStartAt = LocalDateTime.of(2026, 11, 3, 10, 0)
+            val meetingEndAt = meetingStartAt.plusMinutes(90L)
             val message =
                 OutboundMessage.OpenModal(
                     handle = ModalOpenHandle(raw = "trigger-reschedule"),
@@ -174,6 +175,8 @@ class SlackOutboundStagerTest :
                             channel = ConversationTarget(id = "C_LIST"),
                             listHandle = ResponseReplaceHandle(raw = LIST_RESPONSE_URL),
                             currentStartAt = meetingStartAt,
+                            currentEndAt = meetingEndAt,
+                            currentTitle = "Design sync",
                         ),
                 )
 
@@ -187,6 +190,8 @@ class SlackOutboundStagerTest :
                         requesterId = any(),
                         channel = any(),
                         currentStartAt = any(),
+                        currentEndAt = any(),
+                        currentTitle = any(),
                         listResponseUrl = any(),
                     )
                 } returns createOpenViewEvent(commandDetailType = CommandDetailType.MEETING_RESCHEDULE_REQUEST)
@@ -196,7 +201,7 @@ class SlackOutboundStagerTest :
                         stager.stage(message = message, basicInfo = basicInfo)
                     }
 
-                then("delegates with the ferried channel, list response URL and the meeting's carried start") {
+                then("delegates with the ferried channel, list response URL and the meeting's carried values") {
                     verify(exactly = 1) {
                         slackEventBuilder.openRescheduleMeetingModalRequest(
                             commandBasicInfo = basicInfo,
@@ -206,6 +211,8 @@ class SlackOutboundStagerTest :
                             requesterId = "U_HOST",
                             channel = "C_LIST",
                             currentStartAt = meetingStartAt,
+                            currentEndAt = meetingEndAt,
+                            currentTitle = "Design sync",
                             listResponseUrl = LIST_RESPONSE_URL,
                         )
                     }
@@ -229,6 +236,8 @@ class SlackOutboundStagerTest :
                             channel = ConversationTarget(id = "C_LIST"),
                             listHandle = null,
                             currentStartAt = null,
+                            currentEndAt = null,
+                            currentTitle = "",
                         ),
                 )
 
@@ -243,6 +252,8 @@ class SlackOutboundStagerTest :
                         requesterId = any(),
                         channel = any(),
                         currentStartAt = capture(startSlot),
+                        currentEndAt = any(),
+                        currentTitle = any(),
                         listResponseUrl = any(),
                     )
                 } returns createOpenViewEvent(commandDetailType = CommandDetailType.MEETING_RESCHEDULE_REQUEST)
@@ -263,6 +274,8 @@ class SlackOutboundStagerTest :
                             requesterId = "U_HOST",
                             channel = "C_LIST",
                             currentStartAt = any(),
+                            currentEndAt = any(),
+                            currentTitle = any(),
                             listResponseUrl = "",
                         )
                     }
@@ -291,6 +304,8 @@ class SlackOutboundStagerTest :
                             channel = ConversationTarget(id = "C_LIST"),
                             listHandle = null,
                             currentStartAt = null,
+                            currentEndAt = null,
+                            currentTitle = "",
                         ),
                 )
 

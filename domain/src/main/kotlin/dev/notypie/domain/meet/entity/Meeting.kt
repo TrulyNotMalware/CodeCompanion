@@ -1,5 +1,6 @@
 package dev.notypie.domain.meet.entity
 
+import dev.notypie.domain.common.ValidationBuilder
 import dev.notypie.domain.common.validate
 import java.time.Duration
 import java.time.LocalDateTime
@@ -21,12 +22,9 @@ class Meeting(
     init {
 
         validate(className = this.javaClass.simpleName) {
-            notBlank {
-                "publisher" of publisher
-                "title" of title
-            }
+            notBlank { "publisher" of publisher }
+            titleRules(title = title)
             "meeting participants" of members.size shouldBeLessThanOrEqualTo MAX_PARTICIPANTS
-            "meeting title length" of title shouldBeShorterThan MAX_TITLE_LENGTH
             "meeting reason" of reason shouldBeShorterThan MAX_REASON_LENGTH
             "meeting end time" of endAt shouldBeAfter startAt
         }
@@ -39,6 +37,15 @@ class Meeting(
         const val MAX_TITLE_LENGTH = 20
         const val MAX_REASON_LENGTH = 200
         val DEFAULT_DURATION: Duration = Duration.ofHours(1L)
+
+        fun validateTitle(title: String) {
+            validate(className = Meeting::class.java.simpleName) { titleRules(title = title) }
+        }
+
+        private fun ValidationBuilder.titleRules(title: String) {
+            notBlank { "title" of title }
+            "meeting title length" of title shouldBeShorterThan MAX_TITLE_LENGTH
+        }
 
         fun schedule(
             now: LocalDateTime,

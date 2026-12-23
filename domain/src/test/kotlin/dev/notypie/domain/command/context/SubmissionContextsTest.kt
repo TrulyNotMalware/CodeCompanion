@@ -85,6 +85,8 @@ class SubmissionContextsTest :
                             meetingUid = meetingUid,
                             requesterId = "U_HOST",
                             newStartAt = LocalDateTime.of(2026, 10, 1, 14, 30),
+                            newEndAt = LocalDateTime.of(2026, 10, 1, 16, 0),
+                            newTitle = "Design sync",
                             listHandle = null,
                         ),
                 )
@@ -97,6 +99,8 @@ class SubmissionContextsTest :
                     val intent = intents.drainSnapshot().filterIsInstance<CommandIntent.RescheduleMeeting>().single()
                     intent.meetingUid shouldBe meetingUid
                     intent.newStartAt shouldBe LocalDateTime.of(2026, 10, 1, 14, 30)
+                    intent.newEndAt shouldBe LocalDateTime.of(2026, 10, 1, 16, 0)
+                    intent.newTitle shouldBe "Design sync"
                 }
             }
         }

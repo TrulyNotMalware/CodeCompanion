@@ -80,9 +80,15 @@ object AddParticipantModalIds {
 object RescheduleMeetingModalIds {
     const val CALLBACK_ID: String = "reschedule_meeting_modal"
 
-    const val DATE_BLOCK_ID: String = "reschedule_meeting_date"
+    const val TITLE_BLOCK_ID: String = InboundFieldKeys.RESCHEDULE_MEETING_TITLE
+    const val TITLE_ACTION_ID: String = "reschedule_meeting_title_input"
+
+    const val DATE_BLOCK_ID: String = InboundFieldKeys.RESCHEDULE_MEETING_DATE
     const val DATE_ACTION_ID: String = "reschedule_meeting_date_picker"
 
-    const val TIME_BLOCK_ID: String = "reschedule_meeting_time"
+    const val TIME_BLOCK_ID: String = InboundFieldKeys.RESCHEDULE_MEETING_TIME
     const val TIME_ACTION_ID: String = "reschedule_meeting_time_picker"
+
+    const val END_TIME_BLOCK_ID: String = InboundFieldKeys.RESCHEDULE_MEETING_END_TIME
+    const val END_TIME_ACTION_ID: String = "reschedule_meeting_end_time_picker"
 }

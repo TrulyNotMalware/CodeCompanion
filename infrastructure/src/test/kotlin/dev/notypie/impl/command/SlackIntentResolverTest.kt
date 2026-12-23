@@ -224,6 +224,8 @@ class SlackIntentResolverTest :
                                     meetingUid = meetingUid,
                                     requesterId = "U_HOST",
                                     newStartAt = LocalDateTime.of(2099, 1, 1, 10, 0),
+                                    newEndAt = LocalDateTime.of(2099, 1, 1, 11, 30),
+                                    newTitle = "Design sync",
                                     listHandle = listHandle,
                                 ),
                                 CommandIntent.AddParticipant(
@@ -236,11 +238,12 @@ class SlackIntentResolverTest :
                         basicInfo = basicInfo,
                     )
 
-                then("each event payload carries the list handle to the write service") {
-                    events
-                        .filterIsInstance<RescheduleMeetingEvent>()
-                        .single()
-                        .payload.listHandle shouldBe listHandle
+                then("each event payload carries the list handle, and the edit its new values, to the write service") {
+                    val edit = events.filterIsInstance<RescheduleMeetingEvent>().single().payload
+                    edit.listHandle shouldBe listHandle
+                    edit.newStartAt shouldBe LocalDateTime.of(2099, 1, 1, 10, 0)
+                    edit.newEndAt shouldBe LocalDateTime.of(2099, 1, 1, 11, 30)
+                    edit.newTitle shouldBe "Design sync"
                     events
                         .filterIsInstance<AddParticipantEvent>()
                         .single()

@@ -10,6 +10,8 @@ sealed interface ModalForm {
         val channel: ConversationTarget,
         val listHandle: ResponseReplaceHandle?,
         val currentStartAt: LocalDateTime?,
+        val currentEndAt: LocalDateTime?,
+        val currentTitle: String,
     ) : ModalForm
 
     data class AddParticipant(

@@ -70,8 +70,10 @@ private fun InteractionPayload.buildSubmission(form: InboundForm): InboundSubmis
             InboundSubmission.RescheduleMeeting(
                 meetingUidRaw = idempotencyKey,
                 requesterId = routingExtras.getOrNull(0).orEmpty(),
-                date = form.firstNonBlankValue(kind = InboundFieldKind.DATE),
-                time = form.firstNonBlankValue(kind = InboundFieldKind.TIME),
+                title = form.value(key = InboundFieldKeys.RESCHEDULE_MEETING_TITLE),
+                date = form.value(key = InboundFieldKeys.RESCHEDULE_MEETING_DATE),
+                time = form.value(key = InboundFieldKeys.RESCHEDULE_MEETING_TIME),
+                endTime = form.value(key = InboundFieldKeys.RESCHEDULE_MEETING_END_TIME),
                 listHandle = listHandle(),
             )
 
@@ -139,9 +141,6 @@ private fun InboundForm.selectedTopicKeys(key: String): List<String> =
         .split(",")
         .map { it.trim() }
         .filter { it.isNotBlank() }
-
-private fun InboundForm.firstNonBlankValue(kind: InboundFieldKind): String =
-    all(kind = kind).firstOrNull { it.rawValue.isNotBlank() }?.rawValue.orEmpty()
 
 private fun standupAnswerIndex(blockId: String?): Int {
     val tail = blockId?.removePrefix(InboundFieldKeys.STANDUP_ANSWER_QUESTION_PREFIX)

@@ -4,11 +4,12 @@ import com.slack.api.model.block.*
 import com.slack.api.model.block.Blocks.*
 import dev.notypie.domain.command.dto.modals.*
 import dev.notypie.domain.command.entity.CommandDetailType
+import dev.notypie.domain.meet.dto.MeetingDto
+import dev.notypie.domain.meet.entity.Meeting
 import dev.notypie.impl.command.slack.States
 import dev.notypie.templates.dto.CheckBoxOptions
 import dev.notypie.templates.dto.InteractionLayoutBlock
 import dev.notypie.templates.dto.InteractiveObject
-import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.UUID
 
@@ -17,11 +18,11 @@ class ModalBlockBuilder(
 ) {
     companion object {
         const val DEFAULT_CALENDAR_IMAGE_URLS = "https://api.slack.com/img/blocks/bkb_template_images/notifications.png"
-        private const val RESCHEDULE_BUTTON_NAME = "Reschedule"
+        private const val EDIT_BUTTON_NAME = "Edit"
         private const val ADD_PARTICIPANT_BUTTON_NAME = "Add participant"
         private const val CANCEL_BUTTON_NAME = "Cancel"
         val HOST_MEETING_ACTIONS_TEXT_LENGTH: Int =
-            RESCHEDULE_BUTTON_NAME.length + ADD_PARTICIPANT_BUTTON_NAME.length + CANCEL_BUTTON_NAME.length
+            EDIT_BUTTON_NAME.length + ADD_PARTICIPANT_BUTTON_NAME.length + CANCEL_BUTTON_NAME.length
     }
 
     fun headerBlock(text: String): HeaderBlock =
@@ -63,11 +64,9 @@ class ModalBlockBuilder(
         return toInteractionLayout(approvalButton.state, rejectButton.state, layout = layout)
     }
 
-    fun hostMeetingActionsBlock(
-        meetingUid: UUID,
-        meetingStartAt: LocalDateTime,
-        listIdempotencyKey: UUID,
-    ): InteractionLayoutBlock {
+    fun hostMeetingActionsBlock(meeting: MeetingDto, listIdempotencyKey: UUID): InteractionLayoutBlock {
+        val meetingUid = meeting.meetingUid
+
         fun routingValue(detailType: CommandDetailType, vararg extras: String) =
             routingToken(
                 idempotencyKey = listIdempotencyKey,
@@ -77,13 +76,15 @@ class ModalBlockBuilder(
         val rescheduleRoutingValue =
             routingValue(
                 detailType = CommandDetailType.MEETING_RESCHEDULE_REQUEST,
-                meetingStartAt.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME),
+                meeting.startAt.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME),
+                meeting.endAt?.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME).orEmpty(),
+                meeting.title.takeIf { it.length <= Meeting.MAX_TITLE_LENGTH }.orEmpty(),
             )
         val addParticipantRoutingValue = routingValue(detailType = CommandDetailType.MEETING_ADD_PARTICIPANT_REQUEST)
         val cancelRoutingValue = routingValue(detailType = CommandDetailType.CANCEL_MEETING)
         val rescheduleButton: InteractiveObject =
             modalElementBuilder.rescheduleMeetingButtonElement(
-                buttonName = RESCHEDULE_BUTTON_NAME,
+                buttonName = EDIT_BUTTON_NAME,
                 interactionPayload = rescheduleRoutingValue,
                 actionId = "${MeetingActionIds.RESCHEDULE_ACTION_ID}_$meetingUid",
             )

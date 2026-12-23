@@ -90,14 +90,18 @@ class ParsedSubmissionsTest :
 
             fun raw(
                 uidRaw: String = meetingUid.toString(),
+                title: String = "",
                 date: String = "2026-10-01",
                 time: String = "14:30",
+                endTime: String = "",
                 listHandle: ResponseReplaceHandle? = null,
             ) = createRescheduleMeetingSubmission(
                 meetingUidRaw = uidRaw,
                 requesterId = "",
+                title = title,
                 date = date,
                 time = time,
+                endTime = endTime,
                 listHandle = listHandle,
             )
 
@@ -112,6 +116,43 @@ class ParsedSubmissionsTest :
                 }
             }
 
+            `when`("the title and end time are blank") {
+                val parsed = RescheduleMeetingParsed.from(raw = raw(title = "  "), actorId = ACTOR)
+
+                then("both stay unset, which means unchanged") {
+                    parsed.shouldNotBeNull()
+                    parsed.newTitle.shouldBeNull()
+                    parsed.newEndAt.shouldBeNull()
+                }
+            }
+
+            `when`("the title holds only invisible characters") {
+                val parsed = RescheduleMeetingParsed.from(raw = raw(title = " \u200B\uFEFF"), actorId = ACTOR)
+
+                then("it counts as blank, so the meeting keeps its title") {
+                    parsed.shouldNotBeNull().newTitle.shouldBeNull()
+                }
+            }
+
+            `when`("a title and an end time are given") {
+                val parsed =
+                    RescheduleMeetingParsed.from(raw = raw(title = "Design sync ", endTime = "16:00"), actorId = ACTOR)
+
+                then("the end falls on the start's date and the title is kept as typed") {
+                    parsed.shouldNotBeNull()
+                    parsed.newEndAt shouldBe LocalDateTime.of(2026, 10, 1, 16, 0)
+                    parsed.newTitle shouldBe "Design sync "
+                }
+            }
+
+            `when`("the end time is not after the start") {
+                val parsed = RescheduleMeetingParsed.from(raw = raw(endTime = "14:00"), actorId = ACTOR)
+
+                then("parsing keeps it so the reschedule service can tell the host") {
+                    parsed.shouldNotBeNull().newEndAt shouldBe LocalDateTime.of(2026, 10, 1, 14, 0)
+                }
+            }
+
             `when`("the modal carried the list message's reply handle") {
                 val parsed = RescheduleMeetingParsed.from(raw = raw(listHandle = LIST_HANDLE), actorId = ACTOR)
 
@@ -120,11 +161,12 @@ class ParsedSubmissionsTest :
                 }
             }
 
-            `when`("the uid, date, or time is unusable") {
+            `when`("the uid, date, start time, or end time is unusable") {
                 then("parsing rejects") {
                     RescheduleMeetingParsed.from(raw = raw(uidRaw = "nope"), actorId = ACTOR).shouldBeNull()
                     RescheduleMeetingParsed.from(raw = raw(date = ""), actorId = ACTOR).shouldBeNull()
                     RescheduleMeetingParsed.from(raw = raw(time = "25:99"), actorId = ACTOR).shouldBeNull()
+                    RescheduleMeetingParsed.from(raw = raw(endTime = "25:99"), actorId = ACTOR).shouldBeNull()
                 }
             }
 

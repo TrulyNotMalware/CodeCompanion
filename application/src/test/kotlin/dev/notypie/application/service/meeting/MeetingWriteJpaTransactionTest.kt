@@ -3,7 +3,11 @@ package dev.notypie.application.service.meeting
 import dev.notypie.application.service.calendar.MeetingCalendarMirror
 import dev.notypie.application.service.calendar.MeetingCalendarMirrorService
 import dev.notypie.application.service.calendar.NoopMeetingCalendarMirror
+import dev.notypie.domain.command.authorization.UserRole
 import dev.notypie.domain.command.createCommandBasicInfo
+import dev.notypie.domain.command.entity.InteractionCommand
+import dev.notypie.domain.command.entity.event.RescheduleMeetingEvent
+import dev.notypie.domain.command.intent.CommandIntent
 import dev.notypie.domain.command.outbound.OutboundMessage
 import dev.notypie.domain.meet.createAddParticipantEvent
 import dev.notypie.domain.meet.createCancelMeetingEvent
@@ -11,7 +15,16 @@ import dev.notypie.domain.meet.createMeeting
 import dev.notypie.domain.meet.createRequestMeetingContextResult
 import dev.notypie.domain.meet.createRescheduleMeetingEvent
 import dev.notypie.domain.meet.dto.MeetingDto
+import dev.notypie.impl.command.SlackIntentResolver
+import dev.notypie.impl.command.SlackInteractionRequestParser
+import dev.notypie.impl.command.StateValueEntry
+import dev.notypie.impl.command.createRoutingOnlyViewSubmissionJson
 import dev.notypie.impl.command.createSlackOutboundStager
+import dev.notypie.impl.command.datepickerStateJson
+import dev.notypie.impl.command.inputBlockStateValuesJson
+import dev.notypie.impl.command.plainTextInputStateJson
+import dev.notypie.impl.command.timepickerStateJson
+import dev.notypie.impl.command.toInboundCommand
 import dev.notypie.repository.calendar.GoogleCalendarConnectionRepository
 import dev.notypie.repository.calendar.schema.CalendarSyncStatus
 import dev.notypie.repository.createSnapshotIsolationFailure
@@ -20,6 +33,7 @@ import dev.notypie.repository.meeting.RescheduleResult
 import dev.notypie.repository.meeting.schema.MeetingSchema
 import dev.notypie.schema.createMeetingSchema
 import dev.notypie.schema.createMeetingSchemaWithParticipant
+import dev.notypie.templates.RescheduleMeetingModalIds
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.nulls.shouldBeNull
@@ -78,13 +92,14 @@ class MeetingWriteJpaTransactionTest :
             TransactionTemplate(store.transactionManager).executeWithoutResult { action() }
         }
 
-        fun persistMeeting(startAt: LocalDateTime): MeetingSchema =
+        fun persistMeeting(startAt: LocalDateTime, endAt: LocalDateTime? = null): MeetingSchema =
             store.inNewTransaction {
                 store.jpaMeetingRepository.save(
                     createMeetingSchemaWithParticipant(
                         publisherId = host,
                         participantUserId = "U_GUEST",
                         startAt = startAt,
+                        endAt = endAt,
                     ),
                 )
             }
@@ -204,6 +219,98 @@ class MeetingWriteJpaTransactionTest :
             }
         }
 
+        given("a host who renames a meeting whose reminder is already armed") {
+            val startAt = LocalDateTime.of(2026, 7, 1, 10, 0)
+            val meeting = persistMeeting(startAt = startAt)
+            armReminder(meetingId = meeting.id)
+
+            `when`("only the title is edited") {
+                interaction {
+                    rescheduleService().rescheduleMeeting(
+                        event =
+                            createRescheduleMeetingEvent(
+                                meetingUid = meeting.meetingUid,
+                                requesterId = host,
+                                newStartAt = startAt,
+                                newTitle = "Design sync",
+                            ),
+                    )
+                }
+
+                then("the reminder stays armed and is sent under the new title") {
+                    reminderArmed(meetingId = meeting.id) shouldBe true
+                    store.reminderRepository
+                        .findDueBefore(before = Instant.parse("2026-07-01T00:00:01Z"), limit = 10)
+                        .single { it.meetingId == meeting.id }
+                        .meetingTitle shouldBe "Design sync"
+                }
+            }
+        }
+
+        given("a host who changes only the start of a 90-minute meeting in the edit modal") {
+            val startAt = LocalDateTime.of(2026, 7, 1, 10, 0)
+            val meeting = persistMeeting(startAt = startAt, endAt = startAt.plusMinutes(90L))
+            val stateEntries =
+                listOf(
+                    StateValueEntry(
+                        blockId = RescheduleMeetingModalIds.TITLE_BLOCK_ID,
+                        actionId = RescheduleMeetingModalIds.TITLE_ACTION_ID,
+                        stateJson = plainTextInputStateJson(value = meeting.name),
+                    ),
+                    StateValueEntry(
+                        blockId = RescheduleMeetingModalIds.DATE_BLOCK_ID,
+                        actionId = RescheduleMeetingModalIds.DATE_ACTION_ID,
+                        stateJson = datepickerStateJson(selectedDate = "2026-07-01"),
+                    ),
+                    StateValueEntry(
+                        blockId = RescheduleMeetingModalIds.TIME_BLOCK_ID,
+                        actionId = RescheduleMeetingModalIds.TIME_ACTION_ID,
+                        stateJson = timepickerStateJson(selectedTime = "14:00"),
+                    ),
+                    StateValueEntry(
+                        blockId = RescheduleMeetingModalIds.END_TIME_BLOCK_ID,
+                        actionId = RescheduleMeetingModalIds.END_TIME_ACTION_ID,
+                        stateJson = timepickerStateJson(selectedTime = null),
+                    ),
+                )
+
+            `when`("the submission, with the end time left blank, runs from the Slack payload to the database") {
+                val payload =
+                    createRoutingOnlyViewSubmissionJson(
+                        callbackId = RescheduleMeetingModalIds.CALLBACK_ID,
+                        privateMetadata = "${meeting.meetingUid},MEETING_RESCHEDULE_SUBMIT,$host,C_ORIGIN",
+                        stateValues = inputBlockStateValuesJson(entries = stateEntries),
+                    )
+                val command =
+                    InteractionCommand(
+                        appName = "meeting-write-test",
+                        idempotencyKey = UUID.randomUUID(),
+                        commandData =
+                            SlackInteractionRequestParser().parseStringPayload(payload = payload).toInboundCommand(),
+                        actorRole = UserRole.USER,
+                        now = LocalDateTime.now(clock),
+                    )
+                command.handleEvent()
+                val event =
+                    SlackIntentResolver()
+                        .resolveAll(
+                            intents = command.drainIntents().filterIsInstance<CommandIntent>(),
+                            basicInfo = createCommandBasicInfo(),
+                        ).filterIsInstance<RescheduleMeetingEvent>()
+                        .single()
+                interaction { rescheduleService().rescheduleMeeting(event = event) }
+
+                then("the meeting moves past its old end and is still 90 minutes long") {
+                    val reloaded = reload(meetingUid = meeting.meetingUid)
+                    reloaded.startAt shouldBe LocalDateTime.of(2026, 7, 1, 14, 0)
+                    reloaded.endAt shouldBe LocalDateTime.of(2026, 7, 1, 15, 30)
+                    reloaded.name shouldBe meeting.name
+                    publisher.committedEphemeralMarkdowns shouldBe
+                        listOf("Meeting rescheduled to 2026-07-01 14:00 ~ 2026-07-01 15:30.")
+                }
+            }
+        }
+
         given("a reschedule whose calendar mirror hook fails") {
             val originalStart = LocalDateTime.of(2026, 7, 1, 10, 0)
             val meeting = persistMeeting(startAt = originalStart)
@@ -236,7 +343,7 @@ class MeetingWriteJpaTransactionTest :
                     reloaded.version shouldBe 0L
                     reminderArmed(meetingId = meeting.id) shouldBe true
                     publisher.committedEphemeralMarkdowns shouldBe
-                        listOf("Failed to reschedule the meeting. Please try again later.")
+                        listOf("Failed to update the meeting. Please try again later.")
                     publisher.committedMessages.filterIsInstance<OutboundMessage.ChannelMessage>().size shouldBe 0
                 }
             }
@@ -370,6 +477,8 @@ class MeetingWriteJpaTransactionTest :
                         meetingUid: UUID,
                         requesterId: String,
                         newStartAt: LocalDateTime,
+                        newEndAt: LocalDateTime?,
+                        newTitle: String?,
                     ): RescheduleResult {
                         attemptEntityManagers.add(store.currentEntityManager())
                         if (attemptEntityManagers.size == 1) {
@@ -388,6 +497,8 @@ class MeetingWriteJpaTransactionTest :
                             meetingUid = meetingUid,
                             requesterId = requesterId,
                             newStartAt = newStartAt,
+                            newEndAt = newEndAt,
+                            newTitle = newTitle,
                         )
                     }
                 }

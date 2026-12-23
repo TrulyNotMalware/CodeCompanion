@@ -76,6 +76,11 @@ class InboundForm(
 object InboundFieldKeys {
     const val ADD_PARTICIPANT_USERS: String = "add_participant_users"
 
+    const val RESCHEDULE_MEETING_TITLE: String = "reschedule_meeting_title"
+    const val RESCHEDULE_MEETING_DATE: String = "reschedule_meeting_date"
+    const val RESCHEDULE_MEETING_TIME: String = "reschedule_meeting_time"
+    const val RESCHEDULE_MEETING_END_TIME: String = "reschedule_meeting_end_time"
+
     const val STANDUP_ANSWER_QUESTION_PREFIX: String = "standup_q_"
 
     const val STANDUP_SETUP_NAME: String = "standup_setup_name"
@@ -95,8 +100,10 @@ sealed interface InboundSubmission {
     data class RescheduleMeeting(
         val meetingUidRaw: String,
         val requesterId: String,
+        val title: String,
         val date: String,
         val time: String,
+        val endTime: String,
         val listHandle: ResponseReplaceHandle?,
     ) : InboundSubmission
 

@@ -84,6 +84,8 @@ class RescheduleMeetingPayload(
     val meetingUid: UUID,
     val requesterId: String,
     val newStartAt: LocalDateTime,
+    val newEndAt: LocalDateTime?,
+    val newTitle: String?,
     val listHandle: ResponseReplaceHandle?,
     val responseBasicInfo: CommandBasicInfo,
 ) : EventPayload

@@ -76,6 +76,10 @@ class InputBuilder(
         input["label"] = plainText(text = text)
     }
 
+    fun hint(text: String) {
+        input["hint"] = plainText(text = text)
+    }
+
     fun optional(value: Boolean = true) {
         input["optional"] = value
     }

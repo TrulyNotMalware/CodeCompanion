@@ -88,7 +88,12 @@ fun plainTextInputStateJson(value: String) = """{"type":"plain_text_input","valu
 
 fun datepickerStateJson(selectedDate: String) = """{"type":"datepicker","selected_date":"$selectedDate"}"""
 
-fun timepickerStateJson(selectedTime: String) = """{"type":"timepicker","selected_time":"$selectedTime"}"""
+fun timepickerStateJson(selectedTime: String?) =
+    if (selectedTime == null) {
+        """{"type":"timepicker","selected_time":null}"""
+    } else {
+        """{"type":"timepicker","selected_time":"$selectedTime"}"""
+    }
 
 fun checkboxesStateJson(selectedOptions: List<Pair<String, String>>) =
     if (selectedOptions.isEmpty()) {

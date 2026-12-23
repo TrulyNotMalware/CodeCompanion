@@ -24,6 +24,8 @@ internal class RescheduleMeetingSubmissionContext(
                     meetingUid = model.meetingUid,
                     requesterId = model.requesterId,
                     newStartAt = model.newStartAt,
+                    newEndAt = model.newEndAt,
+                    newTitle = model.newTitle,
                     listHandle = model.listHandle,
                 ),
         )

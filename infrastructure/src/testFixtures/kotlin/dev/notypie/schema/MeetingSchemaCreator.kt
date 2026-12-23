@@ -2,13 +2,25 @@ package dev.notypie.schema
 
 import dev.notypie.domain.TEST_CHANNEL_ID
 import dev.notypie.domain.TEST_USER_ID
+import dev.notypie.domain.meet.dto.MeetingDto
 import dev.notypie.domain.meet.entity.RejectReason
+import dev.notypie.repository.meeting.RescheduleResult
 import dev.notypie.repository.meeting.schema.MeetingReminderSchema
 import dev.notypie.repository.meeting.schema.MeetingSchema
 import dev.notypie.repository.meeting.schema.ParticipantsSchema
 import java.time.Instant
 import java.time.LocalDateTime
 import java.util.UUID
+
+fun createRescheduleUpdated(
+    meeting: MeetingDto,
+    previousTitle: String = meeting.title,
+    previousStartAt: LocalDateTime = meeting.startAt.minusDays(1L),
+    previousEndAt: LocalDateTime? = meeting.endAt?.minusDays(1L),
+) = RescheduleResult.Updated(
+    previous = meeting.copy(title = previousTitle, startAt = previousStartAt, endAt = previousEndAt),
+    meeting = meeting,
+)
 
 fun createMeetingSchema(
     id: Long = 0L,
@@ -59,12 +71,14 @@ fun createMeetingSchemaWithParticipant(
     participantUserId: String = TEST_USER_ID,
     name: String = "test meeting schema",
     startAt: LocalDateTime = LocalDateTime.now(),
+    endAt: LocalDateTime? = null,
 ): MeetingSchema {
     val meeting =
         createMeetingSchema(
             publisherId = publisherId,
             name = name,
             startAt = startAt,
+            endAt = endAt,
         )
     meeting.participants.add(createParticipants(meeting = meeting, userId = participantUserId))
     return meeting

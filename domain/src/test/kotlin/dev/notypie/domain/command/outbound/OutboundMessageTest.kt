@@ -52,6 +52,8 @@ class OutboundMessageTest :
                             channel = channel,
                             listHandle = handle,
                             currentStartAt = null,
+                            currentEndAt = null,
+                            currentTitle = "",
                         ),
                         ModalForm.AddParticipant(
                             meetingUid = meetingUid,
@@ -68,6 +70,8 @@ class OutboundMessageTest :
                             meetingUid = meetingUid,
                             requesterId = requesterId,
                             newStartAt = newStartAt,
+                            newEndAt = null,
+                            newTitle = null,
                             listHandle = handle,
                         ),
                         CommandIntent.AddParticipant(
@@ -86,6 +90,8 @@ class OutboundMessageTest :
                             meetingUid = meetingUid,
                             requesterId = requesterId,
                             newStartAt = newStartAt,
+                            newEndAt = null,
+                            newTitle = null,
                             listHandle = handle,
                         ),
                     )
@@ -144,6 +150,8 @@ class OutboundMessageTest :
                             channel = rescheduleChannel,
                             listHandle = null,
                             currentStartAt = LocalDateTime.of(2026, 11, 3, 10, 0),
+                            currentEndAt = null,
+                            currentTitle = "",
                         )
                     reschedule.meetingUid shouldBe meetingUid
                     reschedule.requesterId shouldBe "U1"

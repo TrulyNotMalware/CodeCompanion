@@ -72,7 +72,7 @@ class RescheduleMeetingContextTest :
             }
         }
 
-        given("RescheduleMeetingContext receives a click whose routing extras may carry the meeting's start") {
+        given("RescheduleMeetingContext receives a click whose routing extras may carry the meeting's values") {
             val meetingUid = UUID.randomUUID()
 
             fun openedForm(routingExtras: List<String>): ModalForm.Reschedule {
@@ -97,12 +97,39 @@ class RescheduleMeetingContextTest :
                     .shouldBeInstanceOf<ModalForm.Reschedule>()
             }
 
-            `when`("the second routing extra is an ISO local date-time") {
-                val form = openedForm(routingExtras = listOf(meetingUid.toString(), "2026-11-03T10:00"))
+            `when`("the extras carry the start, end and title") {
+                val form =
+                    openedForm(
+                        routingExtras =
+                            listOf(meetingUid.toString(), "2026-11-03T10:00", "2026-11-03T11:30", "Design, sync"),
+                    )
 
-                then("the modal form carries it as the current start") {
+                then("the modal form carries all three as the current values") {
                     form.meetingUid shouldBe meetingUid
                     form.currentStartAt shouldBe LocalDateTime.of(2026, 11, 3, 10, 0)
+                    form.currentEndAt shouldBe LocalDateTime.of(2026, 11, 3, 11, 30)
+                    form.currentTitle shouldBe "Design, sync"
+                }
+            }
+
+            `when`("the click comes from a list rendered before the end and title were carried") {
+                val form = openedForm(routingExtras = listOf(meetingUid.toString(), "2026-11-03T10:00"))
+
+                then("the form carries the start and leaves the end and title empty") {
+                    form.currentStartAt shouldBe LocalDateTime.of(2026, 11, 3, 10, 0)
+                    form.currentEndAt.shouldBeNull()
+                    form.currentTitle shouldBe ""
+                }
+            }
+
+            `when`("the meeting has no end, so its extra is blank") {
+                val form =
+                    openedForm(routingExtras = listOf(meetingUid.toString(), "2026-11-03T10:00", "", "Design sync"))
+
+                then("only the end is missing from the form") {
+                    form.currentStartAt shouldBe LocalDateTime.of(2026, 11, 3, 10, 0)
+                    form.currentEndAt.shouldBeNull()
+                    form.currentTitle shouldBe "Design sync"
                 }
             }
 

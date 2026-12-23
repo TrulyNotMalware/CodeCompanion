@@ -116,6 +116,74 @@ class SlackInboundMapperTest :
             }
         }
 
+        given("an edit-meeting view_submission") {
+            val meetingUid = UUID.randomUUID()
+
+            fun state(type: ActionElementTypes, blockId: String, value: String) =
+                States(type = type, isSelected = value.isNotBlank(), selectedValue = value, blockId = blockId)
+
+            fun submissionOf(states: List<States>): InboundSubmission.RescheduleMeeting =
+                createInteractionPayloadInput(
+                    commandDetailType = CommandDetailType.MEETING_RESCHEDULE_SUBMIT,
+                    currentAction = States(type = ActionElementTypes.APPLY_BUTTON, isSelected = true),
+                    states = states,
+                    idempotencyKey = meetingUid,
+                ).copy(routingExtras = listOf("U_HOST", "C1"))
+                    .toInbound()
+                    .submission
+                    .shouldBeInstanceOf<InboundSubmission.RescheduleMeeting>()
+
+            val date =
+                state(type = ActionElementTypes.DATE_PICKER, blockId = "reschedule_meeting_date", value = "2099-07-10")
+            val start =
+                state(type = ActionElementTypes.TIME_PICKER, blockId = "reschedule_meeting_time", value = "15:45")
+
+            `when`("the end time arrives before the start time in the view state") {
+                val submission =
+                    submissionOf(
+                        states =
+                            listOf(
+                                state(
+                                    type = ActionElementTypes.TIME_PICKER,
+                                    blockId = "reschedule_meeting_end_time",
+                                    value = "16:30",
+                                ),
+                                start,
+                                date,
+                                state(
+                                    type = ActionElementTypes.PLAIN_TEXT_INPUT,
+                                    blockId = "reschedule_meeting_title",
+                                    value = "Design sync",
+                                ),
+                            ),
+                    )
+
+                then("each value is read by its block, not by its position") {
+                    submission shouldBe
+                        InboundSubmission.RescheduleMeeting(
+                            meetingUidRaw = meetingUid.toString(),
+                            requesterId = "U_HOST",
+                            title = "Design sync",
+                            date = "2099-07-10",
+                            time = "15:45",
+                            endTime = "16:30",
+                            listHandle = null,
+                        )
+                }
+            }
+
+            `when`("the modal was opened before the title and end fields existed") {
+                val submission = submissionOf(states = listOf(date, start))
+
+                then("the date and time are read and both new fields are blank") {
+                    submission.date shouldBe "2099-07-10"
+                    submission.time shouldBe "15:45"
+                    submission.title shouldBe ""
+                    submission.endTime shouldBe ""
+                }
+            }
+        }
+
         given("a standup-answer view_submission with unordered per-question fields") {
             val sessionUid = UUID.randomUUID()
             val payload =

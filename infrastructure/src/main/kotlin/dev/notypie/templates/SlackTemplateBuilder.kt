@@ -42,6 +42,8 @@ interface SlackTemplateBuilder {
     fun rescheduleMeetingModalViewJson(
         meetingUid: UUID,
         currentStartAt: LocalDateTime,
+        currentEndAt: LocalDateTime?,
+        currentTitle: String,
         requesterId: String,
         channel: String,
         listResponseUrl: String,

@@ -1909,6 +1909,35 @@ class CalendarSyncServiceTest :
             }
         }
 
+        given("a mirrored meeting whose title and end are edited") {
+            val world = TwoWorkers()
+            val meeting = persistHostedMeeting(startAt = meetingStart)
+            val eventId = mirroredEventIdOf(meetingUid = meeting.meetingUid, slackUserId = host)
+            queueStore.inNewTransaction {
+                queueStore.calendarEventRepository.enqueue(meetingId = meeting.id, slackUserId = host, now = start)
+            }
+            world.workerA.syncDue()
+
+            queueStore.inNewTransaction {
+                queueStore.meetingRepository.rescheduleMeeting(
+                    meetingUid = meeting.meetingUid,
+                    requesterId = host,
+                    newStartAt = meetingStart,
+                    newEndAt = meetingStart.plusMinutes(25L),
+                    newTitle = "Design sync",
+                )
+                queueStore.calendarEventRepository.touchMeeting(meetingId = meeting.id, now = world.clock.instant())
+            }
+            world.workerA.syncDue()
+
+            then("the next sync writes both to the existing event and leaves its start alone") {
+                val event = world.googleEvents.getValue(eventId)
+                event.summary shouldBe "Design sync"
+                event.start shouldBe meetingStart
+                event.end shouldBe meetingStart.plusMinutes(25L)
+            }
+        }
+
         given("two replicas on one row, where the first stalls past the stuck threshold before its patch lands") {
             val world = TwoWorkers()
             val meeting = persistHostedMeeting(startAt = meetingStart)
@@ -1920,6 +1949,8 @@ class CalendarSyncServiceTest :
                         meetingUid = meeting.meetingUid,
                         requesterId = host,
                         newStartAt = newStartAt,
+                        newEndAt = null,
+                        newTitle = null,
                     )
                     queueStore.calendarEventRepository.touchMeeting(meetingId = meeting.id, now = world.clock.instant())
                 }

@@ -67,15 +67,19 @@ fun createAddParticipantSubmission(
 fun createRescheduleMeetingSubmission(
     meetingUidRaw: String = UUID.randomUUID().toString(),
     requesterId: String = "U_HOST",
+    title: String = "",
     date: String = "2099-10-01",
     time: String = "14:30",
+    endTime: String = "",
     listHandle: ResponseReplaceHandle? = null,
 ): InboundSubmission.RescheduleMeeting =
     InboundSubmission.RescheduleMeeting(
         meetingUidRaw = meetingUidRaw,
         requesterId = requesterId,
+        title = title,
         date = date,
         time = time,
+        endTime = endTime,
         listHandle = listHandle,
     )
 

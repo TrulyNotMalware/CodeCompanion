@@ -73,14 +73,18 @@ open class MeetingRepositoryImpl(
         meetingUid: UUID,
         requesterId: String,
         newStartAt: LocalDateTime,
+        newEndAt: LocalDateTime?,
+        newTitle: String?,
     ): RescheduleResult {
         val schema =
             findActiveMeetingOwnedBy(meetingUid = meetingUid, requesterId = requesterId)
                 ?: return RescheduleResult.NotAuthorized
-        if (schema.startAt == newStartAt) return RescheduleResult.AlreadyAtRequestedTime
-        schema.reschedule(newStartAt = newStartAt)
+        val previous = schema.toMeetingDto()
+        schema.edit(newStartAt = newStartAt, newEndAt = newEndAt, newTitle = newTitle)
+        val updated = schema.toMeetingDto()
+        if (updated == previous) return RescheduleResult.Unchanged
         jpaMeetingRepository.saveAndFlush(schema)
-        return RescheduleResult.Rescheduled(meeting = schema.toMeetingDto())
+        return RescheduleResult.Updated(previous = previous, meeting = updated)
     }
 
     private fun findActiveMeetingOwnedBy(meetingUid: UUID, requesterId: String): MeetingSchema? =

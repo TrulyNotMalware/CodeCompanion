@@ -32,10 +32,6 @@ internal class RescheduleMeetingContext(
                 .firstOrNull()
                 ?.toUuidOrNull()
                 ?: return successOutput()
-        val currentStartAt =
-            interaction.routingExtras
-                .getOrNull(index = 1)
-                ?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() }
         addOutbound(
             message =
                 OutboundMessage.OpenModal(
@@ -46,12 +42,17 @@ internal class RescheduleMeetingContext(
                             requesterId = interaction.actor.id,
                             channel = ConversationTarget(id = interaction.channelId),
                             listHandle = replaceHandleOrNull(raw = interaction.reply.raw),
-                            currentStartAt = currentStartAt,
+                            currentStartAt = interaction.dateTimeExtra(index = 1),
+                            currentEndAt = interaction.dateTimeExtra(index = 2),
+                            currentTitle = interaction.routingExtras.getOrNull(index = 3).orEmpty(),
                         ),
                 ),
         )
         return successOutput()
     }
+
+    private fun InboundInteraction.dateTimeExtra(index: Int): LocalDateTime? =
+        routingExtras.getOrNull(index = index)?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() }
 
     private fun successOutput() =
         CommandOutput.success(
