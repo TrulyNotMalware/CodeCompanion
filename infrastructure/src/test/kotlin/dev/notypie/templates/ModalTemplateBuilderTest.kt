@@ -407,6 +407,7 @@ class ModalTemplateBuilderTest :
                     templateBuilder.approvalTemplate(
                         headLineText = "Approval Request",
                         approvalContents = testApprovalContents,
+                        routingExtras = emptyList(),
                     )
 
                 then("interactionStates should contain approval and reject states") {
@@ -447,6 +448,7 @@ class ModalTemplateBuilderTest :
                     templateBuilder.approvalTemplate(
                         headLineText = "Approval Request",
                         approvalContents = testApprovalContents.copy(subTitle = "Sprint Planning"),
+                        routingExtras = emptyList(),
                     )
 
                 then("the title section is rendered between the publisher and the buttons") {
@@ -478,6 +480,7 @@ class ModalTemplateBuilderTest :
                     createModalTemplateBuilder(restRequester = profileRequester).approvalTemplate(
                         headLineText = "Approval Request",
                         approvalContents = testApprovalContents.copy(subTitle = "<!channel> <https://evil.example|x>"),
+                        routingExtras = emptyList(),
                     )
 
                 then("both are escaped") {
@@ -510,6 +513,7 @@ class ModalTemplateBuilderTest :
                     degradedBuilder.approvalTemplate(
                         headLineText = "Approval Request",
                         approvalContents = testApprovalContents,
+                        routingExtras = emptyList(),
                     )
 
                 then("the message still renders, naming the publisher by mention and without a thumbnail") {
@@ -882,7 +886,7 @@ class ModalTemplateBuilderTest :
                     rescheduleButton.actionId shouldBe "${MeetingActionIds.RESCHEDULE_ACTION_ID}_$meetingUid"
                     rescheduleButton.style shouldBe "primary"
                     rescheduleButton.value shouldBe
-                        "$listKey,MEETING_RESCHEDULE_REQUEST,$meetingUid,2026-11-03T10:00:00"
+                        "$listKey,MEETING_RESCHEDULE_REQUEST,$meetingUid,2026-11-03T10%3A00%3A00"
 
                     val addParticipantButton = buttons[1]
                     addParticipantButton.actionId shouldBe "${MeetingActionIds.ADD_PARTICIPANT_ACTION_ID}_$meetingUid"
@@ -997,7 +1001,7 @@ class ModalTemplateBuilderTest :
                             .map { it as ButtonElement }
                     buttons.map { it.value } shouldBe
                         listOf(
-                            "$listKey,MEETING_RESCHEDULE_REQUEST,$hostMeetingUid,2026-11-03T10:00:30",
+                            "$listKey,MEETING_RESCHEDULE_REQUEST,$hostMeetingUid,2026-11-03T10%3A00%3A30",
                             "$listKey,MEETING_ADD_PARTICIPANT_REQUEST,$hostMeetingUid",
                             "$listKey,CANCEL_MEETING,$hostMeetingUid",
                         )

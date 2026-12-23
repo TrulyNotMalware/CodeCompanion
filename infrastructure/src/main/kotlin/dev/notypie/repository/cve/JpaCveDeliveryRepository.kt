@@ -23,13 +23,14 @@ private const val UNDELIVERED_SELECT = """
       AND t.deliveryMode = :deliveryMode
       AND t.active = true
       AND e.createdAt >= :since
+      AND e.createdAt >= s.createdAt
       AND e.updatedAt < :doneBefore
       AND d.id IS NULL
 """
 
 @Repository
 interface JpaCveDeliveryRepository : JpaRepository<CveDeliverySchema, Long> {
-    // MariaDB-only INSERT IGNORE (untestable on H2) on unique(event_id,user_id) — the only guard against a double DM.
+    // INSERT IGNORE on unique(event_id, user_id) is the only guard against a double DM.
     @Modifying
     @Transactional
     @Query(

@@ -130,13 +130,9 @@ class SlackInteractionRequestParser : InteractionPayloadParser {
 
         val currentAction = parseCurrentAction(blockActionPayload.actions)
         val botId = if (container.isEphemeral) blockActionPayload.apiAppId else blockActionPayload.message.botId
-        val rawEmbeddedText: String =
-            when {
-                container.isEphemeral && currentAction.type.isPrimary -> currentAction.selectedValue
-                container.isEphemeral -> ""
-                else -> blockActionPayload.message.text
-            }
-        val tokens = rawEmbeddedText.split(",").map { it.trim() }
+        val buttonValue = if (currentAction.type.isPrimary) currentAction.selectedValue else ""
+        val messageText = if (container.isEphemeral) "" else blockActionPayload.message.text.orEmpty()
+        val tokens = routingTokens(buttonValue = buttonValue, messageText = messageText)
         val idempotencyKey = tokens.getOrNull(0)?.takeIf { it.isNotBlank() } ?: ""
         val type =
             tokens
@@ -163,6 +159,20 @@ class SlackInteractionRequestParser : InteractionPayloadParser {
             routingExtras = routingExtras,
         )
     }
+
+    // Notices posted before decision #80 carry their extras only in message.text, a standup prompt under another key.
+    private fun routingTokens(buttonValue: String, messageText: String): List<String> {
+        val buttonTokens = buttonValue.splitTokens()
+        val textTokens = messageText.splitTokens()
+        val isLegacyNotice =
+            buttonTokens.size == 2 &&
+                textTokens.size > 2 &&
+                textTokens[1] == buttonTokens[1] &&
+                buttonTokens[0] in textTokens
+        return if (isLegacyNotice) buttonTokens + textTokens.drop(n = 2) else buttonTokens
+    }
+
+    private fun String.splitTokens(): List<String> = split(",").map { it.trim() }
 
     private fun recoverDeliveryChannel(type: CommandDetailType, routingExtras: List<String>): String =
         when (type) {

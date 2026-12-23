@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-30 | Updated: 2026-12-04 -->
+<!-- Generated: 2026-08-30 | Updated: 2026-12-09 -->
 
 # infrastructure/repository/cve
 
@@ -24,7 +24,7 @@ statement: `INSERT IGNORE` on a unique key or a claim-token CAS.
 | `JpaCveSubscriptionRepository.kt` | Derived `findByUserId`, `deleteByUserIdAndTopicIdIn(): Long`; native `insertIgnore(userId, topicId): Int`. Not `@Repository`-annotated |
 | `CveDeliveryRepository.kt` | `data class UndeliveredCveEvent(eventId, userId, topicKey, topicDisplayName, title, aiSummary?)`; port `claim(eventId, userId): Boolean`, `findUndelivered(deliveryMode, since, doneBefore, limit)` (event-major), `findUndeliveredByUser(...)` (same filter, user-major), `findUndeliveredForUser(deliveryMode, userId, since, doneBefore, limit)` (one user, event order), `dbNow(): LocalDateTime` |
 | `CveDeliveryRepositoryImpl.kt` | `claim` = affected rows `== 1`; the three reads are `@Transactional(readOnly = true)` and wrap `limit` into a `PageRequest` |
-| `JpaCveDeliveryRepository.kt` | Native `INSERT IGNORE ... 'SENT'` claim; JPQL `findUndelivered` joining `cve_topic` and `cve_subscription` to `cve_event` by unrelated-entity `ON`, anti-joining `cve_delivery` (`d.id IS NULL`), filtering `DONE`, `deliveryMode`, `active = true`, `createdAt >= :since`, `updatedAt < :doneBefore`, ordered by event id then user id; native `dbNow()` = `SELECT LOCALTIMESTAMP(6)` The three reads share one `UNDELIVERED_SELECT` and differ only in order: `findUndelivered` `e.id, s.userId` (immediate: oldest events first across users), `findUndeliveredByUser` `s.userId, e.id` (digest: a page cut can split only its last user), `findUndeliveredForUser` adds `s.userId = :userId`. |
+| `JpaCveDeliveryRepository.kt` | Native `INSERT IGNORE ... 'SENT'` claim; JPQL `findUndelivered` joining `cve_topic` and `cve_subscription` to `cve_event` by unrelated-entity `ON`, anti-joining `cve_delivery` (`d.id IS NULL`), filtering `DONE`, `deliveryMode`, `active = true`, `createdAt >= :since`, `e.createdAt >= s.createdAt` (a subscriber gets only events collected at or after their subscription row; both columns are DB-stamped, 2026-12-09), `updatedAt < :doneBefore`, ordered by event id then user id; native `dbNow()` = `SELECT LOCALTIMESTAMP(6)` The three reads share one `UNDELIVERED_SELECT` and differ only in order: `findUndelivered` `e.id, s.userId` (immediate: oldest events first across users), `findUndeliveredByUser` `s.userId, e.id` (digest: a page cut can split only its last user), `findUndeliveredForUser` adds `s.userId = :userId`. |
 | `CveCollectLedgerRepository.kt` | Port `claimWindow(topicId, windowStart): Boolean`, `deleteOlderThan(cutoff): Int`, `latestWindowStart(): LocalDateTime?` |
 | `CveCollectLedgerRepositoryImpl.kt` | Thin delegation; `claimWindow` = affected rows `== 1` |
 | `JpaCveCollectLedgerRepository.kt` | Native `INSERT IGNORE` on `(topic_id, window_start)`; JPQL `deleteOlderThan`, `findLatestWindowStart` (`MAX(windowStart)`) |
@@ -40,8 +40,9 @@ statement: `INSERT IGNORE` on a unique key or a claim-token CAS.
 - **Four `INSERT IGNORE` claim signals; the affected-row count is the contract.** Event `insertIgnore`,
   `JpaCveSubscriptionRepository.insertIgnore`, `JpaCveDeliveryRepository.claim` and `claimWindow` return `1`
   when this call owns the row and `0` when a concurrent instance already did. `INSERT IGNORE` is MariaDB
-  syntax and **cannot run on H2**, which is why each has a `*ImplTest` delegation spec instead of a
-  `@DataJpaTest`.
+  syntax; H2 runs it in `MODE=MariaDB`, and `CveInsertIgnoreClaimTest` executes all four there (first call `1`,
+  duplicate `0`, 2026-12-09). The default-mode H2 the other `@DataJpaTest` specs share rejects the syntax, which
+  is why those cover the claims only through the `*ImplTest` delegation specs.
 - **The summary worker's safety is `claimForSummary` plus token-guarded `markDone` / `markFailed` /
   `releaseClaim`.** The claim re-checks `retry_count < :maxRetries` so a stale candidate cannot revive a
   dead-letter row; `releaseClaim` returns the row to PENDING **without** consuming the retry budget
@@ -92,9 +93,10 @@ statement: `INSERT IGNORE` on a unique key or a claim-token CAS.
 Pairing: `JpaCveEventRepositoryTest`, `JpaCveTopicRepositoryTest`, `JpaCveDeliveryRepositoryTest`,
 `JpaCveCollectLedgerRepositoryTest` are `@DataJpaTest` on the shared H2 and exercise the JPQL / native CAS
 (claim race, foreign token, stale dead-letter claim, `resetStuck`, `findUndelivered` filters);
-`Cve*RepositoryImplTest` are MockK delegation specs and the **only** coverage of the `INSERT IGNORE` claim
-mapping. `JpaCveSubscriptionRepository` has no H2 spec. A change to any WHERE guard needs a losing-path case
-in the `Jpa*` spec, not only the winning one.
+`Cve*RepositoryImplTest` are MockK delegation specs covering the `INSERT IGNORE` claim mapping (row count →
+`Boolean`, truncation, de-duplication); `CveInsertIgnoreClaimTest` executes the four statements on a
+`MODE=MariaDB` H2. `JpaCveSubscriptionRepository`'s derived queries have no H2 spec beyond the `findByUserId`
+read there. A change to any WHERE guard needs a losing-path case in the `Jpa*` spec, not only the winning one.
 
 ### Common Patterns
 - Port interface + `open class *Impl` with `@Transactional` on every write + `Jpa*Repository`.
