@@ -110,10 +110,12 @@ class MeetingRepositoryImplTest :
                         meetingUid = meetingUid,
                         requesterId = TEST_USER_ID,
                         newStartAt = originalStart.plusHours(2L),
+                        newEndAt = null,
+                        newTitle = null,
                     )
 
                 then("the managed row is moved with its duration preserved and flushed") {
-                    (result as RescheduleResult.Rescheduled).meeting.startAt shouldBe originalStart.plusHours(2L)
+                    (result as RescheduleResult.Updated).meeting.startAt shouldBe originalStart.plusHours(2L)
                     schema.startAt shouldBe originalStart.plusHours(2L)
                     schema.endAt shouldBe originalStart.plusHours(2L).plusMinutes(90L)
                     verify(exactly = 1) { jpaMeetingRepository.saveAndFlush(schema) }
@@ -128,6 +130,8 @@ class MeetingRepositoryImplTest :
                     meetingUid = meetingUid,
                     requesterId = TEST_USER_ID,
                     newStartAt = originalStart.plusHours(2L),
+                    newEndAt = null,
+                    newTitle = null,
                 )
 
                 then("endAt stays null") {
@@ -146,6 +150,8 @@ class MeetingRepositoryImplTest :
                         meetingUid = meetingUid,
                         requesterId = "U_NOT_THE_HOST",
                         newStartAt = originalStart.plusHours(2L),
+                        newEndAt = null,
+                        newTitle = null,
                     )
 
                 then("the row is left untouched and nothing is flushed") {
@@ -170,10 +176,12 @@ class MeetingRepositoryImplTest :
                         meetingUid = meetingUid,
                         requesterId = TEST_USER_ID,
                         newStartAt = originalStart,
+                        newEndAt = null,
+                        newTitle = null,
                     )
 
                 then("it reports the no-op and flushes nothing") {
-                    result shouldBe RescheduleResult.AlreadyAtRequestedTime
+                    result shouldBe RescheduleResult.Unchanged
                     schema.endAt shouldBe originalStart.plusMinutes(90L)
                     verify(exactly = 0) { jpaMeetingRepository.saveAndFlush(any<MeetingSchema>()) }
                 }
@@ -187,6 +195,8 @@ class MeetingRepositoryImplTest :
                         meetingUid = meetingUid,
                         requesterId = TEST_USER_ID,
                         newStartAt = originalStart.plusHours(2L),
+                        newEndAt = null,
+                        newTitle = null,
                     ) shouldBe RescheduleResult.NotAuthorized
                 }
             }

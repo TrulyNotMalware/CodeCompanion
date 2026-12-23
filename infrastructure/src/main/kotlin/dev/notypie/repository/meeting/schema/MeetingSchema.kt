@@ -29,8 +29,7 @@ class MeetingSchema(
     val meetingUid: UUID,
     @field:Column(name = "idempotency_key", unique = true, nullable = false)
     val idempotencyKey: UUID,
-    @field:Column(name = "name", nullable = false)
-    val name: String,
+    name: String,
     startAt: LocalDateTime,
     endAt: LocalDateTime? = null,
     isCanceled: Boolean = false,
@@ -56,6 +55,10 @@ class MeetingSchema(
     @field:Column(name = "updated_at")
     val updatedAt: LocalDateTime? = null,
 ) {
+    @field:Column(name = "name", nullable = false)
+    var name: String = name
+        protected set
+
     @field:Column(name = "start_at", nullable = false)
     var startAt: LocalDateTime = startAt
         protected set
@@ -73,9 +76,14 @@ class MeetingSchema(
     var version: Long = 0L
         protected set
 
-    fun reschedule(newStartAt: LocalDateTime) {
-        endAt = endAt?.takeIf { it.isAfter(startAt) }?.let { newStartAt.plus(Duration.between(startAt, it)) }
+    fun edit(newStartAt: LocalDateTime, newEndAt: LocalDateTime?, newTitle: String?) {
+        if (newEndAt != null) {
+            endAt = newEndAt
+        } else if (newStartAt != startAt) {
+            endAt = endAt?.takeIf { it.isAfter(startAt) }?.let { newStartAt.plus(Duration.between(startAt, it)) }
+        }
         startAt = newStartAt
+        if (newTitle != null) name = newTitle
     }
 
     fun cancel() {

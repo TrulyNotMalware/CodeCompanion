@@ -135,19 +135,23 @@ class SubmissionPipelineCharacterizationTest :
                             createRescheduleMeetingSubmission(
                                 meetingUidRaw = meetingUid.toString(),
                                 requesterId = "U_HOST",
+                                title = "Design sync",
                                 date = "2099-10-01",
                                 time = "14:30",
+                                endTime = "16:00",
                                 listHandle = ResponseReplaceHandle(raw = TEST_LIST_HANDLE),
                             ),
                     )
 
-                then("one RescheduleMeeting intent carries the combined start datetime") {
+                then("one RescheduleMeeting intent carries the combined start and end and the title") {
                     output.ok shouldBe true
                     val intent = effects.filterIsInstance<CommandIntent.RescheduleMeeting>().single()
                     intent.listHandle shouldBe ResponseReplaceHandle(raw = TEST_LIST_HANDLE)
                     intent.meetingUid shouldBe meetingUid
                     intent.requesterId shouldBe "U_HOST"
                     intent.newStartAt shouldBe LocalDateTime.of(2099, 10, 1, 14, 30)
+                    intent.newEndAt shouldBe LocalDateTime.of(2099, 10, 1, 16, 0)
+                    intent.newTitle shouldBe "Design sync"
                 }
             }
 

@@ -84,6 +84,8 @@ class SlackOutboundStager(
                         requesterId = form.requesterId,
                         channel = form.channel.id,
                         currentStartAt = currentStartAt,
+                        currentEndAt = form.currentEndAt,
+                        currentTitle = form.currentTitle,
                         listResponseUrl = form.listHandle?.raw.orEmpty(),
                     )
                 }

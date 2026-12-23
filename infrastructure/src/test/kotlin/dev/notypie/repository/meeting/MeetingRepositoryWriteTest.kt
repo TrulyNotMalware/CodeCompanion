@@ -53,14 +53,21 @@ class MeetingRepositoryWriteTest
                     )
                 }
 
-            fun reschedule(meetingUid: UUID, requesterId: String, newStartAt: LocalDateTime) =
-                inTx {
-                    repositoryImpl.rescheduleMeeting(
-                        meetingUid = meetingUid,
-                        requesterId = requesterId,
-                        newStartAt = newStartAt,
-                    )
-                }
+            fun reschedule(
+                meetingUid: UUID,
+                requesterId: String,
+                newStartAt: LocalDateTime,
+                newEndAt: LocalDateTime? = null,
+                newTitle: String? = null,
+            ) = inTx {
+                repositoryImpl.rescheduleMeeting(
+                    meetingUid = meetingUid,
+                    requesterId = requesterId,
+                    newStartAt = newStartAt,
+                    newEndAt = newEndAt,
+                    newTitle = newTitle,
+                )
+            }
 
             fun cancel(meetingUid: UUID, requesterId: String): MeetingDto? =
                 transactionTemplate.execute {
@@ -375,7 +382,7 @@ class MeetingRepositoryWriteTest
                         )
 
                     then("both times move by the same delta and the version is bumped") {
-                        rescheduled.shouldBeInstanceOf<RescheduleResult.Rescheduled>()
+                        rescheduled.shouldBeInstanceOf<RescheduleResult.Updated>()
                         val reloaded = reload(meetingUid = meetingUid)
                         reloaded.startAt shouldBe originalStart.plusHours(2L)
                         reloaded.endAt shouldBe originalStart.plusHours(2L).plusMinutes(90L)
@@ -405,6 +412,133 @@ class MeetingRepositoryWriteTest
                 }
             }
 
+            given("the host edits a 90-minute meeting's title or end") {
+                val start = LocalDateTime.of(2026, 8, 1, 10, 0)
+                val end = start.plusMinutes(90L)
+
+                fun persist(): UUID =
+                    jpaMeetingRepository
+                        .save(createMeetingSchema(name = "Sync", publisherId = "U_HOST", startAt = start, endAt = end))
+                        .meetingUid
+
+                `when`("only the title differs") {
+                    val meetingUid = persist()
+                    val result =
+                        reschedule(
+                            meetingUid = meetingUid,
+                            requesterId = "U_HOST",
+                            newStartAt = start,
+                            newTitle = "Design sync",
+                        ).shouldBeInstanceOf<RescheduleResult.Updated>()
+
+                    then("the title is stored, the times stay and the result carries both states") {
+                        result.previous.title shouldBe "Sync"
+                        result.meeting.title shouldBe "Design sync"
+                        val reloaded = reload(meetingUid = meetingUid)
+                        reloaded.name shouldBe "Design sync"
+                        reloaded.startAt shouldBe start
+                        reloaded.endAt shouldBe end
+                        reloaded.version shouldBe 1L
+                    }
+                }
+
+                `when`("only the title differs and the meeting ends on the next day") {
+                    val lateStart = LocalDateTime.of(2026, 8, 1, 23, 30)
+                    val nextDayEnd = lateStart.plusHours(1L)
+                    val meetingUid =
+                        jpaMeetingRepository
+                            .save(
+                                createMeetingSchema(
+                                    name = "Sync",
+                                    publisherId = "U_HOST",
+                                    startAt = lateStart,
+                                    endAt = nextDayEnd,
+                                ),
+                            ).meetingUid
+                    reschedule(
+                        meetingUid = meetingUid,
+                        requesterId = "U_HOST",
+                        newStartAt = lateStart,
+                        newTitle = "Night sync",
+                    )
+
+                    then("the end stays on the next day") {
+                        val reloaded = reload(meetingUid = meetingUid)
+                        reloaded.name shouldBe "Night sync"
+                        reloaded.endAt shouldBe nextDayEnd
+                    }
+                }
+
+                `when`("only the end differs") {
+                    val meetingUid = persist()
+                    val result =
+                        reschedule(
+                            meetingUid = meetingUid,
+                            requesterId = "U_HOST",
+                            newStartAt = start,
+                            newEndAt = start.plusMinutes(30L),
+                            newTitle = "Sync",
+                        ).shouldBeInstanceOf<RescheduleResult.Updated>()
+
+                    then("the end is stored and the start and title stay") {
+                        result.previous.endAt shouldBe end
+                        val reloaded = reload(meetingUid = meetingUid)
+                        reloaded.startAt shouldBe start
+                        reloaded.endAt shouldBe start.plusMinutes(30L)
+                        reloaded.name shouldBe "Sync"
+                    }
+                }
+
+                `when`("the start moves and an explicit end is given") {
+                    val meetingUid = persist()
+                    reschedule(
+                        meetingUid = meetingUid,
+                        requesterId = "U_HOST",
+                        newStartAt = start.plusDays(1L),
+                        newEndAt = start.plusDays(1L).plusMinutes(15L),
+                    )
+
+                    then("the given end wins over the kept duration") {
+                        val reloaded = reload(meetingUid = meetingUid)
+                        reloaded.startAt shouldBe start.plusDays(1L)
+                        reloaded.endAt shouldBe start.plusDays(1L).plusMinutes(15L)
+                    }
+                }
+
+                `when`("every submitted value equals the stored one") {
+                    val meetingUid = persist()
+                    val result =
+                        reschedule(
+                            meetingUid = meetingUid,
+                            requesterId = "U_HOST",
+                            newStartAt = start,
+                            newEndAt = end,
+                            newTitle = "Sync",
+                        )
+
+                    then("it is a no-op without a version bump") {
+                        result shouldBe RescheduleResult.Unchanged
+                        reload(meetingUid = meetingUid).version shouldBe 0L
+                    }
+                }
+
+                `when`("someone else submits a new title") {
+                    val meetingUid = persist()
+                    val result =
+                        reschedule(
+                            meetingUid = meetingUid,
+                            requesterId = "U_OTHER",
+                            newStartAt = start,
+                            newTitle = "Hijacked",
+                        )
+
+                    then("nothing is written") {
+                        result shouldBe RescheduleResult.NotAuthorized
+                        reload(meetingUid = meetingUid).name shouldBe "Sync"
+                    }
+                }
+            }
+
             given("a reschedule is resubmitted with the time the meeting already has") {
                 `when`("the first submission committed and the host submits the same time again") {
                     val originalStart = LocalDateTime.of(2026, 8, 1, 10, 0)
@@ -426,7 +560,7 @@ class MeetingRepositoryWriteTest
                     val resubmitted = moveToSameTime()
 
                     then("the second write is a no-op: same times, no version bump") {
-                        resubmitted shouldBe RescheduleResult.AlreadyAtRequestedTime
+                        resubmitted shouldBe RescheduleResult.Unchanged
                         val reloaded = reload(meetingUid = meetingUid)
                         reloaded.startAt shouldBe movedStart
                         reloaded.endAt shouldBe movedStart.plusMinutes(30L)
@@ -501,6 +635,8 @@ class MeetingRepositoryWriteTest
                                     meetingUid = meetingUid,
                                     requesterId = "U_HOST",
                                     newStartAt = originalStart.plusDays(1L),
+                                    newEndAt = null,
+                                    newTitle = null,
                                 )
                             },
                             second = {
@@ -508,12 +644,14 @@ class MeetingRepositoryWriteTest
                                     meetingUid = meetingUid,
                                     requesterId = "U_HOST",
                                     newStartAt = originalStart.plusDays(2L),
+                                    newEndAt = null,
+                                    newTitle = null,
                                 )
                             },
                         )
 
                     then("the second writer conflicts instead of silently overwriting the first") {
-                        first.getOrThrow().shouldBeInstanceOf<RescheduleResult.Rescheduled>()
+                        first.getOrThrow().shouldBeInstanceOf<RescheduleResult.Updated>()
                         second.exceptionOrNull().shouldBeInstanceOf<ObjectOptimisticLockingFailureException>()
                         val reloaded = reload(meetingUid = meetingUid)
                         reloaded.startAt shouldBe originalStart.plusDays(1L)

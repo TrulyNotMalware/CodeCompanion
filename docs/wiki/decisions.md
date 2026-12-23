@@ -803,7 +803,7 @@ _type: decision · updated: 2026-12-23_
     상태: 유지. 근거: `templates/AGENTS.md`(`ModalBlockBuilder.kt`, `ModalTemplateBuilder.kt`), `impl/command/AGENTS.md`
     (`SlackOutboundStager.kt`), `entity/context/form/AGENTS.md`(`RescheduleMeetingContext.kt`), `command/outbound/AGENTS.md`(`ModalForm.kt`),
     `RescheduleMeetingContextTest`, `OutboundMessageTest`, `SlackOutboundStagerTest`, `ModalTemplateBuilderTest`,
-    `SlackInteractionRequestParserTest`, `ViewSubmissionChannelRoutingRegressionTest`.
+    `SlackInteractionRequestParserTest`, `ViewSubmissionChannelRoutingRegressionTest`. #82가 버튼 이름을 Edit로 바꾸고 종료·제목 토큰을 더했다.
 
 54. **에이전트 턴은 사이드카 호출 전 구간을 `containFailure`로 가두고, 풀 스레드로 새는 것은 uncaught 처리기가 스레드 이름과 함께 남기며, `BoundedHttp`는 본문 읽기 인터럽트를 `InterruptedException`으로 되돌려 던진다 (2026-10-26, 결정 #48 보강).**
     `AgentConverseService.converse`의 사이드카 호출 전 구간(`lease.begin()`, `findProviderSessionId`, 컨텍스트 프롬프트, 턴 토큰 발급)은 `containFailure`로 가둔다.
@@ -960,6 +960,31 @@ _type: decision · updated: 2026-12-23_
     `service/standup/AGENTS.md`, `repository/standup/AGENTS.md`, V30 헤더. MariaDB 12.3.4 실측(2026-12-16, REPEATABLE-READ,
     `innodb_snapshot_isolation=ON`): V30 재적용은 Note 1050만, 두 연결의 첫 claim·재시도·완료 경합 각 50회에서 늘 하나만 이기고 오류 없음, 세션 2만 건에서
     대상 조회는 `idx_standup_session_cutoff` range.
+
+82. **회의 제목과 종료 시각은 재조정 흐름을 넓혀 고친다 — 버튼은 Edit, 식별자는 그대로다 (2026-12-23, 결정 #53 확장).**
+    호스트가 바꿀 수 있던 것은 날짜와 시작뿐이었다. 모달에 제목과 종료를 더하고 둘 다 선택 입력으로 둔다. 비워 두면 "그대로"다: 제목은 유지하고
+    종료는 지금 길이를 지킨다.
+    - **`MEETING_RESCHEDULE_*` 타입, callback id, 기존 block·action id는 바꾸지 않는다.** 배포 전에 그린 목록과 열어 둔 모달이 계속 동작해야 한다.
+      옛 버튼 값에는 종료·제목 토큰이 없어 두 칸이 빈 채 열리고, 옛 모달의 제출에는 두 필드가 없어 "그대로"로 읽힌다.
+    - **제출은 위치가 아니라 block id로 읽는다.** 시간 선택기가 둘이 되어 "첫 TIME 필드"로는 시작과 종료를 가를 수 없다.
+    - **미리 채울 값과 종료 힌트는 버튼 값에 싣는다.** 이유는 #53과 같다(trigger 3초). 값은 `<startAt>,<endAt>,<title>`이고 토큰마다 URL 인코딩한다. 제목 20자가 모두
+      한글이어도 버튼 값은 329자라 2,000자 한도에 든다. 20자를 넘는 저장된 제목은 빈 토큰으로 보낸다 — Slack이 `max_length`를 넘는 초기값을 거절할 수 있다(확인하지 않았다).
+    - **종료는 미리 채우지 않고, 지금 종료를 힌트로 보여 준다("Now ends at 11:00.").** 채우면 가장 흔한 수정이 깨진다: 10:00~11:00 회의의 시작만
+      14:00으로 옮기면 남아 있는 11:00 때문에 거절되고, 조금만 옮기면 길이가 말없이 바뀐다. 비워 두면 길이가 유지되므로 전처럼 시작만 고치면 된다.
+      종료를 모르거나 시작보다 늦지 않으면 힌트가 없다.
+    - 보이지 않는 문자만 든 제목은 빈 칸으로 본다(`isVisiblyBlank`). 읽을 수 없는 종료 시각은 "그대로"로 삼키지 않고 읽을 수 없는 시작과 같이 버린다.
+    - **입력한 종료는 시작과 같은 날짜로 읽는다.** 자정을 넘기는 회의는 힌트에 날짜를 붙인다. 비워 두면 길이가 유지되지만, 종료가 다음 날이 되는
+      길이를 이 화면에서 새로 정할 수는 없다.
+    - **리마인더는 시작이 바뀔 때만 지운다.** 리마인더는 보낼 때 제목을 읽으므로 이름만 바꾸면 그대로 두어도 새 제목으로 나간다. 캘린더 훅은 어떤
+      변경에도 부른다 — 동기화가 제목과 종료를 다시 읽어 쓴다.
+    - 참가자 DM은 바뀐 것만 적고, 회의를 알아보도록 옛 제목으로 부른다.
+    - 한계: 시작한 회의는 시작을 미래로 옮기지 않으면 제목도 고칠 수 없다.
+    - 한계: 채워진 제목과 시작은 목록을 그린 시점의 것이다. 그 뒤 다른 목록에서 고쳤다면, 옛 목록에서 연 모달을 그대로 저장할 때 옛 값으로
+      돌아간다. 종료는 채우지 않으므로 되돌아가지 않고, 힌트만 옛 값을 보일 수 있다.
+    - 한계: 이미 나간 승인 요청 메시지와 거기서 여는 거절 모달은 옛 제목을 보인다. 참석 기록은 키로 쓰므로 영향이 없다.
+    상태: 유지. 근거: `MeetingRescheduleServiceTest`, `MeetingWriteJpaTransactionTest`, `MeetingRepositoryWriteTest`, `CalendarSyncServiceTest`,
+    `SlackInboundMapperTest`, `ViewSubmissionChannelRoutingRegressionTest`, `ModalTemplateBuilderTest`. 라이브 Slack에서는 확인하지 않았다. 특히 볼 것: 버튼 값이 메시지 크기 한도(약 13,200자)에 드는지
+    (목록 16줄이면 최대 3,300자쯤 는다), 이모지나 끝 공백이 있는 제목이 채운 그대로 돌아오는지(아니면 종료만 고쳐도 이름 변경으로 안내된다).
 
 ## 빌드·런타임
 

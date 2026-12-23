@@ -107,6 +107,8 @@ class SlackIntentResolver {
                             meetingUid = intent.meetingUid,
                             requesterId = intent.requesterId,
                             newStartAt = intent.newStartAt,
+                            newEndAt = intent.newEndAt,
+                            newTitle = intent.newTitle,
                             listHandle = intent.listHandle,
                             responseBasicInfo = basicInfo,
                         ),

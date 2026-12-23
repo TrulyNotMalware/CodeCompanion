@@ -211,12 +211,16 @@ class SlackApiEventConstructor(
         requesterId: String,
         channel: String,
         currentStartAt: LocalDateTime,
+        currentEndAt: LocalDateTime?,
+        currentTitle: String,
         listResponseUrl: String,
     ): OpenViewEvent {
         val viewJson =
             templateBuilder.rescheduleMeetingModalViewJson(
                 meetingUid = meetingUid,
                 currentStartAt = currentStartAt,
+                currentEndAt = currentEndAt,
+                currentTitle = currentTitle,
                 requesterId = requesterId,
                 channel = channel,
                 listResponseUrl = listResponseUrl,

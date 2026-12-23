@@ -98,6 +98,8 @@ class ViewSubmissionChannelRoutingRegressionTest :
                 templateBuilder.rescheduleMeetingModalViewJson(
                     meetingUid = meetingUid,
                     currentStartAt = LocalDateTime.of(2026, 7, 1, 14, 30),
+                    currentEndAt = null,
+                    currentTitle = "",
                     requesterId = requesterId,
                     channel = originChannel,
                     listResponseUrl = "",
@@ -348,6 +350,8 @@ class ViewSubmissionChannelRoutingRegressionTest :
                     templateBuilder.rescheduleMeetingModalViewJson(
                         meetingUid = meetingUid,
                         currentStartAt = LocalDateTime.of(2099, 7, 1, 14, 30),
+                        currentEndAt = null,
+                        currentTitle = "",
                         requesterId = "U_HOST",
                         channel = originChannel,
                         listResponseUrl = listResponseUrl,
@@ -359,8 +363,8 @@ class ViewSubmissionChannelRoutingRegressionTest :
                         privateMetadata = privateMetadata,
                         stateValues =
                             stateValuesJson(
-                                "reschedule_date_block" to datepickerStateJson(selectedDate = "2099-07-10"),
-                                "reschedule_time_block" to timepickerStateJson(selectedTime = "15:45"),
+                                "reschedule_meeting_date" to datepickerStateJson(selectedDate = "2099-07-10"),
+                                "reschedule_meeting_time" to timepickerStateJson(selectedTime = "15:45"),
                             ),
                     )
                 val interactionPayload = parser.parseStringPayload(payload = submissionPayload)
@@ -452,14 +456,20 @@ class ViewSubmissionChannelRoutingRegressionTest :
             }
         }
 
-        given("the /meetup list's Reschedule button opens the reschedule modal on the meeting's start") {
+        given("the /meetup list's Edit button opens the edit modal on the meeting's current values") {
             val meetingUid = UUID.randomUUID()
             val meetingStartAt = LocalDateTime.of(2099, 11, 3, 10, 0)
             val list =
                 templateBuilder.meetingListFormTemplate(
                     meetings =
                         listOf(
-                            createMeetingDto(meetingUid = meetingUid, creator = TEST_USER_ID, startAt = meetingStartAt),
+                            createMeetingDto(
+                                meetingUid = meetingUid,
+                                creator = TEST_USER_ID,
+                                title = "R&D, 50% + 회의",
+                                startAt = meetingStartAt,
+                                endAt = meetingStartAt.plusMinutes(90L),
+                            ),
                         ),
                     currentUserId = TEST_USER_ID,
                     listIdempotencyKey = UUID.randomUUID(),
@@ -496,10 +506,44 @@ class ViewSubmissionChannelRoutingRegressionTest :
                         .payload
                         .viewJson
 
-                then("the form carries the meeting's start and the pickers open on it, not on today") {
-                    open.form.shouldBeInstanceOf<ModalForm.Reschedule>().currentStartAt shouldBe meetingStartAt
+                then("the form carries the meeting's values and the modal shows them, not today") {
+                    val form = open.form.shouldBeInstanceOf<ModalForm.Reschedule>()
+                    form.currentStartAt shouldBe meetingStartAt
+                    form.currentEndAt shouldBe meetingStartAt.plusMinutes(90L)
+                    form.currentTitle shouldBe "R&D, 50% + 회의"
                     modalJson shouldContain "\"initial_date\":\"2099-11-03\""
                     modalJson shouldContain "\"initial_time\":\"10:00\""
+                    modalJson.split("\"initial_time\"").size shouldBe 2
+                    modalJson shouldContain "Now ends at 11:30."
+                    modalJson shouldContain "\"initial_value\":\"R&D, 50% + 회의\""
+                }
+            }
+
+            `when`("the click comes from a list rendered before the end and title were carried") {
+                val (_, effects) =
+                    runThroughDomain(
+                        viewSubmissionPayload =
+                            createBlockActionPayloadJson(
+                                isEphemeral = true,
+                                buttonType = ButtonType.PRIMARY,
+                                buttonValue =
+                                    "${UUID.randomUUID()},MEETING_RESCHEDULE_REQUEST,$meetingUid,2099-11-03T10%3A00%3A00",
+                            ),
+                    )
+                val modalJson =
+                    stager
+                        .stage(
+                            message = effects.filterIsInstance<OutboundMessage.OpenModal>().single(),
+                            basicInfo = createCommandBasicInfo(),
+                        ).shouldBeInstanceOf<OpenViewEvent>()
+                        .payload
+                        .viewJson
+
+                then("the modal still opens on the start, with no title and no end hint") {
+                    modalJson shouldContain "\"initial_date\":\"2099-11-03\""
+                    modalJson.split("\"initial_time\"").size shouldBe 2
+                    modalJson shouldNotContain "initial_value"
+                    modalJson shouldNotContain "\"hint\""
                 }
             }
         }
@@ -635,6 +679,8 @@ class ViewSubmissionChannelRoutingRegressionTest :
                 templateBuilder.rescheduleMeetingModalViewJson(
                     meetingUid = meetingUid,
                     currentStartAt = LocalDateTime.of(2026, 7, 1, 14, 30),
+                    currentEndAt = null,
+                    currentTitle = "",
                     requesterId = requesterId,
                     channel = originChannel,
                     listResponseUrl = "",
@@ -651,8 +697,8 @@ class ViewSubmissionChannelRoutingRegressionTest :
                     privateMetadata = swappedMetadata,
                     stateValues =
                         stateValuesJson(
-                            "reschedule_date_block" to datepickerStateJson(selectedDate = "2099-07-10"),
-                            "reschedule_time_block" to timepickerStateJson(selectedTime = "15:45"),
+                            "reschedule_meeting_date" to datepickerStateJson(selectedDate = "2099-07-10"),
+                            "reschedule_meeting_time" to timepickerStateJson(selectedTime = "15:45"),
                         ),
                 )
 
@@ -841,18 +887,20 @@ class ViewSubmissionChannelRoutingRegressionTest :
             }
         }
 
-        given("the reschedule modal's emitted pickers are filled and read back") {
+        given("the edit modal's emitted fields are filled and read back") {
             val meetingUid = UUID.randomUUID()
             val modalJson =
                 templateBuilder.rescheduleMeetingModalViewJson(
                     meetingUid = meetingUid,
                     currentStartAt = LocalDateTime.of(2026, 7, 1, 14, 30),
+                    currentEndAt = null,
+                    currentTitle = "",
                     requesterId = "U_HOST",
                     channel = "C_ORIGIN",
                     listResponseUrl = "",
                 )
 
-            `when`("a new date and time are picked") {
+            `when`("a new title, date, start and end are entered") {
                 val inbound =
                     submitEmittedModal(
                         modalJson = modalJson,
@@ -861,16 +909,20 @@ class ViewSubmissionChannelRoutingRegressionTest :
                             mapOf(
                                 "reschedule_meeting_date" to "2099-07-10",
                                 "reschedule_meeting_time" to "15:45",
+                                "reschedule_meeting_title" to "Design sync",
+                                "reschedule_meeting_end_time" to "16:30",
                             ),
                     )
 
-                then("RescheduleMeeting carries the picked date and time") {
+                then("RescheduleMeeting carries all four") {
                     inbound.submission shouldBe
                         InboundSubmission.RescheduleMeeting(
                             meetingUidRaw = meetingUid.toString(),
                             requesterId = "U_HOST",
+                            title = "Design sync",
                             date = "2099-07-10",
                             time = "15:45",
+                            endTime = "16:30",
                             listHandle = null,
                         )
                 }

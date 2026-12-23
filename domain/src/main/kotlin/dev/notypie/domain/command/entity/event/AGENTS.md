@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-30 | Updated: 2026-12-04 -->
+<!-- Generated: 2026-08-30 | Updated: 2026-12-23 -->
 
 # domain/command/entity/event
 
@@ -12,7 +12,7 @@ implements to deliver them.
 ## Key Files
 | File | Description |
 |------|-------------|
-| `Event.kt` | `EventPayload { eventId }`; `CommandEvent<out T : EventPayload>` (`idempotencyKey`, `name`, `type: CommandDetailType`, `payload`, `destination`, `isInternal`, `timestamp`). Payload + `data class` event pairs: `GetMeetingEventPayload` / `GetMeetingListEvent` (no defaults: the resolver passes `startDate` / `endDate` from the intent), `UpdateMeetingAttendance*`, `CancelMeeting*`, `RescheduleMeeting*`, `AddParticipant*` (the three payloads carry `listHandle: ResponseReplaceHandle?` from their intent), `StatusReport*`, `AgentUsageReport*` (`days`), `RoleManage*` (+ `RoleManageAction`), `CveSubscription*` (+ `CveSubscriptionAction`), `CveLatest*`, `CveOps*` (+ `CveOpsAction`), `AgentConverse*`, `RecordStandupAnswer*`, `RecordStandupSkip*` (`sessionUid`, `userId`, `confirmation`), `CreateStandupRoutine*`, `StandupOps*` (+ `StandupOpsAction` `LIST` / `STOP`; `routineName` is set for `STOP` only). Plain `data class`es that are **not** `CommandEvent`s: `StandupCutoffEvent`, `DeclineModalOpenFailedEvent`, `StandupModalOpenFailedEvent`; `enum CalendarConnectionAction { CONNECT, DISCONNECT, STATUS }`, `CalendarConnectionPayload(action, userId, responseBasicInfo)` + `CalendarConnectionRequestEvent` (`type` defaults to `CALENDAR_CONNECTION`) |
+| `Event.kt` | `EventPayload { eventId }`; `CommandEvent<out T : EventPayload>` (`idempotencyKey`, `name`, `type: CommandDetailType`, `payload`, `destination`, `isInternal`, `timestamp`). Payload + `data class` event pairs: `GetMeetingEventPayload` / `GetMeetingListEvent` (no defaults: the resolver passes `startDate` / `endDate` from the intent), `UpdateMeetingAttendance*`, `CancelMeeting*`, `RescheduleMeeting*`, `AddParticipant*` (the three payloads carry `listHandle: ResponseReplaceHandle?` from their intent; `RescheduleMeetingPayload` also `newEndAt?` / `newTitle?`, `null` = unchanged), `StatusReport*`, `AgentUsageReport*` (`days`), `RoleManage*` (+ `RoleManageAction`), `CveSubscription*` (+ `CveSubscriptionAction`), `CveLatest*`, `CveOps*` (+ `CveOpsAction`), `AgentConverse*`, `RecordStandupAnswer*`, `RecordStandupSkip*` (`sessionUid`, `userId`, `confirmation`), `CreateStandupRoutine*`, `StandupOps*` (+ `StandupOpsAction` `LIST` / `STOP`; `routineName` is set for `STOP` only). Plain `data class`es that are **not** `CommandEvent`s: `StandupCutoffEvent`, `DeclineModalOpenFailedEvent`, `StandupModalOpenFailedEvent`; `enum CalendarConnectionAction { CONNECT, DISCONNECT, STATUS }`, `CalendarConnectionPayload(action, userId, responseBasicInfo)` + `CalendarConnectionRequestEvent` (`type` defaults to `CALENDAR_CONNECTION`) |
 | `EventPublisher.kt` | `EventPublisher.publishEvent(EventQueue<CommandEvent<EventPayload>>)` and the `publishOne(event)` extension that wraps a single event in a one-shot `DefaultEventQueue` |
 
 ## For AI Agents

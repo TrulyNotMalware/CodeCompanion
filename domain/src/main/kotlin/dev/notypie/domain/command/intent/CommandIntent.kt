@@ -33,6 +33,8 @@ sealed class CommandIntent : CommandEffect {
         val meetingUid: UUID,
         val requesterId: String,
         val newStartAt: LocalDateTime,
+        val newEndAt: LocalDateTime?,
+        val newTitle: String?,
         val listHandle: ResponseReplaceHandle?,
     ) : CommandIntent()
 

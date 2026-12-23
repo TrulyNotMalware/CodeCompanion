@@ -3,6 +3,7 @@ package dev.notypie.domain.meet.entity
 import dev.notypie.domain.TEST_NOW
 import dev.notypie.domain.common.error.ValidationExceptionWithName
 import dev.notypie.domain.meet.createMeeting
+import io.kotest.assertions.throwables.shouldNotThrowAny
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
@@ -110,6 +111,15 @@ class MeetingTest :
                     shouldThrow<ValidationExceptionWithName> {
                         createMeeting(title = "A".repeat(Meeting.MAX_TITLE_LENGTH + 1))
                     }
+                }
+            }
+
+            `when`("a new title for an existing meeting is validated on its own") {
+                then("it follows the creation rule: blank and over the limit are rejected, the limit itself passes") {
+                    listOf("", "A".repeat(Meeting.MAX_TITLE_LENGTH + 1)).forEach { title ->
+                        shouldThrow<ValidationExceptionWithName> { Meeting.validateTitle(title = title) }
+                    }
+                    shouldNotThrowAny { Meeting.validateTitle(title = "A".repeat(Meeting.MAX_TITLE_LENGTH)) }
                 }
             }
 

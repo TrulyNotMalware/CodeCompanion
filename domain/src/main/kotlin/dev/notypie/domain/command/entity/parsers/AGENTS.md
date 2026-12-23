@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-30 | Updated: 2026-12-09 -->
+<!-- Generated: 2026-08-30 | Updated: 2026-12-23 -->
 
 # domain/command/entity/parsers
 

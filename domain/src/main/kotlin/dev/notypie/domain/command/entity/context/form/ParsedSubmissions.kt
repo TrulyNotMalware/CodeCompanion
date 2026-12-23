@@ -6,6 +6,7 @@ import dev.notypie.domain.command.outbound.ConversationTarget
 import dev.notypie.domain.command.outbound.MessageRef
 import dev.notypie.domain.command.outbound.ResponseReplaceHandle
 import dev.notypie.domain.common.escapeMarkup
+import dev.notypie.domain.common.isVisiblyBlank
 import dev.notypie.domain.meet.entity.RejectReason
 import dev.notypie.domain.standup.entity.Routine
 import java.time.DayOfWeek
@@ -65,6 +66,8 @@ internal data class RescheduleMeetingParsed(
     val meetingUid: UUID,
     val requesterId: String,
     val newStartAt: LocalDateTime,
+    val newEndAt: LocalDateTime?,
+    val newTitle: String?,
     val listHandle: ResponseReplaceHandle?,
 ) {
     companion object {
@@ -73,16 +76,20 @@ internal data class RescheduleMeetingParsed(
 
         fun from(raw: InboundSubmission.RescheduleMeeting, actorId: String): RescheduleMeetingParsed? {
             val meetingUid = raw.meetingUidRaw.toUuidOrNull() ?: return null
-            val newStartAt = parseNewStartAt(date = raw.date, time = raw.time) ?: return null
+            val newStartAt = parseDateTime(date = raw.date, time = raw.time) ?: return null
+            val newEndAt = parseDateTime(date = raw.date, time = raw.endTime)
+            if (newEndAt == null && raw.endTime.isNotBlank()) return null
             return RescheduleMeetingParsed(
                 meetingUid = meetingUid,
                 requesterId = raw.requesterId.ifBlank { actorId },
                 newStartAt = newStartAt,
+                newEndAt = newEndAt,
+                newTitle = raw.title.takeUnless { it.isVisiblyBlank() },
                 listHandle = raw.listHandle,
             )
         }
 
-        private fun parseNewStartAt(date: String, time: String): LocalDateTime? {
+        private fun parseDateTime(date: String, time: String): LocalDateTime? {
             if (date.isBlank() || time.isBlank()) return null
             return runCatching {
                 LocalDateTime.parse(

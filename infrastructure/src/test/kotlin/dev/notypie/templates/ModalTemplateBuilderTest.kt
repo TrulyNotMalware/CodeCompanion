@@ -21,6 +21,7 @@ import dev.notypie.domain.command.createApprovalContents
 import dev.notypie.domain.command.outbound.TopicOption
 import dev.notypie.domain.meet.createMeetingDto
 import dev.notypie.domain.meet.createMeetingParticipantDto
+import dev.notypie.domain.meet.entity.Meeting
 import dev.notypie.domain.meet.entity.RejectReason
 import dev.notypie.domain.standup.createRoutineMemberDto
 import dev.notypie.domain.standup.createStandupAnswerDto
@@ -35,6 +36,7 @@ import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.ints.shouldBeLessThanOrEqual
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldEndWith
@@ -44,6 +46,7 @@ import io.mockk.every
 import io.mockk.mockk
 import org.springframework.http.ResponseEntity
 import org.springframework.web.client.RestClientException
+import java.net.URLDecoder
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
@@ -875,7 +878,7 @@ class ModalTemplateBuilderTest :
                 }
 
                 then(
-                    "the buttons carry the routing values the parser expects, reschedule ending in the ISO start",
+                    "the buttons carry the routing values the parser expects, edit ending in the start, end and title",
                 ) {
                     val actionsBlock = result.template[3] as ActionsBlock
                     actionsBlock.blockId shouldBe "${MeetingActionIds.CANCEL_BLOCK_ID}_$meetingUid"
@@ -883,10 +886,12 @@ class ModalTemplateBuilderTest :
                     buttons.size shouldBe 3
 
                     val rescheduleButton = buttons[0]
+                    rescheduleButton.text.text shouldBe "Edit"
                     rescheduleButton.actionId shouldBe "${MeetingActionIds.RESCHEDULE_ACTION_ID}_$meetingUid"
                     rescheduleButton.style shouldBe "primary"
                     rescheduleButton.value shouldBe
-                        "$listKey,MEETING_RESCHEDULE_REQUEST,$meetingUid,2026-11-03T10%3A00%3A00"
+                        "$listKey,MEETING_RESCHEDULE_REQUEST,$meetingUid,2026-11-03T10%3A00%3A00," +
+                        "2026-11-03T11%3A00%3A00,My+standup"
 
                     val addParticipantButton = buttons[1]
                     addParticipantButton.actionId shouldBe "${MeetingActionIds.ADD_PARTICIPANT_ACTION_ID}_$meetingUid"
@@ -908,6 +913,49 @@ class ModalTemplateBuilderTest :
                             ActionElementTypes.APPLY_BUTTON,
                             ActionElementTypes.REJECT_BUTTON,
                         )
+                }
+            }
+
+            `when`("a title is at the length limit, over it, or the meeting has no end") {
+                val longestTitle = "\uD55C".repeat(Meeting.MAX_TITLE_LENGTH)
+
+                fun editButtonValue(title: String, endAt: LocalDateTime?): String =
+                    templateBuilder
+                        .meetingListFormTemplate(
+                            meetings =
+                                listOf(
+                                    createMeetingDto(
+                                        creator = TEST_USER_ID,
+                                        title = title,
+                                        startAt = LocalDateTime.of(2026, 11, 3, 10, 0),
+                                        endAt = endAt,
+                                    ),
+                                ),
+                            currentUserId = TEST_USER_ID,
+                            listIdempotencyKey = UUID.randomUUID(),
+                        ).template
+                        .filterIsInstance<ActionsBlock>()
+                        .single()
+                        .elements
+                        .map { it as ButtonElement }
+                        .first()
+                        .value
+
+                val end = LocalDateTime.of(2026, 11, 3, 11, 0)
+
+                then("the longest title fits Slack's button value limit") {
+                    val value = editButtonValue(title = longestTitle, endAt = end)
+                    value.length shouldBeLessThanOrEqual SlackBlockLimits.BUTTON_VALUE_MAX_LENGTH
+                    URLDecoder.decode(value.split(",").last(), Charsets.UTF_8) shouldBe longestTitle
+                }
+
+                then("a stored title the modal could not pre-fill is left out instead of breaking the list") {
+                    editButtonValue(title = "x".repeat(255), endAt = end).split(",").last() shouldBe ""
+                }
+
+                then("a missing end keeps its slot blank so the title stays in place") {
+                    editButtonValue(title = "Sync", endAt = null).split(",").drop(n = 3) shouldBe
+                        listOf("2026-11-03T10%3A00%3A00", "", "Sync")
                 }
             }
 
@@ -1001,7 +1049,8 @@ class ModalTemplateBuilderTest :
                             .map { it as ButtonElement }
                     buttons.map { it.value } shouldBe
                         listOf(
-                            "$listKey,MEETING_RESCHEDULE_REQUEST,$hostMeetingUid,2026-11-03T10%3A00%3A30",
+                            "$listKey,MEETING_RESCHEDULE_REQUEST,$hostMeetingUid,2026-11-03T10%3A00%3A30," +
+                                "2026-11-03T11%3A00%3A30,Mine",
                             "$listKey,MEETING_ADD_PARTICIPANT_REQUEST,$hostMeetingUid",
                             "$listKey,CANCEL_MEETING,$hostMeetingUid",
                         )
@@ -1392,6 +1441,8 @@ class ModalTemplateBuilderTest :
                     templateBuilder.rescheduleMeetingModalViewJson(
                         meetingUid = meetingUid,
                         currentStartAt = currentStartAt,
+                        currentEndAt = null,
+                        currentTitle = "",
                         requesterId = requesterId,
                         channel = channel,
                         listResponseUrl = "https://hooks.slack.com/actions/T1/2/a,b",
@@ -1409,6 +1460,8 @@ class ModalTemplateBuilderTest :
                     templateBuilder.rescheduleMeetingModalViewJson(
                         meetingUid = meetingUid,
                         currentStartAt = currentStartAt,
+                        currentEndAt = null,
+                        currentTitle = "",
                         requesterId = requesterId,
                         channel = channel,
                         listResponseUrl = "",
@@ -1442,14 +1495,18 @@ class ModalTemplateBuilderTest :
                     view.type shouldBe "modal"
                     view.callbackId shouldBe RescheduleMeetingModalIds.CALLBACK_ID
                     view.privateMetadata shouldBe "$meetingUid,MEETING_RESCHEDULE_SUBMIT,$requesterId,$channel"
-                    view.title.text shouldBe "Reschedule meeting"
-                    view.submit.text shouldBe "Reschedule"
+                    view.title.text shouldBe "Edit meeting"
+                    view.submit.text shouldBe "Save"
                     view.close.text shouldBe "Cancel"
-                    blockIds shouldContainAll
+                    blockIds shouldBe
                         listOf(
+                            RescheduleMeetingModalIds.TITLE_BLOCK_ID,
                             RescheduleMeetingModalIds.DATE_BLOCK_ID,
                             RescheduleMeetingModalIds.TIME_BLOCK_ID,
+                            RescheduleMeetingModalIds.END_TIME_BLOCK_ID,
                         )
+                    inputs.filter { it.isOptional }.map { it.blockId } shouldBe
+                        listOf(RescheduleMeetingModalIds.TITLE_BLOCK_ID, RescheduleMeetingModalIds.END_TIME_BLOCK_ID)
                     val datePicker =
                         inputs
                             .single { it.blockId == RescheduleMeetingModalIds.DATE_BLOCK_ID }
@@ -1460,6 +1517,58 @@ class ModalTemplateBuilderTest :
                             .single { it.blockId == RescheduleMeetingModalIds.TIME_BLOCK_ID }
                             .element as TimePickerElement
                     timePicker.actionId shouldBe RescheduleMeetingModalIds.TIME_ACTION_ID
+                }
+            }
+
+            `when`("the current end and title are known or not") {
+                fun inputsFor(currentEndAt: LocalDateTime?, currentTitle: String): Map<String, InputBlock> =
+                    view(
+                        json =
+                            templateBuilder.rescheduleMeetingModalViewJson(
+                                meetingUid = meetingUid,
+                                currentStartAt = currentStartAt,
+                                currentEndAt = currentEndAt,
+                                currentTitle = currentTitle,
+                                requesterId = requesterId,
+                                channel = channel,
+                                listResponseUrl = "",
+                            ),
+                    ).blocks.filterIsInstance<InputBlock>().associateBy { it.blockId }
+
+                fun titleInputFor(currentTitle: String) =
+                    inputsFor(currentEndAt = null, currentTitle = currentTitle)
+                        .getValue(RescheduleMeetingModalIds.TITLE_BLOCK_ID)
+                        .element as PlainTextInputElement
+
+                fun endHintWithEmptyPicker(currentEndAt: LocalDateTime?): String? {
+                    val input =
+                        inputsFor(currentEndAt = currentEndAt, currentTitle = "Sync")
+                            .getValue(RescheduleMeetingModalIds.END_TIME_BLOCK_ID)
+                    (input.element as TimePickerElement).initialTime.shouldBeNull()
+                    return input.hint?.text
+                }
+
+                then("the title is pre-filled and its input stops at the domain limit; an unknown one is left empty") {
+                    val titleInput = titleInputFor(currentTitle = "R&D <sync>")
+                    titleInput.initialValue shouldBe "R&D <sync>"
+                    titleInput.maxLength shouldBe Meeting.MAX_TITLE_LENGTH
+                    titleInputFor(currentTitle = "").initialValue.shouldBeNull()
+                }
+
+                then("a same-day end is shown as a time hint and the picker stays empty") {
+                    endHintWithEmptyPicker(currentEndAt = currentStartAt.plusMinutes(45L)) shouldBe
+                        "Now ends at 15:15."
+                }
+
+                then("an end on another day is shown with its date and the picker stays empty") {
+                    endHintWithEmptyPicker(currentEndAt = currentStartAt.plusHours(10L)) shouldBe
+                        "Now ends at 2026-07-02 00:30."
+                }
+
+                then("an unknown end, or one not after the start, gives no hint and the picker stays empty") {
+                    listOf(null, currentStartAt, currentStartAt.minusHours(1L)).forEach { end ->
+                        endHintWithEmptyPicker(currentEndAt = end).shouldBeNull()
+                    }
                 }
             }
         }

@@ -16,6 +16,7 @@ import dev.notypie.domain.command.outbound.UserRef
 import dev.notypie.domain.meet.createMeetingDto
 import dev.notypie.domain.meet.createMeetingParticipantDto
 import dev.notypie.domain.meet.createRescheduleMeetingEvent
+import dev.notypie.domain.meet.entity.Meeting
 import dev.notypie.impl.command.createSlackOutboundStager
 import dev.notypie.impl.command.event.MessageType
 import dev.notypie.impl.command.event.createSendSlackMessageEvent
@@ -24,8 +25,10 @@ import dev.notypie.logging.eventsAt
 import dev.notypie.repository.meeting.MeetingReminderRepository
 import dev.notypie.repository.meeting.MeetingRepository
 import dev.notypie.repository.meeting.RescheduleResult
+import dev.notypie.schema.createRescheduleUpdated
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
+import io.mockk.Called
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
@@ -80,9 +83,11 @@ class MeetingRescheduleServiceTest :
                         meetingUid = meetingUid,
                         requesterId = requesterId,
                         newStartAt = newStartAt,
+                        newEndAt = null,
+                        newTitle = null,
                     )
                 } returns
-                    RescheduleResult.Rescheduled(
+                    createRescheduleUpdated(
                         meeting =
                             createMeetingDto(
                                 meetingId = meetingId,
@@ -118,7 +123,9 @@ class MeetingRescheduleServiceTest :
                                         content =
                                             MessageContent.Text(
                                                 headline = "Meeting rescheduled",
-                                                markdown = "*Test Meeting* has been rescheduled to 2026-07-01 14:30.",
+                                                markdown =
+                                                    "*Test Meeting* has been rescheduled to " +
+                                                        "2026-07-01 14:30 ~ 2026-07-01 15:30.",
                                             ),
                                         detailType = CommandDetailType.MEETING_RESCHEDULE_SUBMIT,
                                     ),
@@ -151,7 +158,7 @@ class MeetingRescheduleServiceTest :
                                     content =
                                         MessageContent.Text(
                                             headline = null,
-                                            markdown = "Meeting rescheduled to 2026-07-01 14:30.",
+                                            markdown = "Meeting rescheduled to 2026-07-01 14:30 ~ 2026-07-01 15:30.",
                                         ),
                                     detailType = CommandDetailType.MEETING_RESCHEDULE_SUBMIT,
                                 ),
@@ -182,13 +189,20 @@ class MeetingRescheduleServiceTest :
                         meetingUid = meetingUid,
                         requesterId = requesterId,
                         newStartAt = newStartAt,
+                        newEndAt = null,
+                        newTitle = null,
                     )
                 } answers {
                     transactionManager.failInsideParticipatingTx(exception = createMeetingVersionConflict())
                 } andThen
-                    RescheduleResult.Rescheduled(
+                    createRescheduleUpdated(
                         meeting =
-                            createMeetingDto(meetingId = meetingId, meetingUid = meetingUid, creator = requesterId),
+                            createMeetingDto(
+                                meetingId = meetingId,
+                                meetingUid = meetingUid,
+                                creator = requesterId,
+                                startAt = newStartAt,
+                            ),
                     )
 
                 val escaped =
@@ -201,7 +215,7 @@ class MeetingRescheduleServiceTest :
                 then("the retry's confirmation is committed and reminders are cleared once") {
                     escaped shouldBe null
                     recordingPublisher.committedEphemeralMarkdowns shouldBe
-                        listOf("Meeting rescheduled to 2026-07-01 14:30.")
+                        listOf("Meeting rescheduled to 2026-07-01 14:30 ~ 2026-07-01 15:30.")
                     verify(exactly = 1) { localReminderRepository.deleteByMeetingId(meetingId = meetingId) }
                 }
             }
@@ -227,14 +241,17 @@ class MeetingRescheduleServiceTest :
                         meetingUid = meetingUid,
                         requesterId = requesterId,
                         newStartAt = newStartAt,
+                        newEndAt = null,
+                        newTitle = null,
                     )
                 } returns
-                    RescheduleResult.Rescheduled(
+                    createRescheduleUpdated(
                         meeting =
                             createMeetingDto(
                                 meetingId = meetingId,
                                 meetingUid = meetingUid,
                                 creator = requesterId,
+                                startAt = newStartAt,
                                 participants =
                                     listOf(
                                         createMeetingParticipantDto(userId = "U_P1"),
@@ -265,7 +282,7 @@ class MeetingRescheduleServiceTest :
                         .filterIsInstance<OutboundMessage.ChannelMessage>()
                         .map { it.target.id } shouldBe listOf("U_P1", "U_P2")
                     recordingPublisher.committedEphemeralMarkdowns shouldBe
-                        listOf("Meeting rescheduled to 2026-07-01 14:30.")
+                        listOf("Meeting rescheduled to 2026-07-01 14:30 ~ 2026-07-01 15:30.")
                 }
             }
 
@@ -288,6 +305,8 @@ class MeetingRescheduleServiceTest :
                             meetingUid = meetingUid,
                             requesterId = requesterId,
                             newStartAt = newStartAt,
+                            newEndAt = null,
+                            newTitle = null,
                         )
                     } returns result
                     val recordingPublisher = CommitRecordingEventPublisher()
@@ -306,21 +325,27 @@ class MeetingRescheduleServiceTest :
                     return recordingPublisher
                 }
 
-                val rescheduled =
+                val updatedMeeting =
+                    createMeetingDto(
+                        meetingId = meetingId,
+                        meetingUid = meetingUid,
+                        creator = requesterId,
+                        startAt = newStartAt,
+                        title = "R&D <Sync>",
+                        participants = listOf(createMeetingParticipantDto(userId = "U_P1")),
+                    )
+                val rescheduled = runWith(result = createRescheduleUpdated(meeting = updatedMeeting))
+                val renamed =
                     runWith(
                         result =
-                            RescheduleResult.Rescheduled(
-                                meeting =
-                                    createMeetingDto(
-                                        meetingId = meetingId,
-                                        meetingUid = meetingUid,
-                                        creator = requesterId,
-                                        title = "R&D <Sync>",
-                                        participants = listOf(createMeetingParticipantDto(userId = "U_P1")),
-                                    ),
+                            createRescheduleUpdated(
+                                meeting = updatedMeeting,
+                                previousTitle = "<Old>",
+                                previousStartAt = updatedMeeting.startAt,
+                                previousEndAt = updatedMeeting.endAt,
                             ),
                     )
-                val unchanged = runWith(result = RescheduleResult.AlreadyAtRequestedTime)
+                val unchanged = runWith(result = RescheduleResult.Unchanged)
 
                 then("a success replaces the list with the escaped one-line result instead of the host ephemeral") {
                     rescheduled.committedMessages.filterNot { it is OutboundMessage.ChannelMessage } shouldBe
@@ -330,7 +355,9 @@ class MeetingRescheduleServiceTest :
                                 content =
                                     MessageContent.Text(
                                         headline = null,
-                                        markdown = "*R&amp;D &lt;Sync&gt;* rescheduled to 2026-07-01 14:30.",
+                                        markdown =
+                                            "*R&amp;D &lt;Sync&gt;* rescheduled to " +
+                                                "2026-07-01 14:30 ~ 2026-07-01 15:30.",
                                     ),
                                 fallback =
                                     OutboundMessage.Ephemeral(
@@ -339,7 +366,9 @@ class MeetingRescheduleServiceTest :
                                         content =
                                             MessageContent.Text(
                                                 headline = null,
-                                                markdown = "Meeting rescheduled to 2026-07-01 14:30.",
+                                                markdown =
+                                                    "Meeting rescheduled to " +
+                                                        "2026-07-01 14:30 ~ 2026-07-01 15:30.",
                                             ),
                                         detailType = CommandDetailType.MEETING_RESCHEDULE_SUBMIT,
                                     ),
@@ -348,6 +377,21 @@ class MeetingRescheduleServiceTest :
                     rescheduled.committedMessages.filterIsInstance<OutboundMessage.ChannelMessage>().map {
                         it.target.id
                     } shouldBe listOf("U_P1")
+                }
+
+                then("a rename names the old title first and then the new one, both escaped") {
+                    val replacement =
+                        renamed.committedMessages.filterIsInstance<OutboundMessage.ReplaceMessage>().single()
+                    replacement.content shouldBe
+                        MessageContent.Text(
+                            headline = null,
+                            markdown = "*&lt;Old&gt;* renamed to *R&amp;D &lt;Sync&gt;*.",
+                        )
+                    replacement.fallback?.content shouldBe
+                        MessageContent.Text(
+                            headline = null,
+                            markdown = "Meeting renamed to *R&amp;D &lt;Sync&gt;*.",
+                        )
                 }
 
                 then("a time the meeting already has leaves the list and answers with the ephemeral") {
@@ -383,6 +427,8 @@ class MeetingRescheduleServiceTest :
                         meetingUid = meetingUid,
                         requesterId = requesterId,
                         newStartAt = newStartAt,
+                        newEndAt = null,
+                        newTitle = null,
                     )
                 } returns RescheduleResult.NotAuthorized
                 every {
@@ -427,8 +473,10 @@ class MeetingRescheduleServiceTest :
                         meetingUid = meetingUid,
                         requesterId = requesterId,
                         newStartAt = newStartAt,
+                        newEndAt = null,
+                        newTitle = null,
                     )
-                } returns RescheduleResult.AlreadyAtRequestedTime
+                } returns RescheduleResult.Unchanged
                 every {
                     localStager.stage(message = capture(capturedMessage), basicInfo = any())
                 } returns ephemeralEvent
@@ -480,13 +528,214 @@ class MeetingRescheduleServiceTest :
                 then("the host is told to pick a future time and the meeting is never touched") {
                     val ephemerals = capturedMessages.map { it as OutboundMessage.Ephemeral }
                     ephemerals.map { (it.content as MessageContent.Text).markdown } shouldBe
-                        List(size = 2) { "Pick a future time. The meeting was not rescheduled." }
+                        List(size = 2) { "Pick a future time. The meeting was not changed." }
                     ephemerals.map { it.recipient } shouldBe List(size = 2) { UserRef(id = requesterId) }
                     verify(exactly = 0) {
                         localMeetingRepository.rescheduleMeeting(
                             meetingUid = any(),
                             requesterId = any(),
                             newStartAt = any(),
+                            newEndAt = any(),
+                            newTitle = any(),
+                        )
+                    }
+                }
+            }
+
+            fun applied(result: RescheduleResult.Updated, reminders: MeetingReminderRepository): List<OutboundMessage> {
+                val staged = mutableListOf<OutboundMessage>()
+                val localStager = mockk<OutboundMessageStager>()
+                val localMeetingRepository = mockk<MeetingRepository>()
+                every {
+                    localMeetingRepository.rescheduleMeeting(
+                        meetingUid = meetingUid,
+                        requesterId = requesterId,
+                        newStartAt = newStartAt,
+                        newEndAt = any(),
+                        newTitle = any(),
+                    )
+                } returns result
+                every { localStager.stage(message = capture(staged), basicInfo = any()) } returns ephemeralEvent
+                val mirror = mockk<MeetingCalendarMirror>(relaxed = true)
+
+                serviceCapturing(
+                    localMeetingRepository = localMeetingRepository,
+                    localReminderRepository = reminders,
+                    localStager = localStager,
+                    localMirror = mirror,
+                ).rescheduleMeeting(event = event)
+
+                verify(exactly = 1) { mirror.onMeetingRescheduled(meetingId = meetingId) }
+                return staged
+            }
+
+            fun List<OutboundMessage>.dmText(): MessageContent.Text =
+                filterIsInstance<OutboundMessage.ChannelMessage>().single().content as MessageContent.Text
+
+            fun List<OutboundMessage>.hostMarkdown(): String =
+                (filterIsInstance<OutboundMessage.Ephemeral>().single().content as MessageContent.Text).markdown
+
+            val edited =
+                createMeetingDto(
+                    meetingId = meetingId,
+                    meetingUid = meetingUid,
+                    creator = requesterId,
+                    title = "R&D sync",
+                    startAt = newStartAt,
+                    participants = listOf(createMeetingParticipantDto(userId = "U_P1")),
+                )
+
+            `when`("only the title changed") {
+                val reminders = mockk<MeetingReminderRepository>(relaxed = true)
+                val staged =
+                    applied(
+                        result =
+                            createRescheduleUpdated(
+                                meeting = edited,
+                                previousTitle = "<Old>",
+                                previousStartAt = edited.startAt,
+                                previousEndAt = edited.endAt,
+                            ),
+                        reminders = reminders,
+                    )
+
+                then("the DM and the host reply name the new title, escaped, and no time") {
+                    staged.dmText() shouldBe
+                        MessageContent.Text(
+                            headline = "Meeting renamed",
+                            markdown = "*&lt;Old&gt;* has been renamed to *R&amp;D sync*.",
+                        )
+                    staged.hostMarkdown() shouldBe "Meeting renamed to *R&amp;D sync*."
+                }
+
+                then("the reminders are kept") {
+                    verify(exactly = 0) { reminders.deleteByMeetingId(meetingId = any()) }
+                }
+            }
+
+            `when`("only the end changed") {
+                val reminders = mockk<MeetingReminderRepository>(relaxed = true)
+                val staged =
+                    applied(
+                        result =
+                            createRescheduleUpdated(
+                                meeting = edited,
+                                previousStartAt = edited.startAt,
+                                previousEndAt = edited.startAt.plusHours(2L),
+                            ),
+                        reminders = reminders,
+                    )
+
+                then("the DM lists the time but no title change") {
+                    staged.dmText() shouldBe
+                        MessageContent.Text(
+                            headline = "Meeting rescheduled",
+                            markdown = "*R&amp;D sync* has been rescheduled to 2026-07-01 14:30 ~ 2026-07-01 15:30.",
+                        )
+                }
+
+                then("the reminders are kept") {
+                    verify(exactly = 0) { reminders.deleteByMeetingId(meetingId = any()) }
+                }
+            }
+
+            `when`("the title and the start both changed") {
+                val reminders = mockk<MeetingReminderRepository>(relaxed = true)
+                val staged =
+                    applied(
+                        result = createRescheduleUpdated(meeting = edited, previousTitle = "Old"),
+                        reminders = reminders,
+                    )
+
+                then("one DM lists both changes and the reminders are cleared") {
+                    staged.dmText() shouldBe
+                        MessageContent.Text(
+                            headline = "Meeting rescheduled",
+                            markdown =
+                                "*Old* has been renamed to *R&amp;D sync* and " +
+                                    "rescheduled to 2026-07-01 14:30 ~ 2026-07-01 15:30.",
+                        )
+                    verify(exactly = 1) { reminders.deleteByMeetingId(meetingId = meetingId) }
+                }
+            }
+
+            `when`("the submitted end or title is invalid") {
+                val localMeetingRepository = mockk<MeetingRepository>()
+                val localStager = mockk<OutboundMessageStager>()
+
+                fun replyTo(newEndAt: LocalDateTime? = null, newTitle: String? = null): String {
+                    val staged = mutableListOf<OutboundMessage>()
+                    every { localStager.stage(message = capture(staged), basicInfo = any()) } returns ephemeralEvent
+                    serviceCapturing(
+                        localMeetingRepository = localMeetingRepository,
+                        localReminderRepository = mockk(relaxed = true),
+                        localStager = localStager,
+                    ).rescheduleMeeting(
+                        event =
+                            createRescheduleMeetingEvent(
+                                meetingUid = meetingUid,
+                                requesterId = requesterId,
+                                newStartAt = newStartAt,
+                                newEndAt = newEndAt,
+                                newTitle = newTitle,
+                                responseBasicInfo = basic,
+                            ),
+                    )
+                    return staged.hostMarkdown()
+                }
+
+                then("an end at or before the start and a title over the limit are answered without a write") {
+                    listOf(newStartAt, newStartAt.minusMinutes(30L)).forEach { end ->
+                        replyTo(newEndAt = end) shouldBe
+                            "End time must be after start time. Leave it blank to keep the current length. " +
+                            "The meeting was not changed."
+                    }
+                    replyTo(newTitle = "x".repeat(Meeting.MAX_TITLE_LENGTH + 1)) shouldBe
+                        "The title can be at most ${Meeting.MAX_TITLE_LENGTH} characters long. " +
+                        "The meeting was not changed."
+                    verify { localMeetingRepository wasNot Called }
+                }
+            }
+
+            `when`("the title is at the limit and the end is one minute after the start") {
+                val longestTitle = "x".repeat(Meeting.MAX_TITLE_LENGTH)
+                val newEndAt = newStartAt.plusMinutes(1L)
+                val localMeetingRepository = mockk<MeetingRepository>()
+                every {
+                    localMeetingRepository.rescheduleMeeting(
+                        meetingUid = any(),
+                        requesterId = any(),
+                        newStartAt = any(),
+                        newEndAt = any(),
+                        newTitle = any(),
+                    )
+                } returns RescheduleResult.Unchanged
+                val localStager = mockk<OutboundMessageStager>()
+                every { localStager.stage(message = any(), basicInfo = any()) } returns ephemeralEvent
+                serviceCapturing(
+                    localMeetingRepository = localMeetingRepository,
+                    localReminderRepository = mockk(relaxed = true),
+                    localStager = localStager,
+                ).rescheduleMeeting(
+                    event =
+                        createRescheduleMeetingEvent(
+                            meetingUid = meetingUid,
+                            requesterId = requesterId,
+                            newStartAt = newStartAt,
+                            newEndAt = newEndAt,
+                            newTitle = longestTitle,
+                            responseBasicInfo = basic,
+                        ),
+                )
+
+                then("both reach the repository as submitted") {
+                    verify(exactly = 1) {
+                        localMeetingRepository.rescheduleMeeting(
+                            meetingUid = meetingUid,
+                            requesterId = requesterId,
+                            newStartAt = newStartAt,
+                            newEndAt = newEndAt,
+                            newTitle = longestTitle,
                         )
                     }
                 }
@@ -501,14 +750,17 @@ class MeetingRescheduleServiceTest :
                         meetingUid = meetingUid,
                         requesterId = requesterId,
                         newStartAt = newStartAt,
+                        newEndAt = null,
+                        newTitle = null,
                     )
                 } returns
-                    RescheduleResult.Rescheduled(
+                    createRescheduleUpdated(
                         meeting =
                             createMeetingDto(
                                 meetingId = meetingId,
                                 meetingUid = meetingUid,
                                 creator = requesterId,
+                                startAt = newStartAt,
                                 participants =
                                     listOf(
                                         createMeetingParticipantDto(userId = "U_P1"),
@@ -542,9 +794,11 @@ class MeetingRescheduleServiceTest :
                         meetingUid = meetingUid,
                         requesterId = requesterId,
                         newStartAt = newStartAt,
+                        newEndAt = null,
+                        newTitle = null,
                     )
                 } returns
-                    RescheduleResult.Rescheduled(
+                    createRescheduleUpdated(
                         meeting =
                             createMeetingDto(
                                 meetingId = meetingId,
@@ -567,7 +821,7 @@ class MeetingRescheduleServiceTest :
                     val dm = staged.filterIsInstance<OutboundMessage.ChannelMessage>().single()
                     (dm.content as MessageContent.Text).markdown shouldBe
                         "*&lt;!channel&gt; R&amp;D &lt;https://evil.example|docs&gt;* " +
-                        "has been rescheduled to 2026-07-01 14:30."
+                        "has been rescheduled to 2026-07-01 14:30 ~ 2026-07-01 15:30."
                 }
             }
 
@@ -581,6 +835,8 @@ class MeetingRescheduleServiceTest :
                         meetingUid = meetingUid,
                         requesterId = requesterId,
                         newStartAt = newStartAt,
+                        newEndAt = null,
+                        newTitle = null,
                     )
                 } throws RuntimeException("db down")
                 every {
@@ -596,12 +852,14 @@ class MeetingRescheduleServiceTest :
                 then("the listener swallows the failure and surfaces a retry-later ephemeral without retrying") {
                     val ephemeral = capturedMessage.captured as OutboundMessage.Ephemeral
                     val body = (ephemeral.content as MessageContent.Text).markdown
-                    body shouldBe "Failed to reschedule the meeting. Please try again later."
+                    body shouldBe "Failed to update the meeting. Please try again later."
                     verify(exactly = 1) {
                         localMeetingRepository.rescheduleMeeting(
                             meetingUid = any(),
                             requesterId = any(),
                             newStartAt = any(),
+                            newEndAt = any(),
+                            newTitle = any(),
                         )
                     }
                     verify(exactly = 0) { localReminderRepository.deleteByMeetingId(any()) }
@@ -617,6 +875,8 @@ class MeetingRescheduleServiceTest :
                         meetingUid = meetingUid,
                         requesterId = requesterId,
                         newStartAt = newStartAt,
+                        newEndAt = null,
+                        newTitle = null,
                     )
                 } throws writeFailure
                 every { localStager.stage(message = any(), basicInfo = any()) } throws

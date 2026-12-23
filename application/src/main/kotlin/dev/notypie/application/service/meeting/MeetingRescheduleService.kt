@@ -12,7 +12,9 @@ import dev.notypie.domain.command.outbound.MessageContent
 import dev.notypie.domain.command.outbound.OutboundMessage
 import dev.notypie.domain.command.outbound.OutboundMessageStager
 import dev.notypie.domain.command.outbound.UserRef
+import dev.notypie.domain.common.error.CodeCompanionRuntimeException
 import dev.notypie.domain.meet.dto.MeetingDto
+import dev.notypie.domain.meet.entity.Meeting
 import dev.notypie.repository.meeting.MeetingReminderRepository
 import dev.notypie.repository.meeting.MeetingRepository
 import dev.notypie.repository.meeting.RescheduleResult
@@ -45,17 +47,38 @@ class MeetingRescheduleService(
     @EventListener
     fun rescheduleMeeting(event: RescheduleMeetingEvent) {
         val payload = event.payload
-        val basicInfo = payload.responseBasicInfo
-        if (!payload.newStartAt.isAfter(LocalDateTime.now(clock).truncatedTo(ChronoUnit.MINUTES))) {
+        val rejection = rejectionOrNull(payload = payload)
+        if (rejection != null) {
             publishEphemeral(
-                message = "Pick a future time. The meeting was not rescheduled.",
-                basicInfo = basicInfo,
+                message = "$rejection The meeting was not changed.",
+                basicInfo = payload.responseBasicInfo,
                 targetUserId = payload.requesterId,
             )
             return
         }
         MeetingWriteDeferral.runOrDefer { reschedule(event = event) }
     }
+
+    private fun rejectionOrNull(payload: RescheduleMeetingPayload): String? {
+        val newEndAt = payload.newEndAt
+        return when {
+            !payload.newStartAt.isAfter(LocalDateTime.now(clock).truncatedTo(ChronoUnit.MINUTES)) ->
+                "Pick a future time."
+
+            newEndAt != null && !newEndAt.isAfter(payload.newStartAt) ->
+                "End time must be after start time. Leave it blank to keep the current length."
+
+            else -> payload.newTitle?.let { titleRejectionOrNull(title = it) }
+        }
+    }
+
+    private fun titleRejectionOrNull(title: String): String? =
+        try {
+            Meeting.validateTitle(title = title)
+            null
+        } catch (_: CodeCompanionRuntimeException) {
+            "The title can be at most ${Meeting.MAX_TITLE_LENGTH} characters long."
+        }
 
     private fun reschedule(event: RescheduleMeetingEvent) {
         val payload = event.payload
@@ -65,7 +88,7 @@ class MeetingRescheduleService(
             .onFailure { exception ->
                 replyTemplate.stageFailureReply(failure = exception) {
                     publishEphemeral(
-                        message = "Failed to reschedule the meeting. Please try again later.",
+                        message = "Failed to update the meeting. Please try again later.",
                         basicInfo = basicInfo,
                         targetUserId = payload.requesterId,
                     )
@@ -79,12 +102,13 @@ class MeetingRescheduleService(
 
     private fun applyReschedule(payload: RescheduleMeetingPayload) {
         val basicInfo = payload.responseBasicInfo
-        val formattedStart = payload.newStartAt.format(RESCHEDULE_TIMESTAMP_FORMAT)
         val result =
             meetingRepository.rescheduleMeeting(
                 meetingUid = payload.meetingUid,
                 requesterId = payload.requesterId,
                 newStartAt = payload.newStartAt,
+                newEndAt = payload.newEndAt,
+                newTitle = payload.newTitle,
             )
         when (result) {
             RescheduleResult.NotAuthorized ->
@@ -94,31 +118,38 @@ class MeetingRescheduleService(
                     targetUserId = payload.requesterId,
                 )
 
-            RescheduleResult.AlreadyAtRequestedTime ->
+            RescheduleResult.Unchanged ->
                 publishEphemeral(
-                    message = "The meeting is already scheduled for $formattedStart. Nothing was changed.",
+                    message =
+                        "The meeting is already scheduled for " +
+                            "${payload.newStartAt.format(RESCHEDULE_TIMESTAMP_FORMAT)}. Nothing was changed.",
                     basicInfo = basicInfo,
                     targetUserId = payload.requesterId,
                 )
 
-            is RescheduleResult.Rescheduled -> {
-                reminderRepository.deleteByMeetingId(meetingId = result.meeting.meetingId)
+            is RescheduleResult.Updated -> {
+                val previousTitle = result.previous.title.escapeMrkdwn()
+                val changes = describeChanges(result = result)
+                if (result.meeting.startAt != result.previous.startAt) {
+                    reminderRepository.deleteByMeetingId(meetingId = result.meeting.meetingId)
+                }
                 calendarMirror.onMeetingRescheduled(meetingId = result.meeting.meetingId)
                 notifyParticipantsByDm(
                     meeting = result.meeting,
                     hostId = payload.requesterId,
-                    formattedStart = formattedStart,
+                    headline = if (result.isTimeChanged()) "Meeting rescheduled" else "Meeting renamed",
+                    markdown = "*$previousTitle* has been $changes.",
                     appId = basicInfo.appId,
                 )
                 outboundStager.stageHostConfirmation(
                     reply =
                         hostEphemeral(
-                            message = "Meeting rescheduled to $formattedStart.",
+                            message = "Meeting $changes.",
                             basicInfo = basicInfo,
                             targetUserId = payload.requesterId,
                         ),
                     listHandle = payload.listHandle,
-                    listSummary = "*${result.meeting.title.escapeMrkdwn()}* rescheduled to $formattedStart.",
+                    listSummary = "*$previousTitle* $changes.",
                     basicInfo = basicInfo,
                     publisher = eventPublisher,
                 )
@@ -126,17 +157,28 @@ class MeetingRescheduleService(
         }
     }
 
+    private fun describeChanges(result: RescheduleResult.Updated): String =
+        buildList {
+            if (result.meeting.title != result.previous.title) {
+                add("renamed to *${result.meeting.title.escapeMrkdwn()}*")
+            }
+            if (result.isTimeChanged()) add("rescheduled to ${result.meeting.formattedTimeRange()}")
+        }.joinToString(separator = " and ")
+
+    private fun RescheduleResult.Updated.isTimeChanged(): Boolean =
+        meeting.startAt != previous.startAt || meeting.endAt != previous.endAt
+
+    private fun MeetingDto.formattedTimeRange(): String =
+        listOfNotNull(startAt, endAt).joinToString(separator = " ~ ") { it.format(RESCHEDULE_TIMESTAMP_FORMAT) }
+
     private fun notifyParticipantsByDm(
         meeting: MeetingDto,
         hostId: String,
-        formattedStart: String,
+        headline: String,
+        markdown: String,
         appId: String,
     ) {
-        val content =
-            MessageContent.Text(
-                headline = "Meeting rescheduled",
-                markdown = "*${meeting.title.escapeMrkdwn()}* has been rescheduled to $formattedStart.",
-            )
+        val content = MessageContent.Text(headline = headline, markdown = markdown)
         meeting.participants
             .map { it.userId }
             .distinct()

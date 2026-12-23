@@ -6,6 +6,7 @@ import dev.notypie.domain.command.entity.CommandDetailType
 import dev.notypie.domain.command.outbound.MessageContent
 import dev.notypie.domain.command.outbound.TopicOption
 import dev.notypie.domain.meet.dto.MeetingDto
+import dev.notypie.domain.meet.entity.Meeting
 import dev.notypie.domain.meet.entity.RejectReason
 import dev.notypie.domain.standup.dto.RoutineMemberDto
 import dev.notypie.domain.standup.dto.StandupAnswerDto
@@ -257,8 +258,7 @@ class ModalTemplateBuilder(
                     add(
                         layout =
                             modalBlockBuilder.hostMeetingActionsBlock(
-                                meetingUid = meeting.meetingUid,
-                                meetingStartAt = meeting.startAt,
+                                meeting = meeting,
                                 listIdempotencyKey = listIdempotencyKey,
                             ),
                     )
@@ -430,10 +430,21 @@ class ModalTemplateBuilder(
     override fun rescheduleMeetingModalViewJson(
         meetingUid: UUID,
         currentStartAt: LocalDateTime,
+        currentEndAt: LocalDateTime?,
+        currentTitle: String,
         requesterId: String,
         channel: String,
         listResponseUrl: String,
     ): String {
+        val endHint =
+            currentEndAt?.takeIf { it.isAfter(currentStartAt) }?.let { endAt ->
+                val endTime = endAt.format(RESCHEDULE_TIME_FORMAT)
+                if (endAt.toLocalDate() == currentStartAt.toLocalDate()) {
+                    "Now ends at $endTime."
+                } else {
+                    "Now ends at ${endAt.format(RESCHEDULE_DATE_FORMAT)} $endTime."
+                }
+            }
         val view =
             modal {
                 callbackId(id = RescheduleMeetingModalIds.CALLBACK_ID)
@@ -447,23 +458,38 @@ class ModalTemplateBuilder(
                             listResponseUrl.encodedRoutingTokenOrNull(),
                         ).joinToString(separator = ","),
                 )
-                title(text = "Reschedule meeting")
-                submit(text = "Reschedule")
+                title(text = "Edit meeting")
+                submit(text = "Save")
                 close(text = "Cancel")
                 blocks {
+                    input(blockId = RescheduleMeetingModalIds.TITLE_BLOCK_ID) {
+                        optional(value = true)
+                        label(text = "Title (blank keeps the current one)")
+                        plainTextInput(
+                            actionId = RescheduleMeetingModalIds.TITLE_ACTION_ID,
+                            initialValue = currentTitle.ifBlank { null },
+                            maxLength = Meeting.MAX_TITLE_LENGTH,
+                        )
+                    }
                     input(blockId = RescheduleMeetingModalIds.DATE_BLOCK_ID) {
-                        label(text = "New date")
+                        label(text = "Date")
                         datePicker(
                             actionId = RescheduleMeetingModalIds.DATE_ACTION_ID,
                             initialDate = currentStartAt.format(RESCHEDULE_DATE_FORMAT),
                         )
                     }
                     input(blockId = RescheduleMeetingModalIds.TIME_BLOCK_ID) {
-                        label(text = "New time")
+                        label(text = "Start time")
                         timePicker(
                             actionId = RescheduleMeetingModalIds.TIME_ACTION_ID,
                             initialTime = currentStartAt.format(RESCHEDULE_TIME_FORMAT),
                         )
+                    }
+                    input(blockId = RescheduleMeetingModalIds.END_TIME_BLOCK_ID) {
+                        optional(value = true)
+                        label(text = "End time (blank keeps the current length)")
+                        endHint?.let { hint(text = it) }
+                        timePicker(actionId = RescheduleMeetingModalIds.END_TIME_ACTION_ID)
                     }
                 }
             }
