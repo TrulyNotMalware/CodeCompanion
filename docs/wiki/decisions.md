@@ -993,14 +993,14 @@ _type: decision · updated: 2026-12-23_
     CGLIB 이유는 리포지토리 `Impl`에 그대로 남는다 — `JpaConfiguration`의 `@Bean`으로 등록돼 스테레오타입이 없으므로
     `@Transactional`을 단 13개는 `open class`이고, 없는 3개(`AgentSessionRepositoryImpl` 등)는 아니다. 리뷰 P-01(2026-10-23).
     → [coding-style.md](coding-style.md)의 트랜잭션 행
-25. **툴체인은 최신 GA를 따른다 — Java 25, Kotlin 2.4, Spring Boot 4.2, Gradle 9.9.3(2026-12-03, 결정 #61).** 이유: (근거 미기록 — 채워
+25. **툴체인은 최신 GA를 따른다 — Java 25, Kotlin 2.4, Spring Boot 4.2, Gradle 9.9.4(2026-12-23, 결정 #81).** 이유: (근거 미기록 — 채워
     넣을 것). 상태: 유지. 주의: 루트 `build.gradle.kts`의 `java { toolchain }` / `kotlin { compilerOptions }` 블록은
     `subprojects` 밖이라 세 모듈에 적용되지 않는다(2026-09-22 실측: 모듈 `freeCompilerArgs=[]`, 로컬 데몬 JDK 21로
     컴파일). `subprojects`로 옮기는 작업은 `-Xjsr305=strict` 활성화 파급 때문에 단독 PR로 남겨 둔다(review.md C6). 근거: `build.gradle.kts`, `gradle/wrapper/gradle-wrapper.properties`.
     **보완(2026-12-09)**: 그 주의는 해소됐다 — 툴체인과 플래그를 `subprojects` 안으로 옮겼다(결정 #75).
 26. **`gradle.properties`는 생성물(git-ignore). 공유 설정은 `gradle-config/` 프리셋을 고친다.** 상태: 유지.
     근거: `gradle-config/README.md`.
-35. **Jackson 버전은 Boot BOM이 아니라 루트 `extra["jacksonVersion"]`(3.3.0 — 2026-12-03, 결정 #61. 3.2.4는 2026-11-05 Dependabot #58, 3.2.3은 2026-10-06 #20의 jackson-core·databind High 권고 GHSA-7hhh-6rmp-j9qf·GHSA-cxp5-3px4-pw24·GHSA-wv8q-qhhj-9h54 수정판)이 정한다.** Boot 4.2.0 BOM은 3.1.8을(2026-12-03 BOM POM 확인)
+35. **Jackson 버전은 Boot BOM이 아니라 루트 `extra["jacksonVersion"]`(3.3.1 — 2026-12-23, 결정 #81. 3.3.0은 2026-12-03, 결정 #61. 3.2.4는 2026-11-05 Dependabot #58, 3.2.3은 2026-10-06 #20의 jackson-core·databind High 권고 GHSA-7hhh-6rmp-j9qf·GHSA-cxp5-3px4-pw24·GHSA-wv8q-qhhj-9h54 수정판)이 정한다.** Boot 4.2.1 BOM은 3.1.9를(2026-12-23 BOM POM 확인)
     관리하지만 모듈의 `api(platform(jackson-bom))`가 그 위를 덮는다. Spring이 시험한 조합에서 벗어난다는 지적
     (`review_skill.md` 3.1)을 소유자가 2026-10-01에 보류하고 덮어쓰기를 유지하기로 했다. 이유: (근거 미기록 — 채워
     넣을 것). 상태: 유지. 주의: Boot를 올릴 때 BOM의 Jackson 버전과 이 값을 함께 비교한다. 근거: `build.gradle.kts`,
@@ -1116,6 +1116,32 @@ _type: decision · updated: 2026-12-23_
     `./gradlew build --rerun-tasks`).
     대가: Temurin 25가 없고 foojay 내려받기도 막힌 환경에서는 이제 모듈 컴파일이 실패한다(전에는 루트 `:compileKotlin`만
     실패했다). 상태: 유지. 근거: `build.gradle.kts`.
+81. **Dependabot의 버전 PR 여섯 개를 PR 하나로 묶고, Boot는 BOM과 Gradle 플러그인을 같이 올린다 (2026-12-23).**
+    대상은 #91·#92·#96·#98·#99·#103(#97을 대체)이다. Gradle 9.9.4, Spring Boot 4.2.1, Spring AI 2.1.1, Jackson 3.3.1, Slack SDK 1.61.0,
+    ktlint-gradle 15.0.1, CDC 샘플 compose의 Debezium Connect 3.8.0이다. 넷이 `build.gradle.kts`를 고쳐 하나씩 병합하면 나머지를 매번
+    리베이스해야 한다. #97은 `extra["springBootVersion"]`만 올리고 `plugins` 블록의 `org.springframework.boot`를 4.2.0에 남겼다 — 그런
+    PR은 병합하면 플러그인과 BOM이 갈리니 두 줄이 함께 바뀌었는지 본다.
+    보안 때문에 미루지 않는 것은 셋이다. Gradle 9.9.4는 권고 2건(Kotlin DSL 플러그인 접근자 코드 주입 Critical, `includeModule`
+    필터의 정규식 매칭 High), Jackson 3.3.1은 CVE 3건(긴 속성 이름 해시, `TokenBuffer` 재버퍼링, 다형 추론의 type id)과
+    GHSA-268j-6pjg-73vh(다형 타입 검증이 해석된 타입을 보지 않던 것)를 고친다. Boot 4.2.1이 올리는 Spring Kafka 4.2.1은
+    CVE-2026-59498(원인 체인을 분류하는 비용이 단계마다 두 배가 되어 컨슈머가 멈춤)을 고치는데, CDC 리스너의 `DefaultErrorHandler`가
+    그 경로를 쓴다. 토픽에 쓸 수 있어야 하므로 실제 노출은 작다. Framework 7.1.1의 CVE 3건과 Spring AI 2.1.1의 2건은 쓰지 않는
+    기능(콘텐츠 버전 전략·FreeMarker·PDF 스탬퍼, Oracle·Redis 저장소)의 것이라 해당하지 않는다.
+    Slack SDK 1.59.0이 `OptionObject.getDescription()`을 deprecated로 돌려 스펙은 `getDescriptionTextObject()`로 읽는다.
+    1.56.0과 1.61.0의 jar를 CRC로 대조하면 Socket Mode 클래스는 모두 같다. `GsonLayoutBlockFactory`는 블록 타입이 늘었지만 `type` 없는
+    블록에는 여전히 NPE를 내므로 #61의 처리(메시지 루프는 `Exception`만 잡는다)를 유지한다.
+    ktlint-gradle 15는 소스셋 태스크를 등록할 때 보고서 경로를 직접 `set`해, 앞서 등록한 `configureEach`를 덮는다. 보고서 경로
+    블록은 `build.gradle.kts` 맨 끝에 둔다(`ktlintCheck --rerun-tasks` 뒤 `build/reports/ktlint`에 13개로 확인).
+    Debezium 3.8.0은 로컬 공용 스택(Kafka 4.3.2, MariaDB 12.3)에서 3.6.4와 번갈아 띄워 봤다. `outbox_message` 스냅숏 84행의 값과 after
+    스키마가 두 버전에서 같고, 3.8.0에서 insert·update·delete가 토픽에 나왔다. 샘플 스크립트의 설정은 `config/validate`에서
+    오류 0이고 `ssl.mode`를 `disabled`로 바꾸면 거부된다. **다른 점**: 저장된 offset의 binlog가 서버에서 이미 지워졌을 때 3.6.4는
+    커넥터·태스크가 `RUNNING`으로 남고(기동 약 25초 뒤 확인), 3.8.0은 태스크가 "no longer available on the server"로 `FAILED`가 된다. 복구는
+    `cdc/docker-compose/debezium/AGENTS.md`의 runbook(`snapshot.mode: when_needed`)을 따른다. 샘플 compose 자체와 3.7.1은 이번에 띄우지 않았다.
+    검증: `./gradlew build --rerun-tasks` 3,041건 통과, Kotlin 경고 0. 운영 프로파일 jar를 인메모리 H2로, 브로커 없이 두 번 띄웠다(polling
+    relay, 운영 값인 CDC·Kafka 그대로). 둘 다 `/actuator/health` 200, `scripts/mcp-smoke.sh` 통과, SIGTERM에 정상 종료. MariaDB·Kafka
+    브로커·실제 Slack에는 붙이지 않았다. 올리지 않은 것: Kotlin 2.5.0(#88 — CodeQL이 2.4.30 미만만 받는다). 상태: 유지. 근거: `build.gradle.kts`, `gradle/wrapper/gradle-wrapper.properties`, docs.gradle.org 9.9.4 릴리스 노트,
+    github.com/FasterXML/jackson 위키 「Jackson Release 3.3.1」, github.com/slackapi/java-slack-sdk 릴리스 노트(v1.57.0~v1.61.0),
+    debezium.io/releases/3.8, spring.io/security, github.com/spring-projects/spring-kafka v4.2.1 릴리스 노트.
 
 ## CI/CD와 공급망
 
@@ -1347,7 +1373,7 @@ _type: decision · updated: 2026-12-23_
     `mariadb`는 이날 13.1.2로 풀려 3.7의 시험 목록(11.4·11.8·12.3) 밖이지만 두 실행 모두 CDC가 돌았다 — 태그는 그대로 둔다. 앱을
     띄워 릴레이까지 돌리지는 않았고(파서 계약은 코드·픽스처 대조), 실행한 compose에는 `kafka-ui`·`debezium-ui:2.5`가 없어 두 UI는
     3.7.1과 함께 띄워 보지 않았다. 3.7.1의 하트비트 토픽(`__debezium-heartbeat.cdc`)도 등록 성공 뒤 토픽 목록을 다시 보지 않아
-    미확인이다. 상태: 유지.
+    미확인이다. 상태: 유지(이미지는 3.8.0 — 2026-12-23, #81).
     근거: `application/src/main/resources/cdc/docker-compose/{docker-compose.yml,debezium/connect_mariadb.sh}`,
     debezium.io/releases/3.7(Tested versions·Versions), hub.docker.com/r/debezium/connect, quay.io `debezium/connect` 태그 API와
     매니페스트(linux/amd64·arm64, 2026-12-04 조회), 실측 출력(`.omc/handoffs/2026-12-04-followups/dbz/`, git-ignored).

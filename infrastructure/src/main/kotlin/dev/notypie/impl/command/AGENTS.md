@@ -86,7 +86,7 @@ form bodies that `ApplicationMessageDispatcher` sends. `EventPublisher` implemen
     so a post ends as outcome unknown and the idempotent `chat.update` is retried. Two shapes reach it. Any
     `RuntimeException` out of the SDK call after `requestHeadersEnd`: Gson's `JsonParseException` for a non-JSON
     body, and the NPE the SDK's block deserializer throws for valid JSON whose block has no `type` (still so in
-    1.56.0). Left uncaught, such an exception reaches the relay, which re-sends the post. And a
+    1.61.0). Left uncaught, such an exception reaches the relay, which re-sends the post. And a
     `SlackApiException` whose response `isSuccessful`, which is how Slack SDK 1.54.0+ reports a body that
     deserializes to null (empty, whitespace or a JSON `null`; up to 1.53.0 that was an NPE inside the SDK).
     Without the 2xx check it falls through to the plain `http_200: ` rejection and `chat.update` is not retried.

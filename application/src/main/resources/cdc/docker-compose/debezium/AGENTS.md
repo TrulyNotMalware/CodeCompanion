@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-28 | Updated: 2026-12-04 -->
+<!-- Generated: 2026-08-28 | Updated: 2026-12-23 -->
 
 # cdc/docker-compose/debezium
 
@@ -81,6 +81,6 @@ equivalent manifest for the Kubernetes side.
 - `../../../application-local.yaml` — `slack.app.mode.cdc.topic` must equal the derived topic name
 
 ### External
-Debezium Connect 3.7 REST API (`quay.io/debezium/connect:3.7.1.Final`), Debezium MariaDB connector, `curl`.
+Debezium Connect 3.8 REST API (`quay.io/debezium/connect:3.8.0.Final`), Debezium MariaDB connector, `curl`.
 
 <!-- MANUAL: Any manually added notes below this line are preserved on regeneration -->

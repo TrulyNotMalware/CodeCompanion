@@ -202,7 +202,7 @@ class ModalElementBuilderTest :
 
                 then("option text and description match") {
                     result.text.shouldBeInstanceOf<MarkdownTextObject>().text shouldBe "Choice"
-                    result.description.text shouldBe "A choice"
+                    result.descriptionTextObject.text shouldBe "A choice"
                 }
             }
 
