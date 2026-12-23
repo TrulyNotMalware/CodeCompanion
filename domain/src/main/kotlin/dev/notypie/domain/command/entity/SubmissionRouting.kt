@@ -13,6 +13,8 @@ import dev.notypie.domain.command.entity.context.form.CveUnsubscribeParsed
 import dev.notypie.domain.command.entity.context.form.CveUnsubscribeSubmissionContext
 import dev.notypie.domain.command.entity.context.form.DeclineReasonParsed
 import dev.notypie.domain.command.entity.context.form.DeclineReasonSubmissionContext
+import dev.notypie.domain.command.entity.context.form.RemoveParticipantParsed
+import dev.notypie.domain.command.entity.context.form.RemoveParticipantSubmissionContext
 import dev.notypie.domain.command.entity.context.form.RescheduleMeetingParsed
 import dev.notypie.domain.command.entity.context.form.RescheduleMeetingSubmissionContext
 import dev.notypie.domain.command.entity.context.form.StandupAnswerParsed
@@ -30,6 +32,7 @@ internal val CommandDetailType.isSubmissionRoute: Boolean
         when (this) {
             CommandDetailType.MEETING_RESCHEDULE_SUBMIT,
             CommandDetailType.MEETING_ADD_PARTICIPANT_SUBMIT,
+            CommandDetailType.MEETING_REMOVE_PARTICIPANT_SUBMIT,
             CommandDetailType.MEETING_DECLINE_REASON,
             CommandDetailType.STANDUP_ANSWER_SUBMIT,
             CommandDetailType.STANDUP_SETUP_SUBMIT,
@@ -48,6 +51,7 @@ internal val CommandDetailType.isSubmissionRoute: Boolean
             CommandDetailType.CANCEL_MEETING,
             CommandDetailType.MEETING_RESCHEDULE_REQUEST,
             CommandDetailType.MEETING_ADD_PARTICIPANT_REQUEST,
+            CommandDetailType.MEETING_REMOVE_PARTICIPANT_REQUEST,
             CommandDetailType.MEETING_REMINDER,
             CommandDetailType.DAILY_AGENDA,
             CommandDetailType.CALENDAR_CONNECTION,
@@ -72,6 +76,7 @@ internal fun InboundSubmission.detailType(): CommandDetailType =
     when (this) {
         is InboundSubmission.RescheduleMeeting -> CommandDetailType.MEETING_RESCHEDULE_SUBMIT
         is InboundSubmission.AddParticipant -> CommandDetailType.MEETING_ADD_PARTICIPANT_SUBMIT
+        is InboundSubmission.RemoveParticipant -> CommandDetailType.MEETING_REMOVE_PARTICIPANT_SUBMIT
         is InboundSubmission.DeclineReason -> CommandDetailType.MEETING_DECLINE_REASON
         is InboundSubmission.StandupAnswer -> CommandDetailType.STANDUP_ANSWER_SUBMIT
         is InboundSubmission.StandupSetup -> CommandDetailType.STANDUP_SETUP_SUBMIT
@@ -110,6 +115,18 @@ internal class SubmissionRouter(
                     submission = submission,
                 ) {
                     AddParticipantSubmissionContext(commandBasicInfo = commandBasicInfo, intents = intents, model = it)
+                }
+
+            is InboundSubmission.RemoveParticipant ->
+                accept(
+                    model = RemoveParticipantParsed.from(raw = submission, actorId = actorId),
+                    submission = submission,
+                ) {
+                    RemoveParticipantSubmissionContext(
+                        commandBasicInfo = commandBasicInfo,
+                        intents = intents,
+                        model = it,
+                    )
                 }
 
             is InboundSubmission.DeclineReason ->

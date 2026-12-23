@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-28 | Updated: 2026-12-04 -->
+<!-- Generated: 2026-08-28 | Updated: 2026-12-23 -->
 
 # infrastructure/impl/command/slack
 
@@ -12,7 +12,7 @@ Nothing here is a Spring bean.
 ## Key Files
 | File | Description |
 |------|-------------|
-| `InteractionPayload.kt` | `InteractionPayload(type: CommandDetailType, team, user, triggerId, isEnterprise, enterprise?, idempotencyKey, apiAppId, botId, container, channel, responseUrl, states, currentAction, routingExtras = [], privateMetadata?)`; a hand-written `toString()` prints every field except `responseUrl`, `routingExtras` and `privateMetadata` (shown as `redacted`: the reply URL, and on a reschedule / add-participant submit the `/meetup list` URL in `routingExtras[2]` and URL-encoded in the metadata; 2026-10-20, `docs/wiki/decisions.md` #50) — a new field must be added to it by hand; extensions `isPrimary()`, `isCanceled()`. The parser no longer copies the payload's verification `token` (the SDK payload still parses it) |
+| `InteractionPayload.kt` | `InteractionPayload(type: CommandDetailType, team, user, triggerId, isEnterprise, enterprise?, idempotencyKey, apiAppId, botId, container, channel, responseUrl, states, currentAction, routingExtras = [], privateMetadata?)`; a hand-written `toString()` prints every field except `responseUrl`, `routingExtras` and `privateMetadata` (shown as `redacted`: the reply URL, and on a reschedule / add- or remove-participant submit the `/meetup list` URL in `routingExtras[2]` and URL-encoded in the metadata; 2026-10-20, `docs/wiki/decisions.md` #50) — a new field must be added to it by hand; extensions `isPrimary()`, `isCanceled()`. The parser no longer copies the payload's verification `token` (the SDK payload still parses it) |
 | `States.kt` | `States(isSelected = false, type: ActionElementTypes, selectedValue = "", blockId?)` — one per form element; `blockId` is set by the view_submission parser only |
 | `ActionElementTypes.kt` | `enum (elementName, isPrimary)`: `APPLY_BUTTON`, `REJECT_BUTTON`, `BUTTON` are primary (`"button"`); selects, pickers, `CHECKBOX`, `PLAIN_TEXT_INPUT`, `UNKNOWN` are not |
 | `InteractionTypes.kt` | `VIEW_SUBMISSION = "view_submission"`, `BLOCK_ACTIONS = "block_actions"` |

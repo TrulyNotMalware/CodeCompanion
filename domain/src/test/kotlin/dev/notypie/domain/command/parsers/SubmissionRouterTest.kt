@@ -4,6 +4,7 @@ import dev.notypie.domain.command.createAddParticipantSubmission
 import dev.notypie.domain.command.createCommandBasicInfo
 import dev.notypie.domain.command.createInboundInteraction
 import dev.notypie.domain.command.createIntentQueue
+import dev.notypie.domain.command.createRemoveParticipantSubmission
 import dev.notypie.domain.command.createRescheduleMeetingSubmission
 import dev.notypie.domain.command.entity.CommandDetailType
 import dev.notypie.domain.command.entity.SubmissionRouter
@@ -12,6 +13,7 @@ import dev.notypie.domain.command.entity.context.form.AddParticipantSubmissionCo
 import dev.notypie.domain.command.entity.context.form.CveSubscribeSubmissionContext
 import dev.notypie.domain.command.entity.context.form.CveUnsubscribeSubmissionContext
 import dev.notypie.domain.command.entity.context.form.DeclineReasonSubmissionContext
+import dev.notypie.domain.command.entity.context.form.RemoveParticipantSubmissionContext
 import dev.notypie.domain.command.entity.context.form.RescheduleMeetingSubmissionContext
 import dev.notypie.domain.command.entity.context.form.StandupAnswerSubmissionContext
 import dev.notypie.domain.command.entity.context.form.StandupSetupSubmissionContext
@@ -53,6 +55,7 @@ class SubmissionRouterTest :
                     )
 
                 val addParticipant = createAddParticipantSubmission()
+                val removeParticipant = createRemoveParticipantSubmission()
                 val reschedule = createRescheduleMeetingSubmission()
                 val declineReason =
                     InboundSubmission.DeclineReason(
@@ -90,6 +93,7 @@ class SubmissionRouterTest :
                 val samples: List<InboundSubmission> =
                     listOf(
                         addParticipant,
+                        removeParticipant,
                         reschedule,
                         declineReason,
                         standupAnswer,
@@ -100,6 +104,7 @@ class SubmissionRouterTest :
 
                 then("each parseable variant reaches its own leaf, regardless of the envelope detail type") {
                     route(addParticipant).shouldBeInstanceOf<AddParticipantSubmissionContext>()
+                    route(removeParticipant).shouldBeInstanceOf<RemoveParticipantSubmissionContext>()
                     route(reschedule).shouldBeInstanceOf<RescheduleMeetingSubmissionContext>()
                     route(declineReason).shouldBeInstanceOf<DeclineReasonSubmissionContext>()
                     route(standupAnswer).shouldBeInstanceOf<StandupAnswerSubmissionContext>()
@@ -141,7 +146,7 @@ class SubmissionRouterTest :
             `when`("every submission route misses its payload") {
                 then("each of the routes resolves to Ignored and reports the missing payload") {
                     val submissionRoutes = CommandDetailType.entries.filter { it.isSubmissionRoute }
-                    submissionRoutes shouldHaveSize 7
+                    submissionRoutes shouldHaveSize 8
                     submissionRoutes.forEach { detailType ->
                         val observed = mutableListOf<Pair<CommandDetailType, SubmissionIgnoreReason>>()
                         val router = routerWith(observed = observed)

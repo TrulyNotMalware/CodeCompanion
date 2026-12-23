@@ -982,9 +982,25 @@ _type: decision · updated: 2026-12-23_
     - 한계: 채워진 제목과 시작은 목록을 그린 시점의 것이다. 그 뒤 다른 목록에서 고쳤다면, 옛 목록에서 연 모달을 그대로 저장할 때 옛 값으로
       돌아간다. 종료는 채우지 않으므로 되돌아가지 않고, 힌트만 옛 값을 보일 수 있다.
     - 한계: 이미 나간 승인 요청 메시지와 거기서 여는 거절 모달은 옛 제목을 보인다. 참석 기록은 키로 쓰므로 영향이 없다.
-    상태: 유지. 근거: `MeetingRescheduleServiceTest`, `MeetingWriteJpaTransactionTest`, `MeetingRepositoryWriteTest`, `CalendarSyncServiceTest`,
+    - **참가자 제거 (같은 날 더함).** 호스트 행의 Add participant 옆 Remove participant 버튼이 여러 명을 고르는 모달을 연다. 흐름은 추가와 같다.
+    - **선택 칸은 참가자로 좁히지 않는다.** 좁히려면 `views.open` 전에 DB를 읽어야 하는데 trigger가 3초다. 참가자가 아닌 id는 무시하고, 한 명도 없으면
+      "Those people are not on this meeting."으로 답한다. 호스트는 뺄 수 없다: 뺄 참가자가 없는데 호스트를 골랐으면 Cancel을 쓰라고 답하고, 참가자와 섞여 있으면 무시한다.
+    - 시작한 회의에서는 뺄 수 없다. 모두 빼도 회의는 남고, 뺀 사람을 다시 추가할 수 있다.
+    - **행은 삭제 쿼리로 지우고, 읽어 둔 컬렉션에서도 뺀다.** `participants`에 `orphanRemoval`이 없어 컬렉션만 바꾸면 행이 남고, 쿼리만 쓰면
+      `@Version`이 움직이지 않아 동시 수정과 충돌하지 않는다. 매핑은 바꾸지 않았다.
+    - 캘린더는 뺀 사람마다 `onAttendanceChanged(attending = false)`를 부른다. 동기화가 참가자 행을 다시 읽으므로 행이 없으면 그 사람의 이벤트를 지운다.
+      리마인더와 아젠다도 보낼 때 참가자를 읽어 뺀 사람에게 가지 않는다.
+    - 뺀 사람은 DM 하나를 받는다("You were removed from *제목* (시작).").
+    - **뺀 사람이 옛 승인 요청에 답하면 인터랙션을 되돌리고 "You are no longer on this meeting."만 보낸다.** 답만 더하면 같은 트랜잭션의
+      "You accepted the meeting invitation."도 함께 나간다. 버튼이면 그 메시지를 바꾸고, 이미 열린 거절 모달의 제출이면 `response_url`이 없어 DM으로 보낸다.
+      모르는 회의 키는 전처럼 실패한다.
+    - 한계: 답과 제거가 거의 동시에 커밋되는 경우는 시험하지 않았다. 참석 갱신에는 재시도가 없어 MariaDB에서 교착이나 1020으로 지면 그 클릭은
+      답 없이 실패할 것이다(추정). 저장되는 잘못은 없고 다시 누르면 맞는 답이 나간다.
+    - 한계: Google 연결이 끊긴 동안 빠진 사람은 다시 연결해도 옛 이벤트가 캘린더에 남는다. 재연결이 되살리는 대상은 참가자 행이 있는 회의뿐이다.
+    - 한계: 빼고 나서 다음 동기화 전에 다시 추가하면, 새 행의 기본값이 참석이라 그 사람의 이벤트가 새 승인 없이 그대로 남는다.
+    상태: 유지. 근거: `MeetingRescheduleServiceTest`, `MeetingServiceImplTest`, `MeetingWriteJpaTransactionTest`, `MeetingRepositoryWriteTest`, `CalendarSyncServiceTest`, `ApplicationContextSmokeTest`,
     `SlackInboundMapperTest`, `ViewSubmissionChannelRoutingRegressionTest`, `ModalTemplateBuilderTest`. 라이브 Slack에서는 확인하지 않았다. 특히 볼 것: 버튼 값이 메시지 크기 한도(약 13,200자)에 드는지
-    (목록 16줄이면 최대 3,300자쯤 는다), 이모지나 끝 공백이 있는 제목이 채운 그대로 돌아오는지(아니면 종료만 고쳐도 이름 변경으로 안내된다).
+    (목록 16줄이면 Edit 값으로 최대 3,300자쯤, Remove participant 버튼의 값과 이름으로 약 2,000자 는다), 이모지나 끝 공백이 있는 제목이 채운 그대로 돌아오는지(아니면 종료만 고쳐도 이름 변경으로 안내된다).
 
 ## 빌드·런타임
 

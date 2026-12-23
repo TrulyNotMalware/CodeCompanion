@@ -45,6 +45,13 @@ sealed class CommandIntent : CommandEffect {
         val listHandle: ResponseReplaceHandle?,
     ) : CommandIntent()
 
+    data class RemoveParticipant(
+        val meetingUid: UUID,
+        val requesterId: String,
+        val participantUserIds: List<String>,
+        val listHandle: ResponseReplaceHandle?,
+    ) : CommandIntent()
+
     data class CalendarConnect(
         val userId: String,
     ) : CommandIntent()

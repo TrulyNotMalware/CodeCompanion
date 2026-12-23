@@ -4,6 +4,7 @@ import dev.notypie.domain.TEST_LIST_HANDLE
 import dev.notypie.domain.TEST_NOW
 import dev.notypie.domain.TEST_USER_ID
 import dev.notypie.domain.command.authorization.UserRole
+import dev.notypie.domain.command.createRemoveParticipantSubmission
 import dev.notypie.domain.command.dto.response.CommandOutput
 import dev.notypie.domain.command.entity.CommandDetailType
 import dev.notypie.domain.command.entity.InteractionCommand
@@ -120,6 +121,80 @@ class SubmissionPipelineCharacterizationTest :
                 then("it falls open: success, detail type preserved, no effects") {
                     output.ok shouldBe true
                     output.commandDetailType shouldBe CommandDetailType.MEETING_ADD_PARTICIPANT_SUBMIT
+                    effects.shouldBeEmpty()
+                }
+            }
+        }
+
+        given("MEETING_REMOVE_PARTICIPANT_SUBMIT") {
+            `when`("the submission is valid") {
+                val meetingUid = UUID.randomUUID()
+                val (output, effects) =
+                    execute(
+                        detailType = CommandDetailType.MEETING_REMOVE_PARTICIPANT_SUBMIT,
+                        submission =
+                            createRemoveParticipantSubmission(
+                                meetingUidRaw = meetingUid.toString(),
+                                requesterId = "U_HOST",
+                                participantUserIdsRaw = " U_A , U_B ,,",
+                                listHandle = ResponseReplaceHandle(raw = TEST_LIST_HANDLE),
+                            ),
+                    )
+
+                then("one RemoveParticipant intent carries the parsed fields, ids trimmed and blanks dropped") {
+                    output.ok shouldBe true
+                    output.commandDetailType shouldBe CommandDetailType.MEETING_REMOVE_PARTICIPANT_SUBMIT
+                    val intent = effects.filterIsInstance<CommandIntent.RemoveParticipant>().single()
+                    intent.meetingUid shouldBe meetingUid
+                    intent.requesterId shouldBe "U_HOST"
+                    intent.participantUserIds shouldContainExactly listOf("U_A", "U_B")
+                    intent.listHandle shouldBe ResponseReplaceHandle(raw = TEST_LIST_HANDLE)
+                }
+            }
+
+            `when`("the requester routing token is blank") {
+                val (_, effects) =
+                    execute(
+                        detailType = CommandDetailType.MEETING_REMOVE_PARTICIPANT_SUBMIT,
+                        submission = createRemoveParticipantSubmission(requesterId = ""),
+                    )
+
+                then("the submitting actor becomes the requester") {
+                    effects.filterIsInstance<CommandIntent.RemoveParticipant>().single().requesterId shouldBe
+                        TEST_USER_ID
+                }
+            }
+
+            `when`("the meeting uid is malformed or the selection is empty") {
+                val badUid =
+                    execute(
+                        detailType = CommandDetailType.MEETING_REMOVE_PARTICIPANT_SUBMIT,
+                        submission = createRemoveParticipantSubmission(meetingUidRaw = "not-a-uuid"),
+                    )
+                val emptySelection =
+                    execute(
+                        detailType = CommandDetailType.MEETING_REMOVE_PARTICIPANT_SUBMIT,
+                        submission = createRemoveParticipantSubmission(participantUserIdsRaw = " , "),
+                    )
+
+                then("both fall open: success with no effects") {
+                    badUid.first.ok shouldBe true
+                    badUid.second.shouldBeEmpty()
+                    emptySelection.first.ok shouldBe true
+                    emptySelection.second.shouldBeEmpty()
+                }
+            }
+
+            `when`("the SUBMIT detail type arrives with no submission payload") {
+                val (output, effects) =
+                    execute(
+                        detailType = CommandDetailType.MEETING_REMOVE_PARTICIPANT_SUBMIT,
+                        submission = null,
+                    )
+
+                then("it falls open: success, detail type preserved, no effects") {
+                    output.ok shouldBe true
+                    output.commandDetailType shouldBe CommandDetailType.MEETING_REMOVE_PARTICIPANT_SUBMIT
                     effects.shouldBeEmpty()
                 }
             }

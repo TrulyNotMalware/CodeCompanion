@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-25 | Updated: 2026-12-22 -->
+<!-- Generated: 2026-08-25 | Updated: 2026-12-23 -->
 
 # application/resources
 
@@ -52,7 +52,7 @@ stand up change-data-capture locally and in-cluster.
   `kotlin/dev/notypie/application/service/relay/AGENTS.md` ("Per-record time budget"). Do not copy those totals
   here; redo them there whenever these two values change, and before adding any wait inside the listener. If a batch does overrun, the consumer leaves the group and the
   records are redelivered; an already-claimed row is no longer PENDING, so the CDC processor skips it.
-- **Hikari pool** (`maximum-pool-size: 20` in every profile). A meeting cancel/reschedule/add-participant takes
+- **Hikari pool** (`maximum-pool-size: 20` in every profile). A meeting cancel/reschedule/add-/remove-participant takes
   one connection at a time: the handler defers the `REQUIRES_NEW` write from `isolatedWriteTemplate` until the
   interaction transaction has committed and released its connection (`service/meeting/AGENTS.md`; only an inline
   caller outside the handler still holds two). An `@bot` mention that a full `agentTurnExecutor` rejects does hold

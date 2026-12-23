@@ -178,6 +178,7 @@ class SlackInteractionRequestParser : InteractionPayloadParser {
         when (type) {
             CommandDetailType.MEETING_RESCHEDULE_SUBMIT,
             CommandDetailType.MEETING_ADD_PARTICIPANT_SUBMIT,
+            CommandDetailType.MEETING_REMOVE_PARTICIPANT_SUBMIT,
             -> routingExtras.getOrNull(1).orEmpty()
             else -> ""
         }

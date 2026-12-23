@@ -770,6 +770,23 @@ class SlackInteractionRequestParserTest :
                 }
             }
 
+            `when`("a remove-participant submission ferries the originating channel") {
+                val meetingUid = UUID.randomUUID()
+                val payload =
+                    createRoutingOnlyViewSubmissionJson(
+                        callbackId = "add_participant_modal",
+                        privateMetadata =
+                            "$meetingUid,MEETING_REMOVE_PARTICIPANT_SUBMIT,U_REQUESTER,C_REMOVE_CHANNEL",
+                    )
+
+                val result = parser.parseStringPayload(payload = payload)
+
+                then("channel.id is recovered from routingExtras[1]") {
+                    result.type shouldBe CommandDetailType.MEETING_REMOVE_PARTICIPANT_SUBMIT
+                    result.channel.id shouldBe "C_REMOVE_CHANNEL"
+                }
+            }
+
             `when`("a decline-reason submission carries a notice channel (not a delivery channel)") {
                 val meetingKey = UUID.randomUUID()
                 val payload =

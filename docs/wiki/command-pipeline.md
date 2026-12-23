@@ -35,7 +35,7 @@ CommandExecutor.drainIntents() ─┬─ CommandIntent ──▶ SlackIntentReso
   `private_metadata`에 실려 돌아온다. 파서는 `CommandDetailType.valueOf`로 **fail-fast** 파싱한다. 메시지의 `text`는
   토큰이 아니라 알림에 보이는 요약(`fallbackText()`)이다(결정 #80) — 그 배포 전에 올라간 알림만 `text`에서 extras를
   되읽는다.
-- `view_submission`에는 채널이 없다. `recoverDeliveryChannel`이 reschedule/add-participant 제출에서만 `private_metadata`의
+- `view_submission`에는 채널이 없다. `recoverDeliveryChannel`이 reschedule/add-participant/remove-participant 제출에서만 `private_metadata`의
   채널을 되살리고, 그 외 플로우는 `InboundSubmission`의 명명 필드(`noticeChannel`, `commandChannel`)로 업무 채널을 받는다.
 - `SlackInboundMapper.buildSubmission`이 플로우별 typed `InboundSubmission`을 한 번 만들어 주므로 컨텍스트는 해석
   정책만 가진다. 단 `InboundForm.fields` **순서는 의미가 있다**(`MeetingFormInput`이 TIME 픽커를 위치로 읽음).

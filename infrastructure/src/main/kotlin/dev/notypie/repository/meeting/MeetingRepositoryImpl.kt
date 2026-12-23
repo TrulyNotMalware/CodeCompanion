@@ -137,4 +137,35 @@ open class MeetingRepositoryImpl(
             meeting = schema.toMeetingDto(),
         )
     }
+
+    @Transactional
+    override fun removeParticipants(
+        meetingUid: UUID,
+        requesterId: String,
+        participantUserIds: List<String>,
+    ): RemoveParticipantResult {
+        val schema =
+            jpaMeetingRepository.findMeetingByUidWithParticipants(meetingUid = meetingUid)
+                ?: return RemoveParticipantResult.Refused.MEETING_NOT_FOUND
+        if (schema.publisherId != requesterId || schema.isCanceled) {
+            return RemoveParticipantResult.Refused.NOT_AUTHORIZED
+        }
+        if (!schema.startAt.isAfter(LocalDateTime.now(clock))) return RemoveParticipantResult.Refused.MEETING_STARTED
+        val pickedUserIds = participantUserIds.map { it.trim() }.toSet()
+        val removedUserIds =
+            schema.participants
+                .map { it.userId }
+                .filter { it in pickedUserIds && it != schema.publisherId }
+        if (removedUserIds.isEmpty()) {
+            return if (schema.publisherId in pickedUserIds) {
+                RemoveParticipantResult.Refused.HOST_ONLY
+            } else {
+                RemoveParticipantResult.Refused.NOT_PARTICIPANTS
+            }
+        }
+        jpaMeetingRepository.deleteParticipants(meetingId = schema.id, userIds = removedUserIds)
+        schema.removeParticipants(userIds = removedUserIds)
+        jpaMeetingRepository.saveAndFlush(schema)
+        return RemoveParticipantResult.Removed(meeting = schema.toMeetingDto(), removedUserIds = removedUserIds)
+    }
 }

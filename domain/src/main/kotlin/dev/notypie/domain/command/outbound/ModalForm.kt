@@ -21,6 +21,13 @@ sealed interface ModalForm {
         val listHandle: ResponseReplaceHandle?,
     ) : ModalForm
 
+    data class RemoveParticipant(
+        val meetingUid: UUID,
+        val requesterId: String,
+        val channel: ConversationTarget,
+        val listHandle: ResponseReplaceHandle?,
+    ) : ModalForm
+
     data class StandupFill(
         val sessionUid: UUID,
         val routineUid: UUID,

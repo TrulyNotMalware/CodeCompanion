@@ -19,7 +19,8 @@ change together.
 
 ### Working In This Directory
 - **`participants` has `orphanRemoval = false` and cascades only `MERGE` + `PERSIST`**. Removing an element from the list does not delete the row; no delete path exists today.
-  `addParticipants` relies on the cascade to insert new `ParticipantsSchema` rows on `saveAndFlush(schema)`.
+  `addParticipants` relies on the cascade to insert new `ParticipantsSchema` rows on `saveAndFlush(schema)`. `removeParticipants` only changes
+  the collection; there is no orphan removal, so the repository deletes the rows with a query.
 - **`@OptimisticLock(excluded = false)` on `participants` is load-bearing.** Hibernate leaves `mappedBy`
   collections out of version checks by default; without the override two concurrent adds both pass the
   capacity check and a participant can be added to a meeting a concurrent transaction just canceled

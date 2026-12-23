@@ -11,6 +11,8 @@ import dev.notypie.domain.command.entity.event.CancelMeetingEvent
 import dev.notypie.domain.command.entity.event.CancelMeetingPayload
 import dev.notypie.domain.command.entity.event.GetMeetingEventPayload
 import dev.notypie.domain.command.entity.event.GetMeetingListEvent
+import dev.notypie.domain.command.entity.event.RemoveParticipantEvent
+import dev.notypie.domain.command.entity.event.RemoveParticipantPayload
 import dev.notypie.domain.command.entity.event.RescheduleMeetingEvent
 import dev.notypie.domain.command.entity.event.RescheduleMeetingPayload
 import dev.notypie.domain.command.entity.event.UpdateMeetingAttendanceEvent
@@ -106,6 +108,26 @@ fun createAddParticipantEvent(
             responseBasicInfo = responseBasicInfo,
         ),
     type = CommandDetailType.MEETING_ADD_PARTICIPANT_SUBMIT,
+)
+
+fun createRemoveParticipantEvent(
+    meetingUid: UUID = UUID.randomUUID(),
+    requesterId: String = TEST_USER_ID,
+    participantUserIds: List<String> = listOf("U_PARTICIPANT"),
+    idempotencyKey: UUID = UUID.randomUUID(),
+    responseBasicInfo: CommandBasicInfo = createCommandBasicInfo(idempotencyKey = idempotencyKey),
+    listHandle: ResponseReplaceHandle? = null,
+) = RemoveParticipantEvent(
+    idempotencyKey = idempotencyKey,
+    payload =
+        RemoveParticipantPayload(
+            meetingUid = meetingUid,
+            requesterId = requesterId,
+            participantUserIds = participantUserIds,
+            listHandle = listHandle,
+            responseBasicInfo = responseBasicInfo,
+        ),
+    type = CommandDetailType.MEETING_REMOVE_PARTICIPANT_SUBMIT,
 )
 
 fun createGetMeetingListEvent(

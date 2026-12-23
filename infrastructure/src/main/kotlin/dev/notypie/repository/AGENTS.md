@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-25 | Updated: 2026-10-27 -->
+<!-- Generated: 2026-08-25 | Updated: 2026-12-23 -->
 
 # infrastructure/repository
 
@@ -13,7 +13,7 @@ subpackage of `@Entity` classes.
 | Directory | Purpose |
 |-----------|---------|
 | `outbox/` | The transactional outbox: `MessageOutboxRepository`, `OutboundMessagePort`, `OutboundMessageCodec`, `OutboundEnvelope`, `Transport`, `schema/` (`OutboxMessage`, `MessageStatus`, `OutboxSchemaVersion`), `dto/OutboxMessageEvents` (see `outbox/AGENTS.md`) |
-| `meeting/` | Meetings, participants, agenda dispatch, reminders; `AddParticipantResult` (see `meeting/AGENTS.md`) |
+| `meeting/` | Meetings, participants, agenda dispatch, reminders; `AddParticipantResult`, `RemoveParticipantResult` (see `meeting/AGENTS.md`) |
 | `standup/` | Routines, sessions, per-member dispatches (see `standup/AGENTS.md`) |
 | `cve/` | Topics, events, subscriptions, deliveries, collect ledger (see `cve/AGENTS.md`) |
 | `agent/` | `agent_session`, `agent_turn_history` (token usage, duration, outcome) and `agent_ask_turn`, the `/ask` turn ledger with its lease CAS statements; the history and the finished ledger rows have bounded retention deletes (see `agent/AGENTS.md`) |

@@ -119,6 +119,25 @@ data class AddParticipantEvent(
     override val type: CommandDetailType,
 ) : CommandEvent<AddParticipantPayload>
 
+class RemoveParticipantPayload(
+    override val eventId: UUID = UUID.randomUUID(),
+    val meetingUid: UUID,
+    val requesterId: String,
+    val participantUserIds: List<String>,
+    val listHandle: ResponseReplaceHandle?,
+    val responseBasicInfo: CommandBasicInfo,
+) : EventPayload
+
+data class RemoveParticipantEvent(
+    override val idempotencyKey: UUID,
+    override val name: String = RemoveParticipantEvent::class.java.simpleName,
+    override val timestamp: Long = System.currentTimeMillis(),
+    override val isInternal: Boolean = true,
+    override val destination: String = "",
+    override val payload: RemoveParticipantPayload,
+    override val type: CommandDetailType,
+) : CommandEvent<RemoveParticipantPayload>
+
 class StatusReportPayload(
     override val eventId: UUID = UUID.randomUUID(),
     val responseBasicInfo: CommandBasicInfo,
@@ -371,6 +390,12 @@ data class CalendarConnectionRequestEvent(
     override val payload: CalendarConnectionPayload,
     override val type: CommandDetailType = CommandDetailType.CALENDAR_CONNECTION,
 ) : CommandEvent<CalendarConnectionPayload>
+
+data class RemovedParticipantAnsweredEvent(
+    val participantUserId: String,
+    val apiAppId: String,
+    val noticeHandle: ResponseReplaceHandle?,
+)
 
 data class DeclineModalOpenFailedEvent(
     val meetingIdempotencyKey: UUID,

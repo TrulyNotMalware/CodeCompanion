@@ -10,6 +10,7 @@ import com.slack.api.model.block.composition.MarkdownTextObject
 import com.slack.api.model.block.element.ButtonElement
 import com.slack.api.model.block.element.DatePickerElement
 import com.slack.api.model.block.element.MultiStaticSelectElement
+import com.slack.api.model.block.element.MultiUsersSelectElement
 import com.slack.api.model.block.element.PlainTextInputElement
 import com.slack.api.model.block.element.StaticSelectElement
 import com.slack.api.model.block.element.TimePickerElement
@@ -883,10 +884,10 @@ class ModalTemplateBuilderTest :
                     val actionsBlock = result.template[3] as ActionsBlock
                     actionsBlock.blockId shouldBe "${MeetingActionIds.CANCEL_BLOCK_ID}_$meetingUid"
                     val buttons = actionsBlock.elements.map { it as ButtonElement }
-                    buttons.size shouldBe 3
+                    buttons.map { it.text.text } shouldBe
+                        listOf("Edit", "Add participant", "Remove participant", "Cancel")
 
                     val rescheduleButton = buttons[0]
-                    rescheduleButton.text.text shouldBe "Edit"
                     rescheduleButton.actionId shouldBe "${MeetingActionIds.RESCHEDULE_ACTION_ID}_$meetingUid"
                     rescheduleButton.style shouldBe "primary"
                     rescheduleButton.value shouldBe
@@ -897,18 +898,24 @@ class ModalTemplateBuilderTest :
                     addParticipantButton.actionId shouldBe "${MeetingActionIds.ADD_PARTICIPANT_ACTION_ID}_$meetingUid"
                     addParticipantButton.value shouldBe "$listKey,MEETING_ADD_PARTICIPANT_REQUEST,$meetingUid"
 
-                    val cancelButton = buttons[2]
+                    val removeParticipantButton = buttons[2]
+                    removeParticipantButton.actionId shouldBe
+                        "${MeetingActionIds.REMOVE_PARTICIPANT_ACTION_ID}_$meetingUid"
+                    removeParticipantButton.value shouldBe "$listKey,MEETING_REMOVE_PARTICIPANT_REQUEST,$meetingUid"
+
+                    val cancelButton = buttons[3]
                     cancelButton.actionId shouldBe "${MeetingActionIds.CANCEL_ACTION_ID}_$meetingUid"
                     cancelButton.style shouldBe "danger"
                     cancelButton.value shouldBe "$listKey,CANCEL_MEETING,$meetingUid"
                 }
 
                 then(
-                    "the interactionStates expose the reschedule + add-participant (APPLY) and cancel (REJECT) buttons",
+                    "the interactionStates expose the edit, add and remove (APPLY) and cancel (REJECT) buttons",
                 ) {
                     val stateTypes = result.interactionStates.map { it.type }
                     stateTypes shouldBe
                         listOf(
+                            ActionElementTypes.APPLY_BUTTON,
                             ActionElementTypes.APPLY_BUTTON,
                             ActionElementTypes.APPLY_BUTTON,
                             ActionElementTypes.REJECT_BUTTON,
@@ -985,7 +992,7 @@ class ModalTemplateBuilderTest :
                         actionsBlocks
                             .flatMap { it.elements }
                             .map { (it as ButtonElement).actionId }
-                    actionIds.size shouldBe 6
+                    actionIds.size shouldBe 8
                     actionIds shouldBe actionIds.distinct()
                 }
             }
@@ -1037,7 +1044,7 @@ class ModalTemplateBuilderTest :
                         listIdempotencyKey = listKey,
                     )
 
-                then("only the host's row gets a host-actions block carrying reschedule + add-participant + cancel") {
+                then("only the host's row gets a host-actions block carrying edit, add, remove and cancel") {
                     val actionsBlocks =
                         result.template
                             .filterIsInstance<ActionsBlock>()
@@ -1052,6 +1059,7 @@ class ModalTemplateBuilderTest :
                             "$listKey,MEETING_RESCHEDULE_REQUEST,$hostMeetingUid,2026-11-03T10%3A00%3A30," +
                                 "2026-11-03T11%3A00%3A30,Mine",
                             "$listKey,MEETING_ADD_PARTICIPANT_REQUEST,$hostMeetingUid",
+                            "$listKey,MEETING_REMOVE_PARTICIPANT_REQUEST,$hostMeetingUid",
                             "$listKey,CANCEL_MEETING,$hostMeetingUid",
                         )
                 }
@@ -1569,6 +1577,56 @@ class ModalTemplateBuilderTest :
                     listOf(null, currentStartAt, currentStartAt.minusHours(1L)).forEach { end ->
                         endHintWithEmptyPicker(currentEndAt = end).shouldBeNull()
                     }
+                }
+            }
+        }
+
+        given("removeParticipantModalViewJson") {
+            val meetingUid = UUID.randomUUID()
+
+            `when`("opened from a host's list row") {
+                val view =
+                    GsonFactory
+                        .createSnakeCase()
+                        .fromJson(
+                            templateBuilder.removeParticipantModalViewJson(
+                                meetingUid = meetingUid,
+                                requesterId = "U_HOST",
+                                channel = "C_ORIGIN",
+                                listResponseUrl = "",
+                            ),
+                            View::class.java,
+                        )
+
+                then("it asks for the people to remove and routes to the remove submission") {
+                    view.callbackId shouldBe RemoveParticipantModalIds.CALLBACK_ID
+                    view.privateMetadata shouldBe "$meetingUid,MEETING_REMOVE_PARTICIPANT_SUBMIT,U_HOST,C_ORIGIN"
+                    view.title.text shouldBe "Remove participants"
+                    view.submit.text shouldBe "Remove"
+                    val input = view.blocks.filterIsInstance<InputBlock>().single()
+                    input.blockId shouldBe RemoveParticipantModalIds.USERS_BLOCK_ID
+                    input.isOptional shouldBe false
+                    input.element.shouldBeInstanceOf<MultiUsersSelectElement>()
+                }
+            }
+        }
+
+        given("the text length the meeting list budgets for a host row") {
+            `when`("a host row is rendered") {
+                val buttons =
+                    templateBuilder
+                        .meetingListFormTemplate(
+                            meetings = listOf(createMeetingDto(creator = TEST_USER_ID)),
+                            currentUserId = TEST_USER_ID,
+                            listIdempotencyKey = UUID.randomUUID(),
+                        ).template
+                        .filterIsInstance<ActionsBlock>()
+                        .single()
+                        .elements
+                        .filterIsInstance<ButtonElement>()
+
+                then("it is the length of every button label") {
+                    buttons.sumOf { it.text.text.length } shouldBe ModalBlockBuilder.HOST_MEETING_ACTIONS_TEXT_LENGTH
                 }
             }
         }

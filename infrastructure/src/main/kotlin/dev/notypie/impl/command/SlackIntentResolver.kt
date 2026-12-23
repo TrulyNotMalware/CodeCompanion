@@ -31,6 +31,8 @@ import dev.notypie.domain.command.entity.event.RecordStandupAnswerEvent
 import dev.notypie.domain.command.entity.event.RecordStandupAnswerPayload
 import dev.notypie.domain.command.entity.event.RecordStandupSkipEvent
 import dev.notypie.domain.command.entity.event.RecordStandupSkipPayload
+import dev.notypie.domain.command.entity.event.RemoveParticipantEvent
+import dev.notypie.domain.command.entity.event.RemoveParticipantPayload
 import dev.notypie.domain.command.entity.event.RescheduleMeetingEvent
 import dev.notypie.domain.command.entity.event.RescheduleMeetingPayload
 import dev.notypie.domain.command.entity.event.RoleManageAction
@@ -128,6 +130,21 @@ class SlackIntentResolver {
                             responseBasicInfo = basicInfo,
                         ),
                     type = CommandDetailType.MEETING_ADD_PARTICIPANT_SUBMIT,
+                )
+            }
+
+            is CommandIntent.RemoveParticipant -> {
+                RemoveParticipantEvent(
+                    idempotencyKey = basicInfo.idempotencyKey,
+                    payload =
+                        RemoveParticipantPayload(
+                            meetingUid = intent.meetingUid,
+                            requesterId = intent.requesterId,
+                            participantUserIds = intent.participantUserIds,
+                            listHandle = intent.listHandle,
+                            responseBasicInfo = basicInfo,
+                        ),
+                    type = CommandDetailType.MEETING_REMOVE_PARTICIPANT_SUBMIT,
                 )
             }
 

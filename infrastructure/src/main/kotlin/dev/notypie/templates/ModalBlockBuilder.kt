@@ -20,9 +20,11 @@ class ModalBlockBuilder(
         const val DEFAULT_CALENDAR_IMAGE_URLS = "https://api.slack.com/img/blocks/bkb_template_images/notifications.png"
         private const val EDIT_BUTTON_NAME = "Edit"
         private const val ADD_PARTICIPANT_BUTTON_NAME = "Add participant"
+        private const val REMOVE_PARTICIPANT_BUTTON_NAME = "Remove participant"
         private const val CANCEL_BUTTON_NAME = "Cancel"
         val HOST_MEETING_ACTIONS_TEXT_LENGTH: Int =
-            EDIT_BUTTON_NAME.length + ADD_PARTICIPANT_BUTTON_NAME.length + CANCEL_BUTTON_NAME.length
+            EDIT_BUTTON_NAME.length + ADD_PARTICIPANT_BUTTON_NAME.length +
+                REMOVE_PARTICIPANT_BUTTON_NAME.length + CANCEL_BUTTON_NAME.length
     }
 
     fun headerBlock(text: String): HeaderBlock =
@@ -81,6 +83,8 @@ class ModalBlockBuilder(
                 meeting.title.takeIf { it.length <= Meeting.MAX_TITLE_LENGTH }.orEmpty(),
             )
         val addParticipantRoutingValue = routingValue(detailType = CommandDetailType.MEETING_ADD_PARTICIPANT_REQUEST)
+        val removeParticipantRoutingValue =
+            routingValue(detailType = CommandDetailType.MEETING_REMOVE_PARTICIPANT_REQUEST)
         val cancelRoutingValue = routingValue(detailType = CommandDetailType.CANCEL_MEETING)
         val rescheduleButton: InteractiveObject =
             modalElementBuilder.rescheduleMeetingButtonElement(
@@ -94,6 +98,12 @@ class ModalBlockBuilder(
                 interactionPayload = addParticipantRoutingValue,
                 actionId = "${MeetingActionIds.ADD_PARTICIPANT_ACTION_ID}_$meetingUid",
             )
+        val removeParticipantButton: InteractiveObject =
+            modalElementBuilder.removeParticipantButtonElement(
+                buttonName = REMOVE_PARTICIPANT_BUTTON_NAME,
+                interactionPayload = removeParticipantRoutingValue,
+                actionId = "${MeetingActionIds.REMOVE_PARTICIPANT_ACTION_ID}_$meetingUid",
+            )
         val cancelButton: InteractiveObject =
             modalElementBuilder.cancelMeetingButtonElement(
                 buttonName = CANCEL_BUTTON_NAME,
@@ -103,11 +113,19 @@ class ModalBlockBuilder(
         val layout =
             actions {
                 it.blockId("${MeetingActionIds.CANCEL_BLOCK_ID}_$meetingUid")
-                it.elements(listOf(rescheduleButton.element, addParticipantButton.element, cancelButton.element))
+                it.elements(
+                    listOf(
+                        rescheduleButton.element,
+                        addParticipantButton.element,
+                        removeParticipantButton.element,
+                        cancelButton.element,
+                    ),
+                )
             }
         return toInteractionLayout(
             rescheduleButton.state,
             addParticipantButton.state,
+            removeParticipantButton.state,
             cancelButton.state,
             layout = layout,
         )

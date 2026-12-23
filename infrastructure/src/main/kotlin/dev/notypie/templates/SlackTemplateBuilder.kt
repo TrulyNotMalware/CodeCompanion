@@ -56,6 +56,13 @@ interface SlackTemplateBuilder {
         listResponseUrl: String,
     ): String
 
+    fun removeParticipantModalViewJson(
+        meetingUid: UUID,
+        requesterId: String,
+        channel: String,
+        listResponseUrl: String,
+    ): String
+
     fun standupModalViewJson(
         routineName: String,
         sessionDate: LocalDate,

@@ -75,6 +75,7 @@ class InboundForm(
 
 object InboundFieldKeys {
     const val ADD_PARTICIPANT_USERS: String = "add_participant_users"
+    const val REMOVE_PARTICIPANT_USERS: String = "remove_participant_users"
 
     const val RESCHEDULE_MEETING_TITLE: String = "reschedule_meeting_title"
     const val RESCHEDULE_MEETING_DATE: String = "reschedule_meeting_date"
@@ -108,6 +109,13 @@ sealed interface InboundSubmission {
     ) : InboundSubmission
 
     data class AddParticipant(
+        val meetingUidRaw: String,
+        val requesterId: String,
+        val participantUserIdsRaw: String,
+        val listHandle: ResponseReplaceHandle?,
+    ) : InboundSubmission
+
+    data class RemoveParticipant(
         val meetingUidRaw: String,
         val requesterId: String,
         val participantUserIdsRaw: String,
