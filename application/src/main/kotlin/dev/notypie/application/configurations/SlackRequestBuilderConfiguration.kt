@@ -22,6 +22,7 @@ import java.time.Clock
 
 const val METRIC_OUTCOME_UNKNOWN = "codecompanion.slack.dispatch.outcome_unknown"
 const val METRIC_ACCESS_BLOCKED = "codecompanion.slack.dispatch.access_blocked"
+const val METRIC_TARGET_MISMATCH = "codecompanion.slack.outbound.target_mismatch"
 
 @Configuration
 class SlackRequestBuilderConfiguration(
@@ -96,7 +97,12 @@ class SlackRequestBuilderConfiguration(
 
     @Bean
     @ConditionalOnMissingBean(OutboundMessagePort::class)
-    fun outboundMessagePort(): OutboundMessagePort = CodecOutboundMessagePort()
+    fun outboundMessagePort(meterRegistry: MeterRegistry): OutboundMessagePort =
+        CodecOutboundMessagePort(
+            onTargetMismatch = { label ->
+                meterRegistry.counter(METRIC_TARGET_MISMATCH, "type", label).increment()
+            },
+        )
 
     @Bean
     @ConditionalOnMissingBean(OutboxPayloadRenderer::class)

@@ -1,6 +1,6 @@
 # 이벤트와 아웃박스
 
-_type: architecture · updated: 2026-12-04_
+_type: architecture · updated: 2026-12-23_
 
 > Slack API 호출과 DB 쓰기는 한 트랜잭션으로 묶을 수 없으므로, 아웃바운드 효과는 중립 봉투로 `outbox_message`에
 > 먼저 커밋되고 릴레이(폴링 또는 Debezium CDC)가 배송 시점에 렌더·전송한다. 보장은 at-least-once + 멱등 소비자다.
@@ -339,6 +339,9 @@ _type: architecture · updated: 2026-12-04_
   - `codecompanion_slack_dispatch_outcome_unknown_total{method}`: 보냈을 수도 있어 다시 보내지 않고 `FAILURE`로 남긴 발송 수
     (게시됐는지 모름). `codecompanion_slack_dispatch_access_blocked_total{error}`: 토큰·스코프·워크스페이스 전역 거부 또는 네트워크 단위 거부(행은
     보류). 둘 다 디스패처 훅에서 올라가며 레플리카별이다.
+  - `codecompanion_slack_outbound_target_mismatch_total{type}`: 행을 만들 때 `target.id`가 `basicInfo.channel`과 달랐던 검사 횟수(메시지 수가 아니다)
+    (`type`은 `channel_message`·`ephemeral`·`approval`·`notice`·`replace_fallback_ephemeral` 다섯뿐). 렌더러는 `target`을 읽지 않으므로
+    배달은 바뀌지 않고 WARN 한 줄(멱등 키 포함)만 남는다. `CodecOutboundMessagePort.toRow`에서 올라가며 레플리카별이다.
   - `kafka_dead_letter_handoffs_total{topic}`: 리스너 컨테이너의 recoverer가 레코드를 DLT 발행기에 **넘긴** 수다.
     `setFailIfSendResultIsError(false)`라 DLT 전송 실패(토픽 없음, ACL 거부)는 여기서는 성공처럼 세어지고, 대신
   - `kafka_dead_letter_publish_failures_total{topic}`: DLT 전송이 동기 예외로 실패하거나 나중에 실패한 수(ERROR 로그 함께).
@@ -349,7 +352,8 @@ _type: architecture · updated: 2026-12-04_
   `max(outbox_pending_oldest_age_seconds) > 120` 10분 지속(커넥터 또는 폴러 정지 — 이때 전달은 stuck 임계 뒤
   스윕이 맡아 조용히 늦어진다), `max(outbox_retrying_messages) > 0` 15분, `increase(kafka_dead_letter_handoffs_total[15m]) > 0`, `increase(kafka_dead_letter_publish_failures_total[15m]) > 0`,
   `sum(increase(codecompanion_slack_dispatch_outcome_unknown_total[15m])) > 0`(Slack 채널에서 게시 여부를 손으로 확인),
-  `sum(increase(codecompanion_slack_dispatch_access_blocked_total[5m])) > 0`(토큰·스코프를 고칠 때까지 행이 최대 24시간 보류).
+  `sum(increase(codecompanion_slack_dispatch_access_blocked_total[5m])) > 0`(토큰·스코프를 고칠 때까지 행이 최대 24시간 보류),
+  `max by (type) (codecompanion_slack_outbound_target_mismatch_total) > 0`(어긋난 생산자가 있다 — WARN의 멱등 키로 찾는다. 계열이 처음 1로 나타나면 `increase()`는 그 첫 증가를 놓치므로 `max()`로 건다. 그 레플리카가 다시 뜰 때까지 켜져 있다).
 - Debezium 커넥터 상태(`/connectors/<name>/status`)는 앱이 볼 수 없다. 커넥터 등록 스크립트에
   `heartbeat.interval.ms: 10000`을 넣어, outbox 테이블이 조용해도 오프셋이 binlog 보존(7일) 밖으로 밀려나지 않게
   했다. 위치를 이미 잃었을 때의 복구 절차는 `application/src/main/resources/cdc/docker-compose/debezium/AGENTS.md`의
