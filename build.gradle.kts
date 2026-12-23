@@ -1,10 +1,10 @@
 import org.jlleitschuh.gradle.ktlint.tasks.GenerateReportsTask
 
 plugins {
-    id("org.springframework.boot") version "4.2.0" apply false
+    id("org.springframework.boot") version "4.2.1" apply false
     id("java-library")
     id("java-test-fixtures")
-    id("org.jlleitschuh.gradle.ktlint") version "14.2.0"
+    id("org.jlleitschuh.gradle.ktlint") version "15.0.1"
     kotlin("jvm") version "2.4.21"
     kotlin("plugin.spring") version "2.4.21" apply false
     kotlin("plugin.jpa") version "2.4.21" apply false
@@ -12,13 +12,13 @@ plugins {
 
 // Dependabot's Gradle parser only reads `extra["x"] = "…"` / `extra.set` declarations, not an `ext {}` block.
 extra["kotestVersion"] = "6.2.7"
-extra["slackSdkVersion"] = "1.56.0"
+extra["slackSdkVersion"] = "1.61.0"
 extra["mockkVersion"] = "1.14.13"
 extra["springMockkVersion"] = "5.0.1"
-extra["springBootVersion"] = "4.2.0"
-extra["jacksonVersion"] = "3.3.0"
+extra["springBootVersion"] = "4.2.1"
+extra["jacksonVersion"] = "3.3.1"
 extra["kotlinLoggingVersion"] = "8.0.7"
-extra["springAiVersion"] = "2.1.0"
+extra["springAiVersion"] = "2.1.1"
 extra["lz4JavaVersion"] = "1.11.4"
 extra["snappyJavaVersion"] = "1.1.10.12"
 
@@ -44,14 +44,6 @@ allprojects {
                 org.jlleitschuh.gradle.ktlint.reporter.ReporterType.JSON,
             )
         }
-    }
-
-    tasks.withType<GenerateReportsTask>().configureEach {
-        reportsOutputDirectory.set(
-            rootProject.layout.buildDirectory.dir(
-                "reports/ktlint/${project.name}",
-            ),
-        )
     }
 
     val testMaxHeap = providers.gradleProperty("testMaxHeap").getOrElse("4g")
@@ -104,5 +96,16 @@ subprojects {
         testFixturesImplementation("io.mockk:mockk:$mockkVersion")
         testImplementation("io.kotest:kotest-runner-junit5")
         testImplementation("io.kotest:kotest-assertions-core")
+    }
+}
+
+// Registered last: ktlint-gradle 15 sets its own report directory when it registers each source-set task.
+allprojects {
+    tasks.withType<GenerateReportsTask>().configureEach {
+        reportsOutputDirectory.set(
+            rootProject.layout.buildDirectory.dir(
+                "reports/ktlint/${project.name}",
+            ),
+        )
     }
 }

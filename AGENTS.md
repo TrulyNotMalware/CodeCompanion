@@ -1,4 +1,4 @@
-<!-- Generated: 2026-08-25 | Updated: 2026-12-09 -->
+<!-- Generated: 2026-08-25 | Updated: 2026-12-23 -->
 
 # CodeCompanion
 
@@ -17,7 +17,7 @@ flow **application → infrastructure → domain** (and **application → domain
 |------|-------------|
 | `settings.gradle.kts` | Declares root project `CodeCompanion` and the three modules |
 | `build.gradle.kts` | Root build: Kotlin 2.4.21, shared dependency versions as `extra["…"]` declarations, ktlint, and — inside `subprojects` — the Java 25 toolchain, compiler flags and test JVM args every module gets |
-| `gradlew` / `gradlew.bat` | Gradle 9.9.3 wrapper entry points |
+| `gradlew` / `gradlew.bat` | Gradle 9.9.4 wrapper entry points |
 | `run` | Bash launcher for the built Spring Boot jar (`./run -e prod build/libs/app.jar`); pins `-Duser.timezone=Asia/Seoul` (as `application/Dockerfile` does); handles profile, heap, GC, JDWP (local/dev) and JMX (prod, RMI on the same port), both bound to 127.0.0.1, heap dump, GC log; leaves actuator exposure to the profile YAML. Defaults to `-e local` (only warns: that profile binds HTTP to 127.0.0.1 and may run without signature verification) |
 | `.editorconfig` | Formatting contract enforced by ktlint (120 cols, LF, 4-space indent, wildcard imports allowed) |
 | `.gitmessage` | Korean commit-message template — `<타입> : <제목>`, types: `feat`, `fix`, `docs`, `test`, `refact`, `style`, `chore` |
@@ -104,15 +104,15 @@ Tests run on JUnit Platform with `-Xmx` from the `testMaxHeap` Gradle property (
 
 ### External
 - Kotlin 2.4.21 / Java 25 (Adoptium toolchain) — language and runtime
-- Spring Boot 4.2.0 — Web on **Jetty** (Tomcat excluded; Undertow unsupported on Boot 4), Actuator,
+- Spring Boot 4.2.1 — Web on **Jetty** (Tomcat excluded; Undertow unsupported on Boot 4), Actuator,
   AOP/AspectJ, Data JPA
 - Apache Kafka (`spring-boot-starter-kafka`) + Debezium CDC — outbox relay
 - MariaDB (runtime, every profile) / H2 (tests only) — persistence
-- Slack Java SDK 1.56.0 — `slack-api-client`, `slack-api-model`, `slack-app-backend`
-- Jackson 3 (`tools.jackson`, BOM 3.3.0) — serialization, application/infrastructure only
-- Spring AI 2.1.0 (BOM) — MCP server as four modules, not the webmvc starter (streamable HTTP on `/mcp`)
+- Slack Java SDK 1.61.0 — `slack-api-client`, `slack-api-model`, `slack-app-backend`
+- Jackson 3 (`tools.jackson`, BOM 3.3.1) — serialization, application/infrastructure only
+- Spring AI 2.1.1 (BOM) — MCP server as four modules, not the webmvc starter (streamable HTTP on `/mcp`)
 - Kotest 6.2.7 + MockK 1.14.13 — testing
-- ktlint 14.2.0 — formatting/lint gate
+- ktlint-gradle 15.0.1 — formatting/lint gate
 
 ### External Services
 - Slack Events API / Socket Mode (`local` profile only) — inbound transport

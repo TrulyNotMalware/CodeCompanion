@@ -19,13 +19,13 @@ CodeCompanion is a Slack bot built with Kotlin and Spring Boot for side-project 
 
 ## Tech Stack
 - **Language / Runtime**: Kotlin `2.4.21`, Java `25` (Adoptium toolchain)
-- **Framework**: Spring Boot `4.2.0` (Web on Jetty, Actuator, AOP/AspectJ, Data JPA)
-- **Build**: Gradle `9.9.3` (multi-module), ktlint `14.2.0`
+- **Framework**: Spring Boot `4.2.1` (Web on Jetty, Actuator, AOP/AspectJ, Data JPA)
+- **Build**: Gradle `9.9.4` (multi-module), ktlint-gradle `15.0.1`
 - **Messaging**: Apache Kafka (`spring-boot-starter-kafka`) + Debezium CDC outbox relay
 - **Persistence**: JPA / Hibernate — MariaDB (runtime, every profile), H2 (tests only)
-- **Slack**: Slack Java SDK `1.56.0` (`slack-api-client`, `slack-api-model`, `slack-app-backend`)
-- **AI / MCP**: Spring AI `2.1.0` (BOM; MCP server modules `spring-ai-autoconfigure-mcp-server-webmvc`, `spring-ai-mcp`, `spring-ai-mcp-annotations`, `mcp-spring-webmvc`)
-- **Serialization**: Jackson 3 (`tools.jackson`, BOM `3.3.0`)
+- **Slack**: Slack Java SDK `1.61.0` (`slack-api-client`, `slack-api-model`, `slack-app-backend`)
+- **AI / MCP**: Spring AI `2.1.1` (BOM; MCP server modules `spring-ai-autoconfigure-mcp-server-webmvc`, `spring-ai-mcp`, `spring-ai-mcp-annotations`, `mcp-spring-webmvc`)
+- **Serialization**: Jackson 3 (`tools.jackson`, BOM `3.3.1`)
 - **Logging**: kotlin-logging `8.0.7`
 - **Testing**: Kotest `6.2.7` (`BehaviorSpec`) + MockK `1.14.13`, with `EmbeddedKafka` and H2 for self-contained integration tests
 
@@ -199,13 +199,13 @@ CodeCompanion은 사이드 프로젝트 팀을 위한 Kotlin · Spring Boot 기�
 
 ## 기술 스택
 - **언어 / 런타임**: Kotlin `2.4.21`, Java `25` (Adoptium 툴체인)
-- **프레임워크**: Spring Boot `4.2.0` (Jetty 기반 Web, Actuator, AOP/AspectJ, Data JPA)
-- **빌드**: Gradle `9.9.3` (멀티 모듈), ktlint `14.2.0`
+- **프레임워크**: Spring Boot `4.2.1` (Jetty 기반 Web, Actuator, AOP/AspectJ, Data JPA)
+- **빌드**: Gradle `9.9.4` (멀티 모듈), ktlint-gradle `15.0.1`
 - **메시징**: Apache Kafka (`spring-boot-starter-kafka`) + Debezium CDC 아웃박스 릴레이
 - **영속성**: JPA / Hibernate — MariaDB(런타임, 모든 프로파일), H2(테스트 전용)
-- **슬랙**: Slack Java SDK `1.56.0` (`slack-api-client`, `slack-api-model`, `slack-app-backend`)
-- **AI / MCP**: Spring AI `2.1.0` (BOM, MCP 서버 모듈 `spring-ai-autoconfigure-mcp-server-webmvc`, `spring-ai-mcp`, `spring-ai-mcp-annotations`, `mcp-spring-webmvc`)
-- **직렬화**: Jackson 3 (`tools.jackson`, BOM `3.3.0`)
+- **슬랙**: Slack Java SDK `1.61.0` (`slack-api-client`, `slack-api-model`, `slack-app-backend`)
+- **AI / MCP**: Spring AI `2.1.1` (BOM, MCP 서버 모듈 `spring-ai-autoconfigure-mcp-server-webmvc`, `spring-ai-mcp`, `spring-ai-mcp-annotations`, `mcp-spring-webmvc`)
+- **직렬화**: Jackson 3 (`tools.jackson`, BOM `3.3.1`)
 - **로깅**: kotlin-logging `8.0.7`
 - **테스트**: Kotest `6.2.7` (`BehaviorSpec`) + MockK `1.14.13`, `EmbeddedKafka`·H2 기반의 자족적 통합 테스트
 
