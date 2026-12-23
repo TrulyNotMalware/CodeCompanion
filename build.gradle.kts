@@ -1,7 +1,7 @@
 import org.jlleitschuh.gradle.ktlint.tasks.GenerateReportsTask
 
 plugins {
-    id("org.springframework.boot") version "4.2.0" apply false
+    id("org.springframework.boot") version "4.2.1" apply false
     id("java-library")
     id("java-test-fixtures")
     id("org.jlleitschuh.gradle.ktlint") version "14.2.0"
@@ -15,10 +15,10 @@ extra["kotestVersion"] = "6.2.7"
 extra["slackSdkVersion"] = "1.56.0"
 extra["mockkVersion"] = "1.14.13"
 extra["springMockkVersion"] = "5.0.1"
-extra["springBootVersion"] = "4.2.0"
+extra["springBootVersion"] = "4.2.1"
 extra["jacksonVersion"] = "3.3.0"
 extra["kotlinLoggingVersion"] = "8.0.7"
-extra["springAiVersion"] = "2.1.0"
+extra["springAiVersion"] = "2.1.1"
 extra["lz4JavaVersion"] = "1.11.4"
 extra["snappyJavaVersion"] = "1.1.10.12"
 
