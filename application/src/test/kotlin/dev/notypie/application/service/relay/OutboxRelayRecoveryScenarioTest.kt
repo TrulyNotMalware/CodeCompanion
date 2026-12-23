@@ -10,7 +10,6 @@ import dev.notypie.application.outbox.createRelayService
 import dev.notypie.application.outbox.outboxColumn
 import dev.notypie.domain.command.dto.response.CommandOutput
 import dev.notypie.domain.command.entity.CommandDetailType
-import dev.notypie.domain.command.entity.CommandType
 import dev.notypie.impl.command.RateLimitedOutput
 import dev.notypie.impl.command.TRANSIENT_EXHAUSTED_REASON
 import dev.notypie.impl.command.event.SlackEventPayload
@@ -42,7 +41,7 @@ class OutboxRelayRecoveryScenarioTest :
             }
 
         val delivered: (SlackEventPayload) -> CommandOutput =
-            { successOutput(payload = it, commandType = CommandType.EXTERNAL_API) }
+            { successOutput(payload = it) }
         val transientExhausted: (SlackEventPayload) -> CommandOutput =
             { failOutput(event = it, reason = TRANSIENT_EXHAUSTED_REASON) }
         val rateLimited: (SlackEventPayload) -> CommandOutput =

@@ -7,7 +7,6 @@ import dev.notypie.domain.command.createInboundInteraction
 import dev.notypie.domain.command.createIntentQueue
 import dev.notypie.domain.command.dto.response.Status
 import dev.notypie.domain.command.entity.CommandDetailType
-import dev.notypie.domain.command.entity.CommandType
 import dev.notypie.domain.command.entity.context.form.MeetingApprovalResponseContext
 import dev.notypie.domain.command.inbound.MessageHandle
 import dev.notypie.domain.command.intent.CommandIntent
@@ -49,7 +48,6 @@ class MeetingApprovalResponseContextTest :
                 then("result should be successful with MEETING_APPROVAL_REQUEST detail type") {
                     result.ok shouldBe true
                     result.status shouldBe Status.SUCCESS
-                    result.commandType shouldBe CommandType.PIPELINE
                     result.commandDetailType shouldBe CommandDetailType.MEETING_APPROVAL_REQUEST
                 }
 

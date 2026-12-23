@@ -5,7 +5,6 @@ import dev.notypie.domain.command.SubCommand
 import dev.notypie.domain.command.dto.CommandBasicInfo
 import dev.notypie.domain.command.dto.response.CommandOutput
 import dev.notypie.domain.command.entity.CommandDetailType
-import dev.notypie.domain.command.entity.CommandType
 import dev.notypie.domain.command.entity.asEchoedToken
 import dev.notypie.domain.command.entity.context.ReactionContext
 import dev.notypie.domain.command.entity.slash.CALENDAR_USAGE
@@ -31,8 +30,6 @@ internal class CalendarSlashContext(
         subCommand = subCommand,
         intents = intents,
     ) {
-    override fun parseCommandType(): CommandType = CommandType.PIPELINE
-
     override fun parseCommandDetailType(): CommandDetailType = CommandDetailType.CALENDAR_CONNECTION
 
     override fun runCommand(): CommandOutput {
@@ -50,7 +47,6 @@ internal class CalendarSlashContext(
         addIntent(intent = intent)
         return CommandOutput.success(
             basicInfo = commandBasicInfo,
-            commandType = commandType,
             commandDetailType = commandDetailType,
         )
     }
@@ -74,7 +70,6 @@ internal class CalendarSlashContext(
         )
         return CommandOutput.fail(
             basicInfo = commandBasicInfo,
-            commandType = commandType,
             commandDetailType = commandDetailType,
             reason = message,
         )

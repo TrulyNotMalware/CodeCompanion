@@ -6,7 +6,6 @@ import dev.notypie.domain.command.SubCommand
 import dev.notypie.domain.command.createCommandBasicInfo
 import dev.notypie.domain.command.createIntentQueue
 import dev.notypie.domain.command.entity.CommandDetailType
-import dev.notypie.domain.command.entity.CommandType
 import dev.notypie.domain.command.entity.context.form.StandupSlashContext
 import dev.notypie.domain.command.entity.slash.StandupSubCommandDefinition
 import dev.notypie.domain.command.intent.CommandEffect
@@ -66,9 +65,8 @@ class StandupSlashContextTest :
         given("StandupSlashContext metadata") {
             val context = contextFor(definition = StandupSubCommandDefinition.LIST, intentQueue = createIntentQueue())
 
-            `when`("commandType and commandDetailType are read") {
-                then("they stay PIPELINE / STANDUP_SETUP_REQUEST for every sub-command") {
-                    context.commandType shouldBe CommandType.PIPELINE
+            `when`("commandDetailType is read") {
+                then("it stays STANDUP_SETUP_REQUEST for every sub-command") {
                     context.commandDetailType shouldBe CommandDetailType.STANDUP_SETUP_REQUEST
                 }
             }

@@ -18,13 +18,6 @@ import dev.notypie.domain.command.entity.slash.MeetingSubCommandDefinition
 import dev.notypie.domain.command.intent.IntentQueue
 import java.time.LocalDateTime
 
-enum class CommandType {
-    SIMPLE,
-    PIPELINE,
-    RESPONSE,
-    EXTERNAL_API,
-}
-
 // Renaming a value breaks persisted rows and invalidates buttons already posted to Slack.
 enum class CommandDetailType {
     NOTHING,

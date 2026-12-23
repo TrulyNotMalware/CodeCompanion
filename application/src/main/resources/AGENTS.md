@@ -70,6 +70,12 @@ stand up change-data-capture locally and in-cluster.
   surge Pod, plus Debezium's connection and any operator sessions, within `max_connections`.
 - Every new `slack.app.*` property needs a matching default in
   `application/configurations/AppConfig.kt`, or binding silently falls back.
+- **A key nothing reads does not stay.** Removed from the profile files on 2026-12-09 (`docs/wiki/decisions.md`
+  #77): `server.servlet.session.timeout` (`local`, `dev`, `prod`; no code creates an HTTP session),
+  `management.endpoint.logfile.external-file` (the `logfile` endpoint is exposed in no profile, and no profile
+  writes a log file), `management.endpoints.web.path-mapping.httptrace` (Boot 4 has no `httptrace` endpoint) and
+  `path-mapping.loggers` in `dev` and `prod`, which do not expose `loggers`. `local` keeps `loggers: logs`,
+  because it exposes that endpoint.
 
 ### Testing Requirements
 - `infrastructure/src/test/resources/application.yaml` is the test profile (H2 + `EmbeddedKafka`);

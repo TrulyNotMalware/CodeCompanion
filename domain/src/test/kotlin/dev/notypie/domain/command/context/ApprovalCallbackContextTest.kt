@@ -5,7 +5,6 @@ import dev.notypie.domain.command.createCommandBasicInfo
 import dev.notypie.domain.command.createIntentQueue
 import dev.notypie.domain.command.dto.response.Status
 import dev.notypie.domain.command.entity.CommandDetailType
-import dev.notypie.domain.command.entity.CommandType
 import dev.notypie.domain.command.entity.context.form.ApprovalCallbackContext
 import dev.notypie.domain.command.outbound.OutboundMessage
 import io.kotest.core.spec.style.BehaviorSpec
@@ -28,10 +27,6 @@ class ApprovalCallbackContextTest :
 
             `when`("runCommand") {
                 val result = context.runCommand()
-
-                then("commandType should be PIPELINE") {
-                    result.commandType shouldBe CommandType.PIPELINE
-                }
 
                 then("commandDetailType should be APPROVAL_CALLBACK") {
                     result.commandDetailType shouldBe CommandDetailType.APPROVAL_CALLBACK

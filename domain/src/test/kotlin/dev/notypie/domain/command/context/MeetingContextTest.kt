@@ -9,7 +9,6 @@ import dev.notypie.domain.command.createIntentQueue
 import dev.notypie.domain.command.datePickerField
 import dev.notypie.domain.command.dto.response.Status
 import dev.notypie.domain.command.entity.CommandDetailType
-import dev.notypie.domain.command.entity.CommandType
 import dev.notypie.domain.command.entity.context.form.MeetingFormInput
 import dev.notypie.domain.command.entity.context.form.RequestMeetingContext
 import dev.notypie.domain.command.entity.slash.MeetingListRange
@@ -59,7 +58,6 @@ class MeetingContextTest :
                 then("should return success result and create a MeetingRequest ChannelMessage") {
                     result.ok shouldBe true
                     result.status shouldBe Status.SUCCESS
-                    result.commandType shouldBe CommandType.PIPELINE
                     result.commandDetailType shouldBe CommandDetailType.MEETING_CREATE_REQUEST
 
                     val effects = intentQueue.snapshot()
@@ -91,7 +89,6 @@ class MeetingContextTest :
                 then("should emit MeetingListRequest intent with DEFAULT (WEEK) range") {
                     result.ok shouldBe true
                     result.status shouldBe Status.SUCCESS
-                    result.commandType shouldBe CommandType.PIPELINE
                     result.commandDetailType shouldBe CommandDetailType.MEETING_CREATE_REQUEST
 
                     val intents = intentQueue.snapshot()
@@ -265,7 +262,6 @@ class MeetingContextTest :
                 then("should return success result and create ReplaceMessage intent") {
                     res.ok shouldBe true
                     res.status shouldBe Status.SUCCESS
-                    res.commandType shouldBe CommandType.PIPELINE
                     res.commandDetailType shouldBe CommandDetailType.MEETING_CREATE_REQUEST
 
                     val intents = intentQueue.snapshot()
@@ -525,7 +521,6 @@ class MeetingContextTest :
                 then("should cancel without validation and emit a ReplaceMessage (no EphemeralResponse)") {
                     res.ok shouldBe true
                     res.status shouldBe Status.SUCCESS
-                    res.commandType shouldBe CommandType.PIPELINE
                     res.commandDetailType shouldBe CommandDetailType.MEETING_CREATE_REQUEST
 
                     val intents = intentQueue.snapshot()

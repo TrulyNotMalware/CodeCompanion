@@ -7,7 +7,6 @@ import dev.notypie.domain.command.authorization.UserRole
 import dev.notypie.domain.command.dto.CommandBasicInfo
 import dev.notypie.domain.command.dto.response.CommandOutput
 import dev.notypie.domain.command.entity.CommandDetailType
-import dev.notypie.domain.command.entity.CommandType
 import dev.notypie.domain.command.entity.context.CommandContext
 import dev.notypie.domain.command.entity.slash.ASK_USAGE
 import dev.notypie.domain.command.intent.IntentQueue
@@ -42,8 +41,6 @@ internal class AskSlashContext(
     private val channel: ConversationTarget = ConversationTarget(id = commandBasicInfo.channel)
     private val requester: UserRef = UserRef(id = commandBasicInfo.publisherId)
 
-    override fun parseCommandType(): CommandType = CommandType.PIPELINE
-
     override fun parseCommandDetailType(): CommandDetailType = CommandDetailType.AGENT_ASK_QUESTION
 
     override fun runCommand(): CommandOutput {
@@ -65,7 +62,6 @@ internal class AskSlashContext(
         )
         return CommandOutput.success(
             basicInfo = commandBasicInfo,
-            commandType = commandType,
             commandDetailType = commandDetailType,
         )
     }
@@ -74,7 +70,6 @@ internal class AskSlashContext(
         addOutbound(message = replyToRequester(markdown = PERMISSION_DENIED_MESSAGE))
         return CommandOutput.success(
             basicInfo = commandBasicInfo,
-            commandType = commandType,
             commandDetailType = commandDetailType,
         )
     }
