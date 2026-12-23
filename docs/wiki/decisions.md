@@ -486,6 +486,16 @@ _type: decision · updated: 2026-12-23_
     Messages 탭이 읽기 전용이라 DM에 답할 수는 없다. 안내문의 `<#C>`는 채널 id 멘션이라 봇이 없는 1:1 DM(`D…`)·그룹 DM(`G…`, `C…` 가능성은 미확인 — #49)에서 거절된 경우에는 어색하게 렌더되고 "초대" 안내도 맞지 않는다(그 대화에서 거절될 때만 보인다). 어느 채널 유형이 `not_in_channel`과 `channel_not_found` 중 무엇을 돌려주는지는
     미확인이라 둘 다 처리한다. 상태: 유지. 근거: `service/relay/AGENTS.md`, `impl/command/AGENTS.md`,
     `domain/.../command/outbound/AGENTS.md`, `.omc/plans/b2-not-in-channel-slash-replies.md`(git 미추적).
+    **보완(2026-12-04, 리뷰 G-14):** `target`과 `basicInfo.channel`의 불일치는 행을 만드는 지점에서 WARN과 카운터로만 드러낸다 —
+    배달은 바꾸지 않는다(렌더러는 `target`을 읽지 않고 `basicInfo.channel`로, 수신자가 있는 `Approval`은 수신자 DM으로 게시한다). 모든 아웃박스 행이 지나는 `CodecOutboundMessagePort.toRow`가
+    `ChannelMessage`·`Ephemeral`·`Approval`·`Notice`와 `ReplaceMessage.fallback`의 `target.id`를 `basicInfo.channel`과 비교해, 다르면
+    멱등 키가 든 WARN 한 줄을 남기고 `codecompanion.slack.outbound.target_mismatch{type}`를 올린다(`type`은 `channel_message`·`ephemeral`·
+    `approval`·`notice`·`replace_fallback_ephemeral`). 연쇄의 뒷부분은 릴레이가 머리로 만들 때 검사하고(저장 재시도와 교체 실패 뒤의 fallback 행은 다시 세므로 메시지 수가 아니다), 스테이저를 거치지 않는
+    스케줄러·CVE·릴레이 작성자도 이 지점을 지난다. 생산자 약 45곳을 감사하지 않고 `require`로 막는 것(선택지 b)은 안전하지 않고,
+    렌더러가 `target`을 읽게 하는 것(a)은 어긋난 생산자의 배달을 바꾸므로, 어긋난 생산자가 생기면 드러나게만 한다(사용자 선택 c).
+    DM 생산자는 `target`과 `basicInfo.channel`을 모두 받는 사람 id로(승인 요청은 둘 다 채널로 두고 `recipient`로) 둬 일치하고, 테스트
+    전체에서 이 WARN은 아래 두 스펙에서만 나온다. 알림은 `max by (type) (codecompanion_slack_outbound_target_mismatch_total) > 0`이다.
+    근거: `CodecOutboundMessagePortTargetMismatchTest`, `SlackDispatchCounterWiringTest`, `infrastructure/.../repository/outbox/AGENTS.md`.
 
 43. **에이전트 레인의 레저와 감사 행은 보존 기간이 지나면 지운다 — `agent_ask_turn`의 끝난 행은 14일, `agent_turn_history`와
     `mcp_tool_call_history`는 180일 (2026-10-15).** `AgentRetentionScheduler`가 매시간(fixedDelay 1시간; 첫 실행은 인스턴스마다 기동 뒤 10~20분 사이에서
