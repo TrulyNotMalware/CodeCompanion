@@ -1,14 +1,15 @@
 # 개발 환경과 배포 파이프라인
 
-_type: guide · updated: 2026-12-16_
+_type: guide · updated: 2026-12-22_
 
 > JDK 25 · Gradle 9.9.3 툴체인, 프로파일 배선, 로컬 실행 레시피, 수동 마이그레이션·시크릿 관례, `main` 머지 → OKE 배포 경로.
 
 ## 툴체인과 Gradle 프리셋
 
-- **JDK 25 (Adoptium)는 필수다.** 루트 `build.gradle.kts`가 `toolchain { languageVersion = 25, vendor = ADOPTIUM }`과
-  `sourceCompatibility`/`targetCompatibility = 25`를 고정하고, `settings.gradle.kts`의 foojay resolver가 없는 JDK를 받아
-  온다. Kotlin 2.4.21 · Spring Boot 4.2.0 · ktlint 14.2.0의 원본은 루트 빌드의 `plugins` 블록이다.
+- **JDK 25 (Adoptium)는 필수다.** 루트 `build.gradle.kts`의 `subprojects` 블록이 세 모듈에
+  `toolchain { languageVersion = 25, vendor = ADOPTIUM }`을 고정하고(2026-12-09, 결정 #75 — 그 전에는 루트 프로젝트에만 걸려
+  모듈은 데몬 JDK로 컴파일됐다), `settings.gradle.kts`의 foojay resolver가 없는 JDK를 받아 온다. Kotlin 2.4.21 ·
+  Spring Boot 4.2.0 · ktlint 14.2.0의 원본은 루트 빌드의 `plugins` 블록이다.
 - Gradle은 `gradle/wrapper/gradle-wrapper.properties`가 9.9.3으로 고정한다. 항상 `./gradlew`를 쓴다.
 - `gradle.properties`는 **생성물이며 git-ignored**다. `./gradle-config/apply.sh`가 `uname -s`로 OS를 판별해
   `gradle-config/gradle-{macos,linux}.properties` 중 하나를 루트로 복사하고, 프리셋이 없는 OS(Windows 등)와
@@ -248,9 +249,9 @@ could not be checked" 페이지로 끝난다(코드에서 추론, 미측정). 2�
 
 ## 데이터베이스와 마이그레이션
 
-- 런타임 DB는 MariaDB(`org.mariadb.jdbc.Driver`, 네 프로파일 모두). H2는 `infrastructure`에 `runtimeOnly`로만 있고 실제로는
-  **테스트에서만** 쓰인다 — `infrastructure/src/test/resources/application.yaml`에 datasource가 없어 Boot가 임베디드 H2를 자동
-  구성한다. README의 "H2 (local & tests)"는 `local` 프로파일에는 맞지 않는다.
+- 런타임 DB는 MariaDB(`org.mariadb.jdbc.Driver`, 네 프로파일 모두). H2는 `infrastructure`와 `application`의
+  `testRuntimeOnly`이고 실행 jar에는 들어가지 않는다(2026-12-09, 결정 #74) — `infrastructure/src/test/resources/application.yaml`에
+  datasource가 없어 테스트에서는 Boot가 임베디드 H2를 자동 구성한다.
 - **Flyway는 설치되어 있지 않다.** 어떤 빌드 스크립트에도 flyway 의존성이 없고, 프로파일 YAML에도 `spring.flyway.*` 키가 없다
   (무효 키였던 `enabled: false`는 2026-09-21에 제거). `db/migration/V*.sql`은 **사람이 수동으로 적용**한다.
 - 스키마 기동 방식: `local`/`slack-live`/`dev`는 `ddl-auto: update`로 Hibernate가 베이스 테이블을 만들고 `V*` 스크립트는 그 위에 얹는
@@ -282,6 +283,19 @@ could not be checked" 페이지로 끝난다(코드에서 추론, 미측정). 2�
   컬럼인데 스크립트는 `VARCHAR(16)`이라 테스트가 본 DDL과 이 스크립트는 같은 것이 아니다. 결정 #40.
 - 새 엔티티는 JPA 스키마 클래스(`infrastructure/repository/*/schema/`)와 마이그레이션을 **둘 다** 추가한다. H2/`ddl-auto` 테스트는
   MariaDB 전용 문법 오류를 잡지 못하므로 `slack-live` DB에 한 번 적용해 본다.
+- **스크립트는 CI에서 재생된다 (2026-12-09, 결정 #76).** `Migration check` 워크플로가 MariaDB 서비스 컨테이너에
+  `scripts/migration-baseline.sql`(스크립트가 만들지 않는 `outbox_message`·`meetings`·`meeting_participants`의 V1 이전 모습을
+  재구성한 것)과 `V1`…`Vn`을 번호순으로 적용하고, 재실행 가능한 스크립트는 한 번 더 적용한 뒤, `MigratedSchemaValidationTest`가 그
+  스키마를 JPA 매핑과 대조한다 — 매핑된 컬럼이 빠졌는지, 기본값 없는 `NOT NULL` 컬럼이 매핑에 없는지, 매핑이 선언한 인덱스·유니크
+  키가 같은 컬럼·같은 이름으로 있는지. 타입·길이·nullable은 보지 않는다. 스크립트는 UUID를 `CHAR(36)`/`VARCHAR(36)`, enum을
+  `VARCHAR`로 두는데 Hibernate는 `uuid`/`enum`을 기대해서, `ddl-auto: validate`는 스크립트로 만든 스키마에서 `meetings.meeting_uid`에
+  걸려 실패한다(2026-12-09 실측, MariaDB 10.11.14·Hibernate 7.4.15). 로컬에서 돌리는 법:
+  ```bash
+  MYSQL_PWD=... ./scripts/verify-migrations.sh mariadb -h127.0.0.1 -uroot    # 빈 DB migration_check를 만든다. 지우는 것은 없다
+  MIGRATED_SCHEMA_JDBC_URL=jdbc:mariadb://127.0.0.1:3306/migration_check MIGRATED_SCHEMA_USERNAME=root \
+  MIGRATED_SCHEMA_PASSWORD=... ./gradlew :infrastructure:test --tests '*MigratedSchemaValidationTest'
+  ```
+  재실행할 수 없는 스크립트를 새로 쓰면 헤더에 이유를 적고 `verify-migrations.sh`의 `NOT_RERUNNABLE`에 번호를 넣는다(지금은 V6, V11).
 
 ## 시크릿 취급
 

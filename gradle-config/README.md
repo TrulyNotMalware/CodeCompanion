@@ -116,8 +116,8 @@ Fine-tune Kotlin compilation performance:
 
 ### Supported Versions
 - **Gradle:** 9.9.3 (pinned by `gradle/wrapper/gradle-wrapper.properties`)
-- **Java:** 25 — required, not just recommended. The root build pins an Adoptium toolchain and sets
-  `sourceCompatibility`/`targetCompatibility` to 25, so an older JDK will not build this project.
+- **Java:** 25 — required, not just recommended. The root build pins an Adoptium 25 toolchain for every
+  module; without that JDK installed, Gradle downloads it through the foojay resolver.
 - **Kotlin:** 2.4.21 (declared by the Kotlin plugin in the root `build.gradle.kts`)
 - **Spring Boot:** 4.2.0
 
@@ -251,8 +251,8 @@ Kotlin 컴파일 성능 미세 조정:
 
 ### 지원 버전
 - **Gradle:** 9.9.3 (`gradle/wrapper/gradle-wrapper.properties`에 고정)
-- **Java:** 25 — 권장이 아니라 필수입니다. 루트 빌드가 Adoptium 툴체인을 고정하고
-  `sourceCompatibility`/`targetCompatibility`를 25로 설정하므로 하위 JDK로는 빌드되지 않습니다.
+- **Java:** 25 — 권장이 아니라 필수입니다. 루트 빌드가 모든 모듈에 Adoptium 25 툴체인을
+  고정합니다. 설치돼 있지 않으면 Gradle이 foojay resolver로 내려받습니다.
 - **Kotlin:** 2.4.21 (루트 `build.gradle.kts`의 Kotlin 플러그인이 선언)
 - **Spring Boot:** 4.2.0
 

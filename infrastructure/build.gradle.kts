@@ -14,6 +14,13 @@ tasks.named<Jar>("jar") {
     enabled = true
 }
 
+tasks.test {
+    // MigratedSchemaValidationTest reads a database Gradle cannot see: a run that names one always executes.
+    val migratedSchema = providers.environmentVariable("MIGRATED_SCHEMA_JDBC_URL")
+    outputs.upToDateWhen { !migratedSchema.isPresent }
+    outputs.cacheIf { !migratedSchema.isPresent }
+}
+
 dependencies {
     implementation(platform("org.springframework.boot:spring-boot-dependencies:$springBootVersion"))
     testImplementation(platform("org.springframework.boot:spring-boot-dependencies:$springBootVersion"))
@@ -39,8 +46,8 @@ dependencies {
     implementation("com.slack.api:slack-app-backend:$slackSdkVersion")
     api("org.springframework.boot:spring-boot-starter-data-jpa")
 
-    runtimeOnly("com.h2database:h2")
     runtimeOnly("org.mariadb.jdbc:mariadb-java-client")
+    testRuntimeOnly("com.h2database:h2")
 
     testImplementation("org.springframework.boot:spring-boot-starter-data-jpa-test")
     testImplementation("org.springframework.boot:spring-boot-starter-kafka-test")

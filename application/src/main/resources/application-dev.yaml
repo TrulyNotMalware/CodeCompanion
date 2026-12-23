@@ -32,9 +32,6 @@ spring:
     properties:
       hibernate:
         default_batch_fetch_size: 1000
-  h2:
-    console:
-      enabled: false
 
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}

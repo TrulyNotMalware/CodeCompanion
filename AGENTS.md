@@ -1,4 +1,4 @@
-<!-- Generated: 2026-08-25 | Updated: 2026-12-03 -->
+<!-- Generated: 2026-08-25 | Updated: 2026-12-09 -->
 
 # CodeCompanion
 
@@ -16,7 +16,7 @@ flow **application → infrastructure → domain** (and **application → domain
 | File | Description |
 |------|-------------|
 | `settings.gradle.kts` | Declares root project `CodeCompanion` and the three modules |
-| `build.gradle.kts` | Root build: Java 25 toolchain, Kotlin 2.4.21, shared dependency versions as `extra["…"]` declarations, ktlint, shared test JVM args |
+| `build.gradle.kts` | Root build: Kotlin 2.4.21, shared dependency versions as `extra["…"]` declarations, ktlint, and — inside `subprojects` — the Java 25 toolchain, compiler flags and test JVM args every module gets |
 | `gradlew` / `gradlew.bat` | Gradle 9.9.3 wrapper entry points |
 | `run` | Bash launcher for the built Spring Boot jar (`./run -e prod build/libs/app.jar`); pins `-Duser.timezone=Asia/Seoul` (as `application/Dockerfile` does); handles profile, heap, GC, JDWP (local/dev) and JMX (prod, RMI on the same port), both bound to 127.0.0.1, heap dump, GC log; leaves actuator exposure to the profile YAML. Defaults to `-e local` (only warns: that profile binds HTTP to 127.0.0.1 and may run without signature verification) |
 | `.editorconfig` | Formatting contract enforced by ktlint (120 cols, LF, 4-space indent, wildcard imports allowed) |
@@ -34,7 +34,7 @@ flow **application → infrastructure → domain** (and **application → domain
 | `application/` | Spring Boot bootstrap, controllers, use-case services (see `application/AGENTS.md`) |
 | `infrastructure/` | Concrete adapters: Slack, JPA, Kafka, AI sidecar (see `infrastructure/AGENTS.md`) |
 | `gradle-config/` | OS-specific and CI (`apply.sh ci`) `gradle.properties` presets and `apply.sh` (see `gradle-config/AGENTS.md`) |
-| `scripts/` | Hand-run shell scripts: the MCP smoke probe and the local container launcher (see `scripts/AGENTS.md`) |
+| `scripts/` | Shell scripts outside the Gradle build: the MCP smoke probe, the local container launcher and the migration replay CI runs (see `scripts/AGENTS.md`) |
 | `.github/` | CI/CD and security workflows plus Dependabot config (see `.github/AGENTS.md`) |
 | `docs/wiki/` | Design philosophy and decision records for humans; complements, does not duplicate, the `AGENTS.md` tree |
 | `gradle/wrapper/` | Gradle wrapper jar and distribution descriptor — do not hand-edit |
@@ -79,6 +79,9 @@ flow **application → infrastructure → domain** (and **application → domain
 ./gradlew ktlintFormat          # autofix
 ```
 Integration tests are self-contained: `EmbeddedKafka` + H2, no external infrastructure needed.
+The one exception is `MigratedSchemaValidationTest`, which is skipped unless `MIGRATED_SCHEMA_JDBC_URL` names a
+MariaDB database built by `./scripts/verify-migrations.sh`; the `Migration check` workflow runs that pair
+(`application/src/main/resources/db/migration/AGENTS.md`).
 Tests run on JUnit Platform with `-Xmx` from the `testMaxHeap` Gradle property (default `4g`; the CI preset sets `2g`) and `--add-opens` for `java.base/java.lang` and
 `java.base/java.util` (MockK requirement) — configured once in the root build.
 
@@ -88,12 +91,13 @@ Tests run on JUnit Platform with `-Xmx` from the `testMaxHeap` Gradle property (
 - Each module publishes `src/testFixtures/kotlin/` factories via Gradle `java-test-fixtures`, consumed
   cross-module as `testImplementation(testFixtures(project(":domain")))`.
 - Logging is kotlin-logging: `private val log = KotlinLogging.logger {}`.
-- The root `build.gradle.kts` declares strict Kotlin compiler args (`-Xjsr305=strict`, `-Xjvm-default=all`,
-  `-Xannotation-default-target=param-property`) and an Adoptium 25 toolchain, **but only on the root project**:
-  the blocks sit outside `subprojects`, so none of the three modules gets them (measured 2026-09-22; a local
-  build uses the Gradle daemon's JDK). Moving them into `subprojects` is a standalone PR because enabling
-  `-Xjsr305=strict` will surface platform-type errors (`review.md` C6). Until then keep the explicit
-  `@field:` targets the code already uses.
+- The Adoptium 25 toolchain and the Kotlin compiler arg `-Xjsr305=strict` are declared inside `subprojects` in the
+  root `build.gradle.kts`, so all three modules compile with them (decision #75; before that the blocks sat on the
+  root project only). `-java-parameters` is not declared: the Spring Boot plugin sets it on every module. A build therefore needs a Temurin 25
+  JDK — installed, or downloaded by the foojay resolver in `settings.gradle.kts`; the Gradle daemon's own JDK is no
+  longer used to compile. Two more flags the old root block carried were dropped rather than moved: the Kotlin 2.4.21
+  compiler reports `-Xjvm-default=all` as deprecated since 2.2 and `-Xannotation-default-target=param-property` as
+  redundant for language version 2.4. The explicit `@field:` targets in the code stay as they are.
 - Commit subjects follow `.gitmessage`: `feat : ...`, `fix : ...`, `refact : ...` (space before the colon).
 
 ## Dependencies

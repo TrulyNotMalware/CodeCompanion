@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-28 | Updated: 2026-10-27 -->
+<!-- Generated: 2026-08-28 | Updated: 2026-12-09 -->
 
 # infrastructure/src/test/kotlin/dev/notypie/repository
 
@@ -16,6 +16,7 @@ abandon / purge statement of `MessageOutboxRepository` on H2.
 | File | Description |
 |------|-------------|
 | `NativeQueryStatusLiteralTest.kt` | Plain `StringSpec` guard: every `'QUOTED_CONSTANT'` in a native `@Query` of the eight status-CAS repositories must be a constant of that table's status enum (`MessageStatus`, `CveSummaryStatus`, `CveDeliveryStatus`, `MeetingReminderStatus`, `DispatchStatus`, `SessionStatus`, `CalendarSyncStatus`, `AgentAskTurnStatus`), and a classpath scan of `dev.notypie.repository` fails if another repository starts quoting constants without a mapping. Renaming a constant still needs a data migration; this only stops the SQL from silently matching nothing |
+| `MigratedSchemaValidationTest.kt` | `@DataJpaTest` `StringSpec` that runs only when `MIGRATED_SCHEMA_JDBC_URL` is set (`@EnabledIf(MigratedSchemaConfigured::class)`; with `MIGRATED_SCHEMA_USERNAME` / `MIGRATED_SCHEMA_PASSWORD`), i.e. in the `Migration check` workflow or by hand after `scripts/verify-migrations.sh`; the ordinary test run skips it without starting a context. It connects with `ddl-auto=none` to the MariaDB database the migration scripts built, reads `INFORMATION_SCHEMA` and writes nothing. Three cases: every mapped column exists there (the mapped set comes from Hibernate's mapping model: identifier plus every non-formula selectable of each entity); every `NOT NULL` column without a default or `auto_increment` is a mapped column; every `@Table` index and unique constraint and every `@Column(unique = true)` has an index there on the same ordered columns, unique where declared, with the mapping's name where it gives one. It does not compare types, lengths or nullability, and it does not use `ddl-auto=validate`, which rejects the scripts' `CHAR(36)` for a UUID property. `infrastructure/build.gradle.kts` makes a test run that sets the variable never up to date and never cached. Mutation-checked 2026-12-09 on MariaDB 10.11.14: dropping a mapped column, adding an unmapped `NOT NULL` column, turning a unique key into a plain index and renaming an index each fail exactly one case |
 | `SchemaNullabilityTest.kt` | `@DataJpaTest` `StringSpec` reading H2's `INFORMATION_SCHEMA.COLUMNS`: `outbox_message.status` and `meeting_participants.absent_reason`, both non-null Kotlin properties, are `NOT NULL` in the schema Hibernate generates. It sees only the generated schema; an existing MariaDB column keeps whatever nullability it was created with |
 
 ## Subdirectories
