@@ -301,7 +301,7 @@ fun createBlockActionPayloadJson(
             "message": {
                 "bot_id": "$botId",
                 "type": "message",
-                "text": "$resolvedMessageText",
+                "text": "${jsonEscaped(value = resolvedMessageText)}",
                 "ts": "1234567890.123"
             },
             """.trimIndent()

@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-30 | Updated: 2026-12-04 -->
+<!-- Generated: 2026-08-30 | Updated: 2026-12-09 -->
 
 # infrastructure/repository/cve/schema
 
@@ -42,8 +42,10 @@ JPA entities and enums for the CVE lane. Every unique constraint here is load-be
 ```
 No entity-only spec; the `@DataJpaTest` specs under `src/test/kotlin/dev/notypie/repository/cve/` persist
 these entities on H2 through the builders in `src/testFixtures/kotlin/dev/notypie/schema/{CveTopicCreator,
-CveEventCreator}.kt`. H2 does not reproduce MariaDB-only behaviour (`INSERT IGNORE`, `TEXT` limits), so
-verify constraint behaviour against a real database.
+CveEventCreator}.kt`. H2 does not reproduce MariaDB-only behaviour such as `TEXT` limits, so verify that
+against a real database; `INSERT IGNORE` does run on a `MODE=MariaDB` H2 (`CveInsertIgnoreClaimTest`). The
+generated H2 schema also differs from `V14` in one column the native insert depends on: Hibernate makes every
+`@UpdateTimestamp` column `NOT NULL`, where `V14` declares `cve_event.updated_at` `NULL`.
 
 ### Common Patterns
 - `@Entity(name = "<table>")` doubles as the table name; `@Table` carries only constraints and indexes.

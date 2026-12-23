@@ -6,18 +6,22 @@ import com.slack.api.model.block.DividerBlock
 import com.slack.api.model.block.HeaderBlock
 import com.slack.api.model.block.InputBlock
 import com.slack.api.model.block.SectionBlock
+import com.slack.api.model.block.element.ButtonElement
 import dev.notypie.domain.command.createApprovalContents
 import dev.notypie.domain.command.dto.modals.MultiUserSelectContents
 import dev.notypie.domain.command.dto.modals.TextInputContents
 import dev.notypie.impl.command.slack.ActionElementTypes
 import dev.notypie.templates.dto.CheckBoxOptions
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.collections.shouldContainAll
+import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.ints.shouldBeLessThanOrEqual
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldEndWith
 import io.kotest.matchers.types.shouldBeInstanceOf
 
@@ -140,10 +144,19 @@ class ModalBlockBuilderTest :
                         reason = "Test",
                         publisherId = "U012ABCDEFG",
                     )
-                val result = builder.approvalBlock(approvalContents = contents)
+                val result = builder.approvalBlock(approvalContents = contents, routingExtras = emptyList())
 
                 then("layout is ActionsBlock") {
                     result.layout.shouldBeInstanceOf<ActionsBlock>()
+                }
+
+                then("both buttons carry the key and the detail type as their value") {
+                    result.layout
+                        .shouldBeInstanceOf<ActionsBlock>()
+                        .elements
+                        .map { it.shouldBeInstanceOf<ButtonElement>().value }
+                        .distinct() shouldContainExactly
+                        listOf("${contents.idempotencyKey},${contents.commandDetailType.name}")
                 }
 
                 then("interactiveObjects contain APPLY_BUTTON and REJECT_BUTTON") {
@@ -153,6 +166,41 @@ class ModalBlockBuilderTest :
 
                 then("interactiveObjects size is 2") {
                     result.interactiveObjects.size shouldBe 2
+                }
+            }
+        }
+
+        given("approvalBlock with routing extras") {
+            val contents = createApprovalContents(reason = "Test", publisherId = "U012ABCDEFG")
+
+            `when`("an extra holds a comma, a space and non-ASCII text") {
+                val result =
+                    builder.approvalBlock(
+                        approvalContents = contents,
+                        routingExtras = listOf("회의, 1차", "C0123456789"),
+                    )
+
+                then("both buttons carry every extra URL-encoded, so the comma cannot shift token positions") {
+                    result.layout
+                        .shouldBeInstanceOf<ActionsBlock>()
+                        .elements
+                        .map { it.shouldBeInstanceOf<ButtonElement>().value }
+                        .distinct() shouldContainExactly
+                        listOf(
+                            "${contents.idempotencyKey},${contents.commandDetailType.name}," +
+                                "%ED%9A%8C%EC%9D%98%2C+1%EC%B0%A8,C0123456789",
+                        )
+                }
+            }
+
+            `when`("the token would exceed Slack's 2,000-character button value") {
+                then("the block is refused instead of being sent to Slack as invalid_blocks") {
+                    shouldThrow<IllegalArgumentException> {
+                        builder.approvalBlock(
+                            approvalContents = contents,
+                            routingExtras = listOf("x".repeat(n = SlackBlockLimits.BUTTON_VALUE_MAX_LENGTH)),
+                        )
+                    }.message shouldContain "button value limit"
                 }
             }
         }

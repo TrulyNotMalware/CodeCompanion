@@ -80,7 +80,8 @@ class CveSubscriptionService(
             if (known.isEmpty()) {
                 "No topics were subscribed."
             } else {
-                "Subscribed to ${known.size} topic(s): ${topicNames(topics = known)}."
+                "Subscribed to ${known.size} topic(s): ${topicNames(topics = known)}. " +
+                    "You get updates collected from now on; `/latest` shows recent ones."
             }
         return base + skippedSuffix(unknownKeys = unknown, reason = "unavailable")
     }

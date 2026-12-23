@@ -92,7 +92,8 @@ class CveSubscriptionServiceTest :
 
                 then("the DM confirms the known topic and notes the skipped one, then publishes") {
                     val markdown = stagedMessage.dmMarkdown(stagedBasicInfo = stagedBasicInfo)
-                    markdown shouldContain "Subscribed to 1 topic(s): *Kotlin*."
+                    markdown shouldContain "Subscribed to 1 topic(s): *Kotlin*. " +
+                        "You get updates collected from now on; `/latest` shows recent ones."
                     markdown shouldContain "Skipped unavailable topics: `ghost`."
                     verify(exactly = 1) { publisher.publishEvent(events = any()) }
                 }

@@ -173,7 +173,11 @@ class ModalTemplateBuilder(
         }
     }
 
-    override fun approvalTemplate(headLineText: String, approvalContents: ApprovalContents): LayoutBlocks {
+    override fun approvalTemplate(
+        headLineText: String,
+        approvalContents: ApprovalContents,
+        routingExtras: List<String>,
+    ): LayoutBlocks {
         val publisher = profileResolver.resolve(userId = approvalContents.publisherId)
         val publisherName =
             publisher.displayName.takeIf { it == "<@${approvalContents.publisherId}>" }
@@ -198,7 +202,13 @@ class ModalTemplateBuilder(
                         ),
                 )
             }
-            add(layout = modalBlockBuilder.approvalBlock(approvalContents = approvalContents))
+            add(
+                layout =
+                    modalBlockBuilder.approvalBlock(
+                        approvalContents = approvalContents,
+                        routingExtras = routingExtras,
+                    ),
+            )
         }
     }
 
@@ -354,7 +364,13 @@ class ModalTemplateBuilder(
             )
             add(block = modalBlockBuilder.simpleText(text = "Select meetup time", isMarkDown = false))
             add(layout = modalBlockBuilder.selectDateTimeScheduleBlock())
-            add(layout = modalBlockBuilder.approvalBlock(approvalContents = approvalContents))
+            add(
+                layout =
+                    modalBlockBuilder.approvalBlock(
+                        approvalContents = approvalContents,
+                        routingExtras = emptyList(),
+                    ),
+            )
         }
 
     override fun declineReasonModalViewJson(

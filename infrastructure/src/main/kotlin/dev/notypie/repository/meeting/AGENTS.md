@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-08-30 | Updated: 2026-12-04 -->
+<!-- Generated: 2026-08-30 | Updated: 2026-12-09 -->
 
 # infrastructure/repository/meeting
 
@@ -85,7 +85,8 @@ retry uses.
   read different starts cannot move a correct row back or delete one another replica just realigned. Rows
   that left `PENDING` are never moved or deleted.
 - **`agenda_dispatch` has no token and no status**: the `LocalDate` PK plus `INSERT IGNORE` is the entire
-  once-per-day guarantee. `INSERT IGNORE` is MariaDB-only and cannot be exercised on H2.
+  once-per-day guarantee. `INSERT IGNORE` is MariaDB syntax; `JpaAgendaDispatchRepositoryTest` executes it on
+  a `MODE=MariaDB` H2 (first claim `1`, duplicate `0`, 2026-12-09).
 - `MAX_PARTICIPANTS` lives on the domain `Meeting` aggregate; `addParticipants` compares against that
   constant rather than hard-coding a number.
 - **Zero participants is a valid meeting.** `MeetingFormInput.parseParticipants` drops the host, so a

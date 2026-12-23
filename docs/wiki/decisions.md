@@ -1,6 +1,6 @@
 # 기술 결정 기록
 
-_type: decision · updated: 2026-12-16_
+_type: decision · updated: 2026-12-23_
 
 > 근거가 있는 결정과 2024-06부터의 연혁(마일스톤·설계 전환점)·폐기 목록을 남기며, 결정이 뒤집히면 항목을 지우지
 > 말고 상태를 바꾸고 이력을 덧붙인다.
@@ -835,6 +835,62 @@ _type: decision · updated: 2026-12-16_
     가드 스펙을 두었다(동작 고정이 아니라, 폼 본문 맵에 `token` 키가 다시 들어오는 변경 대비). 상태: 유지. 근거:
     `SlackTemplateBuilderClockWiringTest`, `SlackApiEventConstructorTest`, testFixtures `createModalTemplateBuilder`, 2026-12-04 후속
     triage I-04·O-06·G-13.
+
+79. **컷오프가 이미 지난 날에는 스탠드업 세션을 열지 않는다 (2026-12-09).** `openSessionForRoutine`이 `cutoffAt`을 계산한 뒤
+    `!now.isBefore(cutoffAt)`이면 세션을 만들지 않고 돌아간다. 전에는 오늘 컷오프가 지난 뒤 만든 루틴이나, 컷오프를 넘겨 내려가 있던
+    앱이 다음 틱에 세션을 열었다 — `sendPendingDispatches`는 같은 비교로 프롬프트를 보내지 않고(`markDispatchSkipped`),
+    `detectCutoffs`가 곧바로 컷오프를 알려 아무도 질문을 받지 못한 채 전원 미응답인 요약이 채널에 올라갔다. 이제 그날은 세션도 요약도
+    없다. 트리거는 지났고 컷오프가 남은 경우는 그대로 열어 늦은 프롬프트를 보낸다. 건너뜀은 루틴 시간대의 자정까지 틱마다 반복되므로
+    DEBUG로만 남긴다. 기각: 요약 쪽에서 "프롬프트가 한 건도 나가지 않은 세션"을 거르는 안 — 빈 세션 행과 `FAILED` dispatch 행이
+    날마다 남고, 판단 근거가 dispatch 상태 집계로 옮겨 간다. 상태: 유지.
+    근거: `StandupSchedulingService.kt`, `StandupSchedulingServiceTest`("the cutoff for today has already passed" · "is exactly now" ·
+    "the trigger has passed but the cutoff is still ahead" — 가드를 끄면 앞의 둘이 실패한다).
+
+71. **CVE 알림은 구독한 뒤에 수집된 이벤트만 보낸다 (2026-12-09).** 미발송 조회 셋(`findUndelivered`·`findUndeliveredByUser`·
+    `findUndeliveredForUser`)이 공유하는 `UNDELIVERED_SELECT`에 `e.createdAt >= s.createdAt`을 더했다. 전에는 조건이 수집 지평
+    (`createdAt >= :since`, 기본 7일)뿐이어서, 토픽을 구독하면 다음 틱에 그 토픽의 지난 7일 치 이벤트가 한꺼번에 DM으로(다이제스트
+    토픽은 다음 발송 때) 나갔다. 지난 요약은 `/latest`가 이미 보여 주므로 구독 응답에 그 안내를 붙였다. 두 열은 모두
+    `CURRENT_TIMESTAMP(6)`로 DB가 찍으므로 같은 시계끼리의 비교다. 구독 직전에 수집되어 구독 뒤에 요약이 끝난 이벤트도 보내지
+    않는다 — 요약 완료 시각 `updated_at`은 앱 시계라 구독 행의 DB 시각과 비교할 수 없다(`repository/cve/AGENTS.md`의 Two clocks). 해지 후
+    재구독은 새 행이므로 그 사이의 이벤트는 가지 않는다. 지평은 그대로 둔다(오래 내려가 있던 앱이 기존 구독자에게 묵은 이벤트를
+    쏟지 않게 하는 상한). 상태: 유지. 근거: `JpaCveDeliveryRepository.kt`, `JpaCveDeliveryRepositoryTest`("a DIGEST event collected
+    between two users' subscriptions" — 조건을 빼면 실패, "collected at the very instant the user subscribed"),
+    `CveSubscriptionService.kt`, `CveSubscriptionServiceTest`.
+
+72. **`INSERT IGNORE` claim 다섯 문장은 `MODE=MariaDB` H2에서 실행해 고정한다 (2026-12-09).** `JpaCveEventRepository.insertIgnore`,
+    `JpaCveSubscriptionRepository.insertIgnore`, `JpaCveDeliveryRepository.claim`, `JpaCveCollectLedgerRepository.claimWindow`,
+    `JpaAgendaDispatchRepository.claimAgenda`는 "H2에서 돌릴 수 없다"는 전제로 MockK 위임 스펙만 있었다 — 문장의 열 이름이나
+    문법이 틀려도 테스트는 초록이었다. H2 2.5는 `MODE=MariaDB`에서 `INSERT IGNORE`를 받아들이고 영향 행 수도 같다(첫 호출 `1`, 중복 키
+    `0`). `CveInsertIgnoreClaimTest`와 `JpaAgendaDispatchRepositoryTest`가 각자의 H2 URL에서 문장마다 같은 키 두 번과 이웃 키 한 번을
+    불러 `1`·`0`·`1`과 남은 행을 단언한다. 이벤트 삽입은 스펙이 `cve_event.updated_at`의 `NOT NULL`을 먼저 푼다 — `V14`는 그 열을
+    `NULL`로 두고 문장도 값을 넣지 않는데, Hibernate가 만든 DDL은 `@UpdateTimestamp` 열을 모두 `NOT NULL`로 만든다(생성 스키마와
+    마이그레이션이 갈리는 지점). 고정하는 것은 문장이 파싱되고 실제 열을 가리키며 엔티티가 선언한 유니크 제약 위에서 행 수 계약을
+    지킨다는 것까지다. 손으로 적용하는 운영 DDL, MariaDB 엔진 자체, 두 트랜잭션의 동시 경합은 고정하지 않는다(호출은 순차다).
+    상태: 유지. 근거: `CveInsertIgnoreClaimTest`(`cve_delivery` 문장에서 `IGNORE`를 빼면 실패), `JpaAgendaDispatchRepositoryTest`,
+    `repository/cve/AGENTS.md`(main·test), `repository/meeting/AGENTS.md`(main·test).
+
+80. **라우팅 토큰은 버튼 값에 싣고, 메시지 `text`는 사람이 읽는 요약으로 쓴다 (2026-12-09).** `chat.postMessage`의 `text`에
+    `<idempotencyKey>,<CommandDetailType>[,extras]`를 넣고 block_actions 파서가 `message.text`에서 되읽었다. 그런데 블록이 있는
+    메시지의 `text`는 Slack이 알림 미리보기와 블록을 못 그리는 클라이언트에 보여 주는 문자열이다 — 스탠드업 프롬프트는
+    `<uuid>,STANDUP_PROMPT,<uuid>,<uuid>`, 회의 승인 요청은 제목이 `%ED%9A%8C…`로 URL 인코딩된 채 보였다. 이제 승인/거절 버튼이
+    `routingToken(key, type, extras)`를 값으로 갖고(`ModalBlockBuilder.approvalBlock(approvalContents, routingExtras)`, Slack의
+    버튼 값 2,000자를 넘으면 `require`로 거부), 게시·임시 메시지의 `text`는 블록에서 뽑은 `fallbackText()`(헤더·섹션 텍스트,
+    300자)다. 파서는 임시 메시지와 똑같이 **눌린 버튼의 값**으로만 라우팅한다. 버튼이 아닌 액션은 아무것도 라우팅하지 않는다 —
+    지금 게시 메시지에 버튼 아닌 인터랙티브 요소는 없다.
+    - **이전 알림.** 변경 전에 올라간 알림은 버튼에 `key, TYPE`만 있고 extras는 `text`에만 있다. 파서의 `routingTokens`는 "버튼
+      값이 정확히 두 토큰이고, `text`가 같은 타입의 더 긴 토큰이며 그 안에 버튼의 키가 있다"일 때만 `text`에서 extras를 가져온다.
+      키와 타입은 언제나 버튼이 정하므로 사용자가 영향을 줄 수 있는 문자열(제목 등)이 라우트를 고르지 못한다. 처음 구현은
+      `text`가 버튼의 두 토큰으로 시작하기를 요구했는데, 스탠드업 프롬프트의 `text`는 버튼의 `sessionUid`가 아니라 무작위 키로
+      시작했으므로 이전 프롬프트의 버튼이 아무 일도 하지 않았다(2026-12-23 병합 전 리뷰에서 발견). 이 경로를 지우는 기준:
+      스탠드업 프롬프트는 컷오프가 지나면 끝난다. 회의 승인은 만료가 없지만 extras는 거절 모달의 제목에만 쓰인다.
+    - **롤백.** 이 변경 뒤에 올라간 알림은 이전 버전의 파서가 처리하지 못한다(읽을 수 있는 `text`를 토큰으로 읽는다). 롤백하면
+      그 사이의 승인 요청·스탠드업 프롬프트 버튼이 동작하지 않는다.
+    - **확인하지 못한 것.** 실제 워크스페이스에서 알림 미리보기가 어떻게 보이는지는 이 변경에서 확인하지 않았다(테스트는 게시
+      본문과 파서 왕복까지다). 배포 전에 DM 알림 한 건으로 확인한다.
+    - **`/meetup list`의 호스트 버튼**도 같은 `routingToken`으로 값을 만든다(시작 시각의 `:`는 `%3A`로 실리고 파서가 되돌린다).
+    상태: 유지. 근거: `templates/RoutingToken.kt`, `SlackApiEventConstructor.kt`, `SlackInteractionRequestParser.kt`,
+    `ViewSubmissionChannelRoutingRegressionTest`("a rendered approval notice's own buttons and text come back as block_actions"),
+    `SlackInteractionRequestParserTest`, `RoutingTokenTest`, `ModalBlockBuilderTest`.
 
 78. **스탠드업 AI 요약은 기존 요약이 전달된 뒤 그 스레드에 따로 올리고, 진행 상태는 전용 레저 `standup_digest`(V30)에 둔다 (2026-12-16).**
     컷오프 요약은 답변을 나열만 해서 막힌 점과 겹치는 일이 묻힌다. `StandupDigestWorker`가 60초마다 세션 하나를 골라 사이드카에 한 번 묻고,

@@ -15,6 +15,8 @@ import dev.notypie.domain.standup.createRoutineDto
 import dev.notypie.domain.standup.createRoutineMemberDto
 import dev.notypie.domain.standup.createSessionDispatchDto
 import dev.notypie.domain.standup.createStandupSessionDto
+import dev.notypie.domain.standup.dto.RoutineDto
+import dev.notypie.domain.standup.dto.RoutineMemberDto
 import dev.notypie.domain.standup.entity.StandupSession
 import dev.notypie.domain.standup.entity.enums.SessionStatus
 import dev.notypie.logging.captureLogs
@@ -80,6 +82,25 @@ class StandupSchedulingServiceTest :
         }
 
         given("openSessionsForToday") {
+            fun serviceWith(repo: StandupRepository): StandupSchedulingService =
+                StandupSchedulingService(
+                    standupRepository = repo,
+                    outboxRepository = mockk(relaxed = true),
+                    outboundMessagePort = stubPort(),
+                    applicationEventPublisher = stubEventPublisher(),
+                    transactionManager = stubTransactionManager(),
+                    clock = clock,
+                    appConfig = AppConfig(),
+                )
+
+            fun routineDueLaterToday(members: List<RoutineMemberDto> = emptyList()): RoutineDto =
+                createRoutineDto(
+                    triggerLocalTime = LocalTime.of(13, 0),
+                    weekdays = setOf(DayOfWeek.MONDAY),
+                    routineTimezone = seoul,
+                    members = members,
+                )
+
             `when`("today is a configured weekday and no session exists yet") {
                 val repo = mockk<StandupRepository>()
                 val outboxRepo = mockk<MessageOutboxRepository>(relaxed = true)
@@ -197,6 +218,69 @@ class StandupSchedulingServiceTest :
                 }
             }
 
+            `when`("the cutoff for today has already passed") {
+                val repo = mockk<StandupRepository>()
+                val service = serviceWith(repo = repo)
+                val routine =
+                    createRoutineDto(
+                        triggerLocalTime = LocalTime.of(10, 0),
+                        cutoffOffset = Duration.ofHours(1L),
+                        weekdays = setOf(DayOfWeek.MONDAY),
+                        routineTimezone = seoul,
+                        members = listOf(createRoutineMemberDto(userId = "U_A", userTimezone = seoul)),
+                    )
+                every { repo.listActiveRoutines() } returns listOf(routine)
+                every { repo.findSession(routineUid = routine.routineUid, sessionDate = today) } returns null
+
+                service.openSessionsForToday()
+
+                then("no session is opened, so no prompt-less summary can follow") {
+                    verify(exactly = 0) { repo.createSession(session = any()) }
+                }
+            }
+
+            `when`("the cutoff for today is exactly now") {
+                val repo = mockk<StandupRepository>()
+                val service = serviceWith(repo = repo)
+                val routine =
+                    createRoutineDto(
+                        triggerLocalTime = LocalTime.of(11, 0),
+                        cutoffOffset = Duration.ofHours(1L),
+                        weekdays = setOf(DayOfWeek.MONDAY),
+                        routineTimezone = seoul,
+                    )
+                every { repo.listActiveRoutines() } returns listOf(routine)
+                every { repo.findSession(routineUid = routine.routineUid, sessionDate = today) } returns null
+
+                service.openSessionsForToday()
+
+                then("no session is opened — the dispatch phase would refuse to send at that instant") {
+                    verify(exactly = 0) { repo.createSession(session = any()) }
+                }
+            }
+
+            `when`("the trigger has passed but the cutoff is still ahead") {
+                val repo = mockk<StandupRepository>()
+                val service = serviceWith(repo = repo)
+                val routine =
+                    createRoutineDto(
+                        triggerLocalTime = LocalTime.of(11, 30),
+                        cutoffOffset = Duration.ofHours(1L),
+                        weekdays = setOf(DayOfWeek.MONDAY),
+                        routineTimezone = seoul,
+                        members = listOf(createRoutineMemberDto(userId = "U_A", userTimezone = seoul)),
+                    )
+                every { repo.listActiveRoutines() } returns listOf(routine)
+                every { repo.findSession(routineUid = routine.routineUid, sessionDate = today) } returns null
+                every { repo.createSession(session = any()) } answers { firstArg() }
+
+                service.openSessionsForToday()
+
+                then("the session still opens, so the late prompt goes out") {
+                    verify(exactly = 1) { repo.createSession(session = any()) }
+                }
+            }
+
             `when`("createSession throws DataIntegrityViolationException AND a session exists (concurrent race)") {
                 val repo = mockk<StandupRepository>()
                 val service =
@@ -209,11 +293,7 @@ class StandupSchedulingServiceTest :
                         clock = clock,
                         appConfig = AppConfig(),
                     )
-                val routine =
-                    createRoutineDto(
-                        weekdays = setOf(DayOfWeek.MONDAY),
-                        routineTimezone = seoul,
-                    )
+                val routine = routineDueLaterToday()
                 every { repo.listActiveRoutines() } returns listOf(routine)
                 every { repo.findSession(routineUid = routine.routineUid, sessionDate = today) } returnsMany
                     listOf(null, mockk(relaxed = true))
@@ -240,12 +320,8 @@ class StandupSchedulingServiceTest :
                         clock = clock,
                         appConfig = AppConfig(),
                     )
-                val routine =
-                    createRoutineDto(
-                        weekdays = setOf(DayOfWeek.MONDAY),
-                        routineTimezone = seoul,
-                    )
-                val healthy = createRoutineDto(weekdays = setOf(DayOfWeek.MONDAY), routineTimezone = seoul)
+                val routine = routineDueLaterToday()
+                val healthy = routineDueLaterToday()
                 every { repo.listActiveRoutines() } returns listOf(routine, healthy)
                 every { repo.findSession(routineUid = any(), sessionDate = today) } returns null
                 every { repo.createSession(session = any()) } answers { firstArg() }
@@ -274,12 +350,8 @@ class StandupSchedulingServiceTest :
                         clock = clock,
                         appConfig = AppConfig(),
                     )
-                val routine =
-                    createRoutineDto(
-                        weekdays = setOf(DayOfWeek.MONDAY),
-                        routineTimezone = seoul,
-                    )
-                val healthy = createRoutineDto(weekdays = setOf(DayOfWeek.MONDAY), routineTimezone = seoul)
+                val routine = routineDueLaterToday()
+                val healthy = routineDueLaterToday()
                 every { repo.listActiveRoutines() } returns listOf(routine, healthy)
                 every { repo.findSession(routineUid = any(), sessionDate = today) } returns null
                 every { repo.createSession(session = any()) } answers { firstArg() }
@@ -314,9 +386,7 @@ class StandupSchedulingServiceTest :
                         members = listOf(createRoutineMemberDto(userId = "U_A", userTimezone = seoul)),
                     )
                 val healthy =
-                    createRoutineDto(
-                        weekdays = setOf(DayOfWeek.MONDAY),
-                        routineTimezone = seoul,
+                    routineDueLaterToday(
                         members = listOf(createRoutineMemberDto(userId = "U_B", userTimezone = seoul)),
                     )
                 every { repo.listActiveRoutines() } returns listOf(overflowing, healthy)
@@ -344,8 +414,8 @@ class StandupSchedulingServiceTest :
                         clock = clock,
                         appConfig = AppConfig(),
                     )
-                val first = createRoutineDto(weekdays = setOf(DayOfWeek.MONDAY), routineTimezone = seoul)
-                val second = createRoutineDto(weekdays = setOf(DayOfWeek.MONDAY), routineTimezone = seoul)
+                val first = routineDueLaterToday()
+                val second = routineDueLaterToday()
                 every { repo.listActiveRoutines() } returns listOf(first, second)
                 every { repo.findSession(routineUid = any(), sessionDate = today) } returns null
                 every { repo.createSession(session = any()) } throws InterruptedException("shutdown")
