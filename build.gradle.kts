@@ -5,9 +5,9 @@ plugins {
     id("java-library")
     id("java-test-fixtures")
     id("org.jlleitschuh.gradle.ktlint") version "15.0.1"
-    kotlin("jvm") version "2.4.21"
-    kotlin("plugin.spring") version "2.4.21" apply false
-    kotlin("plugin.jpa") version "2.4.21" apply false
+    kotlin("jvm") version "2.5.0"
+    kotlin("plugin.spring") version "2.5.0" apply false
+    kotlin("plugin.jpa") version "2.5.0" apply false
 }
 
 // Dependabot's Gradle parser only reads `extra["x"] = "…"` / `extra.set` declarations, not an `ext {}` block.
