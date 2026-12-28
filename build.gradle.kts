@@ -20,7 +20,7 @@ extra["jacksonVersion"] = "3.3.1"
 extra["kotlinLoggingVersion"] = "8.0.7"
 extra["springAiVersion"] = "2.1.1"
 extra["lz4JavaVersion"] = "1.11.4"
-extra["snappyJavaVersion"] = "1.1.10.12"
+extra["snappyJavaVersion"] = "1.1.10.13"
 
 val kotestVersion = extra["kotestVersion"] as String
 val mockkVersion = extra["mockkVersion"] as String
